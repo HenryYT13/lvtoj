@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+
+const POLL_MS = 5000;
+
+export default function SubmissionsPage() {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+
+  // Mode: All vs Mine
+  const isMine = params.get('mine') === '1' || (user && params.get('user') == user.id);
+  const problemFilter = params.get('problem') || '';
+  const verdictFilter = params.get('verdict') || 'ALL';
+  const langFilter = params.get('language') || 'ALL';
+
+  const [subs, setSubs] = useState(null);
+  const [error, setError] = useState(null);
+  const [fresh, setFresh] = useState(new Set());
+  const latestId = useRef(0);
+
+  const setFilter = (key, val) => {
+    const next = new URLSearchParams(params);
+    if (!val || val === 'ALL') {
+      next.delete(key);
+    } else {
+      next.set(key, val);
+    }
+    setParams(next);
+  };
+
+  const setMode = (mine) => {
+    const next = new URLSearchParams(params);
+    if (mine) {
+      next.set('mine', '1');
+      next.delete('user');
+    } else {
+      next.delete('mine');
+      next.delete('user');
+    }
+    setParams(next);
+  };
+
+  const query = (extra = {}) => {
+    const q = new URLSearchParams({ limit: '100', ...extra });
+    if (isMine && user) {
+      q.set('user_id', String(user.id));
+    }
+    if (problemFilter) {
+      q.set('problem_id', problemFilter);
+    }
+    if (verdictFilter && verdictFilter !== 'ALL') {
+      q.set('verdict', verdictFilter);
+    }
+    if (langFilter && langFilter !== 'ALL') {
+      q.set('language', langFilter);
+    }
+    return `/submissions?${q}`;
+  };
+
+  useEffect(() => {
+    let alive = true;
+    setSubs(null);
+    latestId.current = 0;
+
+    api(query())
+      .then((d) => {
+        if (!alive) return;
+        setSubs(d);
+        latestId.current = d[0]?.id || 0;
+      })
+      .catch(setError);
+
+    // Live polling for newest submissions
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const d = await api(query({ since_id: String(latestId.current) }));
+        if (!alive || !d.length) return;
+        latestId.current = d[0].id;
+        setFresh(new Set(d.map((s) => s.id)));
+        setSubs((prev) => [...d, ...(prev || [])].slice(0, 200));
+      } catch {
+        /* ignore polling errors */
+      }
+    }, POLL_MS);
+
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [isMine, user, problemFilter, verdictFilter, langFilter]);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 space-y-4">
+      {/* Header and Mode Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">
+            {isMine ? 'Bài nộp của tôi' : 'Các bài nộp'}
+          </h1>
+          <span className="flex items-center gap-1 rounded bg-slate-900 border border-slate-800 px-2 py-0.5 text-xs text-slate-400">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> trực tiếp
+          </span>
+        </div>
+
+        {/* Mode Switcher */}
+        <div className="flex rounded-md border border-slate-800 bg-slate-900 p-1 text-xs">
+          <button
+            className={`rounded px-3 py-1 font-medium transition ${
+              !isMine ? 'bg-emerald-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+            }`}
+            onClick={() => setMode(false)}
+          >
+            Tất cả bài nộp
+          </button>
+          <button
+            className={`rounded px-3 py-1 font-medium transition ${
+              isMine ? 'bg-emerald-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+            }`}
+            onClick={() => setMode(true)}
+          >
+            Bài nộp của tôi
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Controls Bar */}
+      <div className="card p-3 border border-slate-800 bg-slate-900/60 flex flex-wrap items-center gap-3 text-xs">
+        {/* Verdict Filter */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-400 font-semibold">Kết quả:</span>
+          <select
+            className="input text-xs w-auto py-1"
+            value={verdictFilter}
+            onChange={(e) => setFilter('verdict', e.target.value)}
+          >
+            <option value="ALL">Tất cả kết quả</option>
+            <option value="AC">Accepted (AC)</option>
+            <option value="WA">Wrong Answer (WA)</option>
+            <option value="TLE">Time Limit Exceeded (TLE)</option>
+            <option value="RTE">Runtime Error (RTE)</option>
+            <option value="CE">Compilation Error (CE)</option>
+          </select>
+        </div>
+
+        {/* Language Filter */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-400 font-semibold">Ngôn ngữ:</span>
+          <select
+            className="input text-xs w-auto py-1"
+            value={langFilter}
+            onChange={(e) => setFilter('language', e.target.value)}
+          >
+            <option value="ALL">Tất cả ngôn ngữ</option>
+            <option value="cpp17">C++17</option>
+            <option value="python3">Python 3</option>
+          </select>
+        </div>
+
+        {(problemFilter || verdictFilter !== 'ALL' || langFilter !== 'ALL') && (
+          <button
+            className="btn-secondary text-xs px-2.5 py-1 text-slate-400 hover:text-white"
+            onClick={() => {
+              const next = new URLSearchParams();
+              if (isMine) next.set('mine', '1');
+              setParams(next);
+            }}
+          >
+            ✕ Xóa bộ lọc
+          </button>
+        )}
+      </div>
+
+      <ErrorBox error={error} />
+
+      {/* Submissions Table */}
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th className="w-16">#</th>
+              <th>Thời gian</th>
+              <th>Thí sinh</th>
+              <th>Bài tập</th>
+              <th>Ngôn ngữ</th>
+              <th>Kết quả</th>
+              <th className="text-right">Test</th>
+              <th className="text-right">Thời gian</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!subs && !error && (
+              <tr>
+                <td colSpan={8} className="py-12 text-center">
+                  <Spinner className="h-5 w-5" />
+                  <p className="mt-2 text-xs text-slate-500">Đang tải danh sách bài nộp...</p>
+                </td>
+              </tr>
+            )}
+            {subs?.map((s) => (
+              <tr
+                key={s.id}
+                className={`transition hover:bg-slate-800/40 border-b border-slate-800/60 ${
+                  fresh.has(s.id) ? 'bg-emerald-500/10' : ''
+                }`}
+              >
+                {/* Submission ID */}
+                <td className="font-mono text-xs text-slate-400">
+                  {user && (user.id === s.user_id || user.role === 'admin') ? (
+                    <Link
+                      className="font-bold text-emerald-400 hover:underline"
+                      to={`/submissions/${s.id}`}
+                      title="Xem mã nguồn bài nộp"
+                    >
+                      #{s.id}
+                    </Link>
+                  ) : (
+                    <span>#{s.id}</span>
+                  )}
+                </td>
+
+                {/* When */}
+                <td className="whitespace-nowrap text-xs text-slate-400 font-mono">
+                  {fmtTime(s.created_at)}
+                </td>
+
+                {/* User */}
+                <td>
+                  <span
+                    className={`font-semibold text-xs ${
+                      user?.id === s.user_id ? 'text-emerald-400' : 'text-slate-200'
+                    }`}
+                  >
+                    {s.username}
+                  </span>
+                </td>
+
+                {/* Problem */}
+                <td>
+                  <Link
+                    to={`/problems/${s.problem_id}`}
+                    className="hover:text-emerald-400 transition"
+                  >
+                    <span className="font-mono text-xs text-sky-400">[{s.problem_code}]</span>{' '}
+                    <span className="text-slate-200 text-xs font-medium">{s.problem_title}</span>
+                  </Link>
+                </td>
+
+                {/* Language */}
+                <td className="text-xs font-mono text-slate-400">
+                  {LANG_LABEL[s.language] || s.language}
+                </td>
+
+                {/* Verdict Badge */}
+                <td>
+                  <VerdictBadge verdict={s.verdict} />
+                </td>
+
+                {/* Tests passed */}
+                <td className="text-right font-mono text-xs text-slate-400">
+                  <span
+                    className={
+                      s.passed_tests === s.total_tests && s.total_tests > 0
+                        ? 'text-emerald-400 font-bold'
+                        : 'text-slate-300'
+                    }
+                  >
+                    {s.passed_tests}/{s.total_tests}
+                  </span>
+                </td>
+
+                {/* Execution time */}
+                <td className="text-right font-mono text-xs text-slate-400">
+                  {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}
+                </td>
+              </tr>
+            ))}
+            {subs && !subs.length && (
+              <tr>
+                <td colSpan={8} className="py-10 text-center text-slate-500 text-xs">
+                  {isMine
+                    ? 'Bạn chưa có bài nộp nào phù hợp.'
+                    : 'Chưa có bài nộp nào trong hệ thống.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

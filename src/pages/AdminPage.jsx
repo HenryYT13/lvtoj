@@ -1,0 +1,1684 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { DifficultyLabel, ErrorBox, Markdown, Spinner, fmtTime } from '../components/ui';
+
+const tabCls = ({ isActive }) =>
+  `px-3 py-1.5 rounded-md text-sm font-medium transition ${
+    isActive ? 'bg-slate-800 text-emerald-400 font-bold' : 'text-slate-400 hover:text-white'
+  }`;
+
+export default function AdminPage() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <div className="mb-4 flex items-center gap-2 border-b border-slate-800 pb-3">
+        <h1 className="mr-4 text-xl font-bold text-slate-100">Khu vực Quản trị</h1>
+        <NavLink end to="/admin" className={tabCls}>
+          Bài tập (Problems)
+        </NavLink>
+        <NavLink to="/admin/contests" className={tabCls}>
+          Kỳ thi (Contests)
+        </NavLink>
+        <NavLink to="/admin/users" className={tabCls}>
+          Người dùng (Users)
+        </NavLink>
+      </div>
+
+      <Routes>
+        <Route index element={<AdminProblems />} />
+        <Route path="problems/new" element={<ProblemEditor />} />
+        <Route path="problems/:id" element={<ProblemEditor />} />
+
+        <Route path="contests" element={<AdminContests />} />
+        <Route path="contests/new" element={<ContestEditor />} />
+        <Route path="contests/:id" element={<ContestEditor />} />
+
+        <Route path="users" element={<AdminUsers />} />
+      </Routes>
+    </div>
+  );
+}
+
+// ==========================================
+// 1. ADMIN PROBLEMS
+// ==========================================
+function ThemisImportModal({ open, onClose, onSuccess }) {
+  if (!open) return null;
+  const [tab, setTab] = useState('server'); // 'server' | 'client'
+  const [serverPath, setServerPath] = useState('/Users/vinhkhuong/Desktop/Đề ôn/Đề HSG/Bắc Ninh/2025-2026/Test');
+  const [category, setCategory] = useState('Đề thi HSG Bắc Ninh 2025 - 2026');
+  const [isPublic, setIsPublic] = useState(true);
+  const [serverScan, setServerScan] = useState(null);
+  const [clientProblems, setClientProblems] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [msg, setMsg] = useState('');
+
+  const scanServer = async () => {
+    if (!serverPath.trim()) return;
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const res = await api('/problems/themis/scan', {
+        method: 'POST',
+        body: { path: serverPath.trim() },
+      });
+      setServerScan(res);
+      setMsg(`Quét thành công: Phát hiện ${res.count} bài tập trong thư mục.`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importServer = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api('/problems/themis/import', {
+        method: 'POST',
+        body: { path: serverPath.trim(), category, is_public: isPublic },
+      });
+      onSuccess?.(res);
+      onClose();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onClientFolder = async (e) => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    setBusy(true);
+    setError(null);
+    setMsg('Đang phân tích cấu trúc thư mục...');
+    try {
+      const probMap = {};
+      for (const f of files) {
+        const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+        const parts = rel.split('/').filter(Boolean);
+        const fileName = parts[parts.length - 1];
+        if (fileName.startsWith('.') || rel.includes('/all_test_') || rel.includes('__MACOSX')) continue;
+
+        const m = fileName.match(/^(.*?)\.(inp|in|input|out|ans|output|ok)$/i);
+        if (!m) continue;
+
+        const baseName = m[1];
+        const ext = m[2].toLowerCase();
+        const kind = ['inp', 'in', 'input'].includes(ext) ? 'input_data' : 'expected_output';
+
+        let probName = 'PROBLEM';
+        let testName = baseName;
+
+        if (parts.length >= 3) {
+          const parentDir = parts[parts.length - 2];
+          if (/^test\d+/i.test(parentDir) || /^\d+$/.test(parentDir)) {
+            testName = parentDir;
+            probName = parts[parts.length - 3] || parts[0];
+          } else {
+            probName = parts[parts.length - 2];
+          }
+        } else if (parts.length === 2) {
+          if (/^test\d+/i.test(parts[0])) {
+            testName = parts[0];
+            probName = baseName.toUpperCase();
+          } else {
+            probName = parts[0];
+          }
+        }
+
+        probName = probName.toUpperCase();
+        if (!probMap[probName]) {
+          probMap[probName] = {
+            code: probName,
+            title: `Bài ${probName}`,
+            io_filename: baseName.toLowerCase(),
+            tests: {},
+          };
+        }
+        if (!probMap[probName].tests[testName]) {
+          probMap[probName].tests[testName] = {
+            name: testName,
+            is_sample: /^(test_?0*0|0|sample)$/i.test(testName),
+          };
+        }
+        try {
+          probMap[probName].tests[testName][kind] = await f.text();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      const problemList = Object.values(probMap).map((p) => {
+        const sortedKeys = Object.keys(p.tests).sort((a, b) =>
+          a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+        );
+        const testArray = sortedKeys.map((k) => ({
+          input_data: p.tests[k].input_data || '',
+          expected_output: p.tests[k].expected_output || '',
+          is_sample: !!p.tests[k].is_sample,
+        }));
+        if (!testArray.some((t) => t.is_sample) && testArray.length > 0) {
+          testArray[0].is_sample = true;
+        }
+        return {
+          code: p.code,
+          title: p.title,
+          io_filename: p.io_filename,
+          test_cases: testArray,
+        };
+      });
+
+      setClientProblems(problemList);
+      setMsg(`Đã nhận diện ${problemList.length} bài tập từ trình duyệt.`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importClient = async () => {
+    if (!clientProblems.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const payload = {
+        problems: clientProblems.map((p) => ({
+          code: p.code,
+          title: p.title,
+          statement_md: `### ${p.title}\n\n*Đang cập nhật đề bài...*`,
+          difficulty: 'medium',
+          tags: 'HSG,Themis',
+          category,
+          points: 100.0,
+          is_public: isPublic,
+          time_limit_ms: 1000,
+          memory_limit_mb: 256,
+          io_filename: p.io_filename,
+          sample_input: p.test_cases.find((t) => t.is_sample)?.input_data || '',
+          sample_output: p.test_cases.find((t) => t.is_sample)?.expected_output || '',
+          test_cases: p.test_cases.map((t, idx) => ({ ...t, order_index: idx })),
+        })),
+      };
+      const res = await api('/problems/bulk-create', { method: 'POST', body: payload });
+      onSuccess?.(res);
+      onClose();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="card w-full max-w-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span>⚡</span> Nhập đề thi Themis / Cả thư mục Test
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Tự động phân tách từng bài, ghép đôi file <code>.inp/.out</code> trong từng thư mục <code>TestXX</code> mà không cần gộp phẳng.
+            </p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white text-lg">
+            ✕
+          </button>
+        </div>
+
+        {/* Tab mode */}
+        <div className="flex border-b border-slate-800 gap-4 text-xs font-semibold">
+          <button
+            className={`pb-2 border-b-2 transition ${
+              tab === 'server' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+            onClick={() => setTab('server')}
+          >
+            💻 Thư mục trên Máy chủ (Server Path)
+          </button>
+          <button
+            className={`pb-2 border-b-2 transition ${
+              tab === 'client' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+            onClick={() => setTab('client')}
+          >
+            📁 Tải lên thư mục từ Máy tính (Browser Upload)
+          </button>
+        </div>
+
+        <ErrorBox error={error} />
+        {msg && <p className="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 p-2 rounded">{msg}</p>}
+
+        {/* Category & Visibility */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-950/50 p-3 rounded border border-slate-800 text-xs">
+          <div>
+            <label className="block text-slate-400 mb-1 font-medium">Nhóm bài tập / Kỳ thi:</label>
+            <input
+              type="text"
+              className="input text-xs"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="Ví dụ: Đề thi HSG Bắc Ninh 2025 - 2026"
+            />
+          </div>
+          <div className="flex items-end pb-2">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+              <input
+                type="checkbox"
+                checked={isPublic}
+                onChange={(e) => setIsPublic(e.target.checked)}
+                className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+              />
+              <span>Công khai trên Danh sách bài tập (Public)</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Server tab */}
+        {tab === 'server' && (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Đường dẫn thư mục chứa các bài thi hoặc bài tập trên máy chủ:
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  className="input font-mono text-xs flex-1"
+                  value={serverPath}
+                  onChange={(e) => setServerPath(e.target.value)}
+                  placeholder="/Users/vinhkhuong/Desktop/Đề ôn/Đề HSG/Bắc Ninh/2025-2026/Test"
+                />
+                <button className="btn-secondary text-xs px-3 whitespace-nowrap" onClick={scanServer} disabled={busy}>
+                  {busy ? 'Đang quét...' : '🔍 Quét thư mục'}
+                </button>
+              </div>
+            </div>
+
+            {serverScan?.problems?.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-300">
+                  Danh sách bài tập được phát hiện ({serverScan.problems.length}):
+                </p>
+                <div className="max-h-48 overflow-y-auto border border-slate-800 rounded bg-slate-950/70 p-2 text-xs space-y-1">
+                  {serverScan.problems.map((p) => (
+                    <div key={p.code} className="flex items-center justify-between py-1 px-2 hover:bg-slate-800/50 rounded">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sky-400">{p.code}</span>
+                        <span className="text-slate-400 text-[11px] font-mono">
+                          (I/O: {p.io_filename}.inp / {p.io_filename}.out)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-emerald-400 font-mono">
+                          {p.test_count} tests
+                        </span>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-amber-300 font-mono">
+                          {p.sample_count} sample
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Client tab */}
+        {tab === 'client' && (
+          <div className="space-y-3">
+            <div className="rounded border border-dashed border-slate-700 p-6 text-center bg-slate-950/50">
+              <label className="btn-primary text-xs cursor-pointer inline-flex items-center gap-2">
+                📁 Chọn thư mục đề thi từ máy tính
+                <input
+                  type="file"
+                  webkitdirectory=""
+                  directory=""
+                  multiple
+                  className="hidden"
+                  onChange={onClientFolder}
+                />
+              </label>
+              <p className="text-[11px] text-slate-400 mt-2">
+                Chọn thư mục gốc của kỳ thi (chứa các folder con <code>DOIXUNG</code>, <code>NGUYENTO</code>...) hoặc folder của 1 bài.
+              </p>
+            </div>
+
+            {clientProblems.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-300">
+                  Bài tập đã quét từ máy tính ({clientProblems.length}):
+                </p>
+                <div className="max-h-48 overflow-y-auto border border-slate-800 rounded bg-slate-950/70 p-2 text-xs space-y-1">
+                  {clientProblems.map((p) => (
+                    <div key={p.code} className="flex items-center justify-between py-1 px-2 hover:bg-slate-800/50 rounded">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sky-400">{p.code}</span>
+                        <span className="text-slate-400 text-[11px] font-mono">
+                          (I/O: {p.io_filename}.inp / {p.io_filename}.out)
+                        </span>
+                      </div>
+                      <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-emerald-400 font-mono">
+                        {p.test_cases.length} tests
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Footer actions */}
+        <div className="flex items-center justify-end gap-2 border-t border-slate-800 pt-3">
+          <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
+            Đóng
+          </button>
+          {tab === 'server' && (
+            <button
+              className="btn-primary text-xs"
+              onClick={importServer}
+              disabled={busy || !serverScan?.problems?.length}
+            >
+              {busy ? 'Đang nạp dữ liệu...' : `🚀 Tiến hành Import (${serverScan?.problems?.length || 0} bài)`}
+            </button>
+          )}
+          {tab === 'client' && (
+            <button
+              className="btn-primary text-xs"
+              onClick={importClient}
+              disabled={busy || !clientProblems.length}
+            >
+              {busy ? 'Đang nạp dữ liệu...' : `🚀 Tiến hành Import (${clientProblems.length} bài)`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
+  if (!open) return null;
+  const [file, setFile] = useState(null);
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [preview, setPreview] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [savedMsg, setSavedMsg] = useState('');
+
+  const onFileChange = (e) => {
+    if (e.target.files?.[0]) {
+      setFile(e.target.files[0]);
+    }
+  };
+
+  const processPdf = async () => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (apiKey.trim()) {
+        formData.append('api_key', apiKey.trim());
+      }
+      const res = await api('/problems/pdf2md', {
+        method: 'POST',
+        body: formData,
+      });
+      setResult(res);
+      setActiveIdx(0);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateMarkdown = (val) => {
+    setResult((r) => {
+      const copy = { ...r };
+      const probs = [...copy.problems];
+      probs[activeIdx] = { ...probs[activeIdx], markdown: val };
+      return { ...copy, problems: probs };
+    });
+  };
+
+  const downloadSingle = (prob) => {
+    const blob = new Blob([prob.markdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = prob.filename || `${prob.code}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadAll = () => {
+    if (!result?.problems) return;
+    result.problems.forEach((p, i) => {
+      setTimeout(() => downloadSingle(p), i * 250);
+    });
+  };
+
+  const copyMarkdown = async (prob) => {
+    await navigator.clipboard.writeText(prob.markdown);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const saveToProblem = async (prob) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/problems/bulk-create', {
+        method: 'POST',
+        body: {
+          problems: [
+            {
+              code: prob.code,
+              title: prob.title,
+              statement_md: prob.markdown,
+              category: 'Chưa phân loại',
+              points: prob.points || 100.0,
+              is_public: true,
+              io_filename: prob.io_filename,
+              time_limit_ms: 1000,
+              memory_limit_mb: 256,
+              test_cases: [],
+            },
+          ],
+        },
+      });
+      setSavedMsg(`Đã tạo / cập nhật đề bài cho [${prob.code}] trên hệ thống!`);
+      setTimeout(() => setSavedMsg(''), 3000);
+      onSuccess?.();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activeProb = result?.problems?.[activeIdx];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div className="card w-full max-w-4xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span>📄</span> Tách đề thi PDF ➔ File Markdown + LaTeX
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Quẳng file PDF đề thi vào đây để tự động tách từng bài thành các file <code>&lt;Tên bài&gt;.md</code> có công thức KaTeX và bảng ví dụ.
+            </p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
+            ✕
+          </button>
+        </div>
+
+        <ErrorBox error={error} />
+        {savedMsg && <p className="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 p-2 rounded">{savedMsg}</p>}
+
+        {/* Upload Zone */}
+        {!result ? (
+          <div className="space-y-4 py-4">
+            <div className="rounded-lg border-2 border-dashed border-slate-700 p-8 text-center bg-slate-950/60 hover:border-sky-500/60 transition">
+              <label className="cursor-pointer block space-y-2">
+                <span className="text-3xl block">📥</span>
+                <span className="text-sm font-semibold text-slate-200 block">
+                  {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
+                </span>
+                <span className="text-xs text-slate-500 block">
+                  Hỗ trợ đề thi HSG, Chuyên, Olympic, VNOI định dạng PDF
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  className="hidden"
+                  onChange={onFileChange}
+                />
+              </label>
+            </div>
+
+            <div className="bg-slate-950/40 p-3 rounded border border-slate-800 space-y-2 text-xs">
+              <label className="block text-slate-400 font-medium">
+                Gemini API Key (Tùy chọn - Dùng AI Multimodal để đạt 100% độ chính xác cho công thức phức tạp):
+              </label>
+              <input
+                type="password"
+                className="input font-mono text-xs"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="Để trống để dùng bộ trích xuất Offline nhanh..."
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
+                Đóng
+              </button>
+              <button
+                className="btn-primary text-xs flex items-center gap-2"
+                onClick={processPdf}
+                disabled={!file || busy}
+              >
+                {busy ? <Spinner /> : <span>⚡ Bắt đầu tách đề</span>}
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Result Explorer */
+          <div className="flex-1 flex flex-col min-h-0 space-y-3">
+            {/* Top Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {result.problems.map((p, idx) => (
+                  <button
+                    key={p.code}
+                    className={`px-3 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1.5 ${
+                      activeIdx === idx
+                        ? 'bg-sky-500 text-slate-950 shadow'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                    onClick={() => setActiveIdx(idx)}
+                  >
+                    <span>{p.filename || `${p.code}.md`}</span>
+                    <span className="text-[10px] opacity-75 font-normal">({p.code})</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  className="btn-secondary text-xs px-2 py-1"
+                  onClick={() => setResult(null)}
+                >
+                  ↩ Chọn file khác
+                </button>
+                <button
+                  className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
+                  onClick={downloadAll}
+                >
+                  💾 Tải tất cả .md
+                </button>
+              </div>
+            </div>
+
+            {/* Active Problem Content */}
+            {activeProb && (
+              <div className="flex-1 flex flex-col min-h-0 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded border border-slate-800 text-xs">
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
+                    <span className="text-slate-200 font-medium">{activeProb.title}</span>
+                    <span className="text-slate-400 font-mono text-[11px]">
+                      (I/O: {activeProb.io_filename}.inp / {activeProb.io_filename}.out)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex border border-slate-700 rounded overflow-hidden text-[11px]">
+                      <button
+                        className={`px-2 py-0.5 ${preview ? 'bg-slate-700 text-white font-bold' : 'bg-slate-900 text-slate-400'}`}
+                        onClick={() => setPreview(true)}
+                      >
+                        👁 Xem trước
+                      </button>
+                      <button
+                        className={`px-2 py-0.5 ${!preview ? 'bg-slate-700 text-white font-bold' : 'bg-slate-900 text-slate-400'}`}
+                        onClick={() => setPreview(false)}
+                      >
+                        ✏️ Markdown
+                      </button>
+                    </div>
+
+                    <button
+                      className="btn-secondary text-xs px-2 py-1"
+                      onClick={() => copyMarkdown(activeProb)}
+                    >
+                      {copied ? '✓ Đã chép!' : '📋 Chép MD'}
+                    </button>
+                    <button
+                      className="btn-secondary text-xs px-2 py-1"
+                      onClick={() => downloadSingle(activeProb)}
+                    >
+                      💾 Tải {activeProb.code}.md
+                    </button>
+                    <button
+                      className="btn-primary text-xs px-2.5 py-1"
+                      onClick={() => saveToProblem(activeProb)}
+                      disabled={busy}
+                    >
+                      🚀 Nạp vào LVTOJ
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-[350px] max-h-[500px] overflow-y-auto rounded border border-slate-800 bg-slate-950 p-4 text-xs">
+                  {preview ? (
+                    <Markdown>{activeProb.markdown}</Markdown>
+                  ) : (
+                    <textarea
+                      className="w-full h-full min-h-[320px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"
+                      value={activeProb.markdown}
+                      onChange={(e) => updateMarkdown(e.target.value)}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+function AdminProblems() {
+  const [problems, setProblems] = useState(null);
+  const [error, setError] = useState(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showPdfModal, setShowPdfModal] = useState(false);
+
+  const load = () =>
+    api('/problems?include_private=true')
+      .then(setProblems)
+      .catch(setError);
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const del = async (p) => {
+    if (!confirm(`Xóa bài ${p.code}? Thao tác này cũng xóa toàn bộ test case và bài nộp liên quan.`)) return;
+    try {
+      await api(`/problems/${p.id}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-slate-400">
+          Quản lý toàn bộ bài tập trong hệ thống (bao gồm cả bài công khai và bài riêng tư trong kỳ thi).
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowPdfModal(true)}
+            className="btn-secondary text-xs flex items-center gap-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-950/40"
+          >
+            <span>📄</span> Tách đề từ PDF (PDF ➔ .md)
+          </button>
+          <button
+            onClick={() => setShowImportModal(true)}
+            className="btn-secondary text-xs flex items-center gap-1.5 border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40"
+          >
+            <span>⚡</span> Nhập đề thi Themis (Thư mục Test)
+          </button>
+          <Link to="/admin/problems/new" className="btn-primary text-xs">
+            + Thêm bài mới
+          </Link>
+        </div>
+      </div>
+
+      <ThemisImportModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onSuccess={() => {
+          load();
+        }}
+      />
+
+      <Pdf2MarkdownModal
+        open={showPdfModal}
+        onClose={() => setShowPdfModal(false)}
+        onSuccess={() => {
+          load();
+        }}
+      />
+
+      <ErrorBox error={error} />
+
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th className="w-12 text-center">Trạng thái</th>
+              <th>Mã bài</th>
+              <th>Tiêu đề</th>
+              <th>Nhóm</th>
+              <th className="text-right">Điểm</th>
+              <th>Độ khó</th>
+              <th className="text-right">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!problems && !error && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center">
+                  <Spinner />
+                </td>
+              </tr>
+            )}
+            {problems?.map((p) => (
+              <tr key={p.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                <td className="text-center">
+                  {p.is_public ? (
+                    <span className="rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-bold">
+                      Public
+                    </span>
+                  ) : (
+                    <span className="rounded bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/30 px-1.5 py-0.5 text-[10px] font-bold">
+                      Private
+                    </span>
+                  )}
+                </td>
+                <td className="font-mono text-xs font-semibold text-sky-400">{p.code}</td>
+                <td className="text-slate-100 font-medium">{p.title}</td>
+                <td className="text-xs text-slate-400">{p.category || 'Chưa phân loại'}</td>
+                <td className="text-right font-mono text-xs text-slate-200">{p.points}</td>
+                <td>
+                  <DifficultyLabel value={p.difficulty} />
+                </td>
+                <td className="space-x-1.5 text-right whitespace-nowrap">
+                  <Link to={`/problems/${p.id}`} className="btn-secondary text-xs px-2.5 py-1">
+                    Xem
+                  </Link>
+                  <Link to={`/admin/problems/${p.id}`} className="btn-secondary text-xs px-2.5 py-1">
+                    Sửa
+                  </Link>
+                  <button className="btn-danger text-xs px-2.5 py-1" onClick={() => del(p)}>
+                    Xóa
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {problems && !problems.length && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
+                  Chưa có bài tập nào.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const EMPTY_PROBLEM = {
+  code: '',
+  title: '',
+  statement_md: '',
+  difficulty: 'easy',
+  tags: '',
+  category: 'Lập trình cơ bản C++',
+  points: 100.0,
+  is_public: true,
+  time_limit_ms: 1000,
+  memory_limit_mb: 256,
+  io_filename: '',
+  sample_input: '',
+  sample_output: '',
+};
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-slate-400">
+        {label}
+        {hint && <span className="ml-1 font-normal text-slate-500">{hint}</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function ProblemEditor() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const isNew = !id;
+
+  const [form, setForm] = useState(EMPTY_PROBLEM);
+  const [tests, setTests] = useState([]);
+  const [error, setError] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+
+  useEffect(() => {
+    if (isNew) return;
+    api(`/problems/${id}`)
+      .then((p) => setForm({ ...EMPTY_PROBLEM, ...p, io_filename: p.io_filename || '' }))
+      .catch(setError);
+    api(`/problems/${id}/tests`)
+      .then(setTests)
+      .catch(setError);
+  }, [id, isNew]);
+
+  const set = (k) => (e) =>
+    setForm((f) => ({
+      ...f,
+      [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value,
+    }));
+
+  const setTest = (i, k, v) => setTests((ts) => ts.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
+
+  const loadFiles = async (e) => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    const groups = {};
+    let detectedIo = '';
+
+    for (const f of files) {
+      const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      const parts = rel.split('/').filter(Boolean);
+      const fileName = parts[parts.length - 1];
+      if (fileName.startsWith('.') || rel.includes('/all_test_') || rel.includes('__MACOSX')) continue;
+
+      const m = fileName.match(/^(.*?)\.(inp|in|input|out|ans|output|ok)$/i);
+      if (!m) continue;
+
+      const baseName = m[1];
+      const ext = m[2].toLowerCase();
+      const kind = ['inp', 'in', 'input'].includes(ext) ? 'input_data' : 'expected_output';
+
+      if (!detectedIo && baseName) {
+        detectedIo = baseName;
+      }
+
+      // Determine test key
+      let testKey = '';
+      if (parts.length >= 2) {
+        testKey = parts[parts.length - 2];
+      } else {
+        testKey = baseName;
+      }
+
+      const isSample = /^(test_?0*0|0|sample)$/i.test(testKey);
+      if (!groups[testKey]) {
+        groups[testKey] = {
+          name: testKey,
+          is_sample: isSample,
+        };
+      }
+      try {
+        groups[testKey][kind] = await f.text();
+      } catch (err) {
+        console.error('Error reading file', fileName, err);
+      }
+    }
+
+    const keys = Object.keys(groups).sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    );
+
+    if (keys.length === 0) {
+      setError('Không tìm thấy file .inp/.out nào hợp lệ trong thư mục/tập tin đã chọn.');
+      return;
+    }
+
+    const newTests = keys.map((k) => ({
+      input_data: groups[k].input_data || '',
+      expected_output: groups[k].expected_output || '',
+      is_sample: !!groups[k].is_sample,
+    }));
+    if (!newTests.some((t) => t.is_sample) && newTests.length > 0) {
+      newTests[0].is_sample = true;
+    }
+
+    setTests((ts) => [...ts, ...newTests]);
+
+    if (!form.io_filename && detectedIo) {
+      setForm((prev) => ({ ...prev, io_filename: detectedIo.toLowerCase() }));
+    }
+
+    setMsg(`Đã thêm ${newTests.length} test case từ thư mục (I/O file: ${detectedIo || 'chuẩn'}) — bấm Lưu để cập nhật.`);
+    e.target.value = '';
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const body = { ...form, io_filename: form.io_filename ? form.io_filename.trim() : null };
+      delete body.id;
+      delete body.created_at;
+      delete body.samples;
+
+      const testBody = tests.map((t, i) => ({
+        input_data: t.input_data,
+        expected_output: t.expected_output,
+        is_sample: !!t.is_sample,
+        order_index: i,
+      }));
+
+      let pid = id;
+      if (isNew) {
+        pid = (await api('/problems', { method: 'POST', body: { ...body, test_cases: testBody } })).id;
+      } else {
+        await api(`/problems/${id}`, { method: 'PUT', body });
+        setTests(await api(`/problems/${id}/tests`, { method: 'PUT', body: testBody }));
+      }
+      setMsg('Đã lưu bài tập thành công ✓');
+      if (isNew) nav(`/admin/problems/${pid}`, { replace: true });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <h2 className="mr-auto text-lg font-bold text-slate-100">
+          {isNew ? 'Thêm bài tập mới' : `Chỉnh sửa bài ${form.code}`}
+        </h2>
+        {msg && <span className="text-sm font-semibold text-emerald-400">{msg}</span>}
+        <Link to="/admin" className="btn-secondary">
+          Quay lại
+        </Link>
+        <button className="btn-primary" onClick={save} disabled={busy}>
+          {busy ? <Spinner /> : 'Lưu bài tập'}
+        </button>
+      </div>
+
+      <ErrorBox error={error} />
+
+      {/* Main Metadata */}
+      <div className="card grid gap-3 p-4 md:grid-cols-4 border border-slate-800">
+        <Field label="Mã bài (Code)" hint="(A-Z, 0-9, _ -)">
+          <input className="input font-mono" value={form.code} onChange={set('code')} required />
+        </Field>
+        <div className="md:col-span-3">
+          <Field label="Tiêu đề bài tập">
+            <input className="input" value={form.title} onChange={set('title')} required />
+          </Field>
+        </div>
+
+        <Field label="Nhóm (Category)">
+          <input
+            className="input"
+            value={form.category}
+            onChange={set('category')}
+            placeholder="Lập trình cơ bản C++, CHLOJ..."
+          />
+        </Field>
+
+        <Field label="Điểm số (Points)">
+          <input className="input font-mono" type="number" step="any" value={form.points} onChange={set('points')} />
+        </Field>
+
+        <Field label="Độ khó">
+          <select className="input" value={form.difficulty} onChange={set('difficulty')}>
+            <option value="easy">easy</option>
+            <option value="medium">medium</option>
+            <option value="hard">hard</option>
+          </select>
+        </Field>
+
+        <Field label="Chế độ hiển thị">
+          <div className="mt-2 flex items-center gap-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={form.is_public}
+                onChange={set('is_public')}
+                className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+              />
+              <span className={form.is_public ? 'text-emerald-400' : 'text-fuchsia-400'}>
+                {form.is_public ? 'Công khai (Public)' : 'Riêng tư (Chỉ dùng cho Kỳ thi)'}
+              </span>
+            </label>
+          </div>
+        </Field>
+
+        <Field label="Giới hạn thời gian (ms)">
+          <input className="input font-mono" type="number" min={100} max={20000} value={form.time_limit_ms} onChange={set('time_limit_ms')} />
+        </Field>
+        <Field label="Giới hạn bộ nhớ (MB)">
+          <input className="input font-mono" type="number" min={16} max={2048} value={form.memory_limit_mb} onChange={set('memory_limit_mb')} />
+        </Field>
+        <Field label="Tên file I/O" hint="(trống = stdin/stdout)">
+          <input className="input font-mono" placeholder="e.g. num, BAI1" value={form.io_filename} onChange={set('io_filename')} />
+        </Field>
+        <Field label="Dạng bài / Tags" hint="(cách nhau bởi dấu phẩy)">
+          <input className="input" value={form.tags} onChange={set('tags')} placeholder="math, greedy, file-io" />
+        </Field>
+      </div>
+
+      {/* Statement */}
+      <div className="card p-4 border border-slate-800">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-semibold text-slate-400">
+            Đề bài (Markdown + LaTeX: <code>$x^2$</code>, <code>$$\sum$$</code>)
+          </span>
+          <button className="btn-secondary text-xs" onClick={() => setPreview(!preview)}>
+            {preview ? 'Chỉnh sửa' : 'Xem trước (Preview)'}
+          </button>
+        </div>
+        {preview ? (
+          <div className="min-h-[300px] rounded border border-slate-800 bg-slate-950 p-4">
+            <Markdown>{form.statement_md}</Markdown>
+          </div>
+        ) : (
+          <textarea
+            className="input min-h-[300px] font-mono text-xs leading-relaxed"
+            value={form.statement_md}
+            onChange={set('statement_md')}
+          />
+        )}
+      </div>
+
+      {/* Test Cases */}
+      <div className="card p-4 border border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <h3 className="font-bold text-slate-100 text-sm">Bộ Test case ({tests.length})</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="btn-secondary text-xs cursor-pointer border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40">
+              📁 Chọn thư mục Test (Themis / TestXX)
+              <input type="file" webkitdirectory="" directory="" multiple className="hidden" onChange={loadFiles} />
+            </label>
+            <label className="btn-secondary text-xs cursor-pointer">
+              ⇪ Chọn file rời (.inp / .out)
+              <input type="file" multiple className="hidden" onChange={loadFiles} />
+            </label>
+            <button
+              className="btn-secondary text-xs"
+              onClick={() => setTests((t) => [...t, { input_data: '', expected_output: '', is_sample: false }])}
+            >
+              + Thêm test thủ công
+            </button>
+            {tests.length > 0 && (
+              <button
+                className="btn-danger text-xs px-2 py-1"
+                onClick={() => {
+                  if (confirm('Xóa toàn bộ các test case hiện tại trong danh sách?')) setTests([]);
+                }}
+              >
+                🗑 Xóa hết
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          {tests.map((t, i) => (
+            <div key={i} className="rounded border border-slate-800 bg-slate-950/50 p-2.5 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-bold text-emerald-400">#{i + 1}</span>
+                  <label className="flex items-center gap-1.5 cursor-pointer text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={!!t.is_sample}
+                      onChange={(e) => setTest(i, 'is_sample', e.target.checked)}
+                      className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+                    />
+                    <span>Test ví dụ (Hiện đề bài)</span>
+                  </label>
+                  <span className="text-[11px] text-slate-500 font-mono">
+                    {(t.input_data.length / 1024).toFixed(1)} KB
+                  </span>
+                </div>
+                <div className="flex gap-1">
+                  <button
+                    className="btn-secondary px-2 py-0.5 text-xs"
+                    disabled={i === 0}
+                    onClick={() =>
+                      setTests((ts) => {
+                        const n = [...ts];
+                        [n[i - 1], n[i]] = [n[i], n[i - 1]];
+                        return n;
+                      })
+                    }
+                  >
+                    ↑
+                  </button>
+                  <button
+                    className="btn-secondary px-2 py-0.5 text-xs"
+                    disabled={i === tests.length - 1}
+                    onClick={() =>
+                      setTests((ts) => {
+                        const n = [...ts];
+                        [n[i + 1], n[i]] = [n[i], n[i + 1]];
+                        return n;
+                      })
+                    }
+                  >
+                    ↓
+                  </button>
+                  <button className="btn-danger px-2 py-0.5 text-xs" onClick={() => setTests((ts) => ts.filter((_, j) => j !== i))}>
+                    ✕
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-2 md:grid-cols-2">
+                <textarea
+                  className="input h-20 font-mono text-xs"
+                  placeholder="Dữ liệu vào (Input)"
+                  value={t.input_data}
+                  onChange={(e) => setTest(i, 'input_data', e.target.value)}
+                />
+                <textarea
+                  className="input h-20 font-mono text-xs"
+                  placeholder="Dữ liệu ra kỳ vọng (Expected Output)"
+                  value={t.expected_output}
+                  onChange={(e) => setTest(i, 'expected_output', e.target.value)}
+                />
+              </div>
+            </div>
+          ))}
+          {!tests.length && <p className="text-xs text-slate-500 py-3 text-center">Chưa có test case nào.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+// ==========================================
+// 2. ADMIN CONTESTS
+// ==========================================
+function AdminContests() {
+  const [contests, setContests] = useState(null);
+  const [error, setError] = useState(null);
+
+  const load = () => api('/contests').then(setContests).catch(setError);
+  useEffect(() => {
+    load();
+  }, []);
+
+  const del = async (c) => {
+    if (!confirm(`Xóa kỳ thi ${c.title}?`)) return;
+    try {
+      await api(`/contests/${c.id}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-slate-400">
+          Quản lý kỳ thi, thiết lập mật khẩu bảo vệ, và thêm bài tập riêng tư (private) vào kỳ thi.
+        </p>
+        <Link to="/admin/contests/new" className="btn-primary text-xs">
+          + Tạo kỳ thi mới
+        </Link>
+      </div>
+
+      <ErrorBox error={error} />
+
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th>Mã</th>
+              <th>Tiêu đề kỳ thi</th>
+              <th>Thời gian</th>
+              <th>Bảo vệ</th>
+              <th className="text-right">Số bài</th>
+              <th className="text-right">Thí sinh</th>
+              <th className="text-right">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!contests && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center">
+                  <Spinner />
+                </td>
+              </tr>
+            )}
+            {contests?.map((c) => (
+              <tr key={c.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                <td className="font-mono text-xs font-semibold text-sky-400">{c.code}</td>
+                <td className="font-medium text-slate-100">{c.title}</td>
+                <td className="text-xs text-slate-400 font-mono">
+                  {fmtTime(c.start_time)} - {fmtTime(c.end_time)}
+                </td>
+                <td>
+                  {c.has_password ? (
+                    <span className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                      🔒 Có mật khẩu
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-500">Tự do</span>
+                  )}
+                </td>
+                <td className="text-right font-mono text-xs text-slate-300">{c.problem_count}</td>
+                <td className="text-right font-mono text-xs text-slate-300">{c.participant_count}</td>
+                <td className="space-x-1.5 text-right whitespace-nowrap">
+                  <Link to={`/contests/${c.id}`} className="btn-secondary text-xs px-2.5 py-1">
+                    Xem
+                  </Link>
+                  <Link to={`/admin/contests/${c.id}`} className="btn-secondary text-xs px-2.5 py-1">
+                    Quản lý đề
+                  </Link>
+                  <button className="btn-danger text-xs px-2.5 py-1" onClick={() => del(c)}>
+                    Xóa
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {contests && !contests.length && (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
+                  Chưa có kỳ thi nào được tạo.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ContestEditor() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const isNew = !id;
+
+  const [form, setForm] = useState({
+    code: '',
+    title: '',
+    description: '',
+    start_time: new Date().toISOString().slice(0, 16),
+    end_time: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+    password: '',
+    is_public: true,
+  });
+
+  const [contestDetail, setContestDetail] = useState(null);
+  const [allProblems, setAllProblems] = useState([]);
+  const [selectedProbId, setSelectedProbId] = useState('');
+  const [probPoints, setProbPoints] = useState(100);
+  const [error, setError] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    if (isNew) return;
+    api(`/contests/${id}`)
+      .then((c) => {
+        setContestDetail(c);
+        setForm({
+          code: c.code,
+          title: c.title,
+          description: c.description,
+          start_time: c.start_time.slice(0, 16),
+          end_time: c.end_time.slice(0, 16),
+          password: '',
+          is_public: c.is_public,
+        });
+      })
+      .catch(setError);
+  };
+
+  useEffect(() => {
+    load();
+    api('/problems?include_private=true')
+      .then((ps) => {
+        setAllProblems(ps);
+        if (ps.length) setSelectedProbId(String(ps[0].id));
+      })
+      .catch(() => {});
+  }, [id, isNew]);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const payload = {
+        ...form,
+        start_time: new Date(form.start_time).toISOString(),
+        end_time: new Date(form.end_time).toISOString(),
+      };
+      if (isNew) {
+        const c = await api('/contests', { method: 'POST', body: payload });
+        setMsg('Đã tạo kỳ thi thành công ✓');
+        nav(`/admin/contests/${c.id}`, { replace: true });
+      } else {
+        await api(`/contests/${id}`, { method: 'PUT', body: payload });
+        setMsg('Đã lưu kỳ thi thành công ✓');
+        load();
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addProblem = async () => {
+    if (!selectedProbId) return;
+    try {
+      await api(`/contests/${id}/problems`, {
+        method: 'POST',
+        body: {
+          problem_id: Number(selectedProbId),
+          points: Number(probPoints),
+          order_index: contestDetail?.problems?.length || 0,
+        },
+      });
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  const removeProblem = async (pid) => {
+    if (!confirm('Xóa bài này khỏi kỳ thi?')) return;
+    try {
+      await api(`/contests/${id}/problems/${pid}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <h2 className="mr-auto text-lg font-bold text-slate-100">
+          {isNew ? 'Tạo kỳ thi mới' : `Quản lý kỳ thi: ${form.title}`}
+        </h2>
+        {msg && <span className="text-sm font-semibold text-emerald-400">{msg}</span>}
+        <Link to="/admin/contests" className="btn-secondary">
+          Quay lại
+        </Link>
+        <button className="btn-primary" onClick={save} disabled={busy}>
+          {busy ? <Spinner /> : 'Lưu thông tin'}
+        </button>
+      </div>
+
+      <ErrorBox error={error} />
+
+      {/* Contest Info Form */}
+      <div className="card grid gap-3 p-4 md:grid-cols-4 border border-slate-800">
+        <Field label="Mã kỳ thi (Code)">
+          <input
+            className="input font-mono"
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            required
+          />
+        </Field>
+        <div className="md:col-span-3">
+          <Field label="Tên kỳ thi">
+            <input
+              className="input"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              required
+            />
+          </Field>
+        </div>
+
+        <Field label="Thời gian bắt đầu">
+          <input
+            type="datetime-local"
+            className="input font-mono text-xs"
+            value={form.start_time}
+            onChange={(e) => setForm({ ...form, start_time: e.target.value })}
+          />
+        </Field>
+        <Field label="Thời gian kết thúc">
+          <input
+            type="datetime-local"
+            className="input font-mono text-xs"
+            value={form.end_time}
+            onChange={(e) => setForm({ ...form, end_time: e.target.value })}
+          />
+        </Field>
+
+        <Field label="Mật khẩu bảo vệ" hint="(để trống nếu thi tự do)">
+          <input
+            type="text"
+            className="input font-mono text-xs"
+            placeholder={isNew ? 'Mật khẩu...' : 'Để trống nếu không đổi'}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+          />
+        </Field>
+
+        <Field label="Hiển thị trên trang chủ">
+          <label className="mt-2 flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-300">
+            <input
+              type="checkbox"
+              checked={form.is_public}
+              onChange={(e) => setForm({ ...form, is_public: e.target.checked })}
+              className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+            />
+            <span>Công khai kỳ thi</span>
+          </label>
+        </Field>
+
+        <div className="md:col-span-4">
+          <Field label="Mô tả / Thể lệ kỳ thi (Markdown)">
+            <textarea
+              className="input h-24 font-mono text-xs"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </Field>
+        </div>
+      </div>
+
+      {/* Problem Assignment (Only for existing contest) */}
+      {!isNew && (
+        <div className="card p-4 border border-slate-800 space-y-4">
+          <div className="border-b border-slate-800 pb-2">
+            <h3 className="font-bold text-slate-100 text-sm">
+              Bài tập trong kỳ thi ({contestDetail?.problems?.length || 0})
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Bạn có thể thêm cả bài <strong>Công khai (Public)</strong> và bài <strong>Riêng tư (Private)</strong> vào kỳ thi.
+              Thí sinh tham gia kỳ thi sẽ giải được bài riêng tư này.
+            </p>
+          </div>
+
+          {/* Add problem form */}
+          <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-950/60 rounded border border-slate-800 text-xs">
+            <div className="flex-1 min-w-[240px]">
+              <label className="block mb-1 font-semibold text-slate-400">Chọn bài tập:</label>
+              <select
+                className="input text-xs"
+                value={selectedProbId}
+                onChange={(e) => setSelectedProbId(e.target.value)}
+              >
+                {allProblems.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    [{p.code}] {p.title} {p.is_public ? '(Public)' : '(Private - Chỉ cho thi)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-28">
+              <label className="block mb-1 font-semibold text-slate-400">Điểm số:</label>
+              <input
+                type="number"
+                className="input text-xs font-mono"
+                value={probPoints}
+                onChange={(e) => setProbPoints(Number(e.target.value))}
+              />
+            </div>
+            <div className="self-end">
+              <button className="btn-primary text-xs py-1.5" onClick={addProblem}>
+                + Thêm vào kỳ thi
+              </button>
+            </div>
+          </div>
+
+          {/* Current Problems in contest */}
+          <table className="table-oj">
+            <thead>
+              <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+                <th className="w-12 text-center">#</th>
+                <th>Mã bài</th>
+                <th>Tiêu đề bài</th>
+                <th className="text-center">Loại bài</th>
+                <th className="text-right">Điểm tối đa</th>
+                <th className="text-right">Hành động</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contestDetail?.problems?.map((cp, idx) => (
+                <tr key={cp.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                  <td className="text-center font-bold font-mono text-emerald-400">
+                    {String.fromCharCode(65 + idx)}
+                  </td>
+                  <td className="font-mono text-xs font-semibold text-sky-400">{cp.code}</td>
+                  <td className="text-slate-100 font-medium">{cp.title}</td>
+                  <td className="text-center">
+                    <span className="text-[11px] text-slate-400">
+                      {allProblems.find((p) => p.id === cp.problem_id)?.is_public ? 'Public' : '🔒 Private'}
+                    </span>
+                  </td>
+                  <td className="text-right font-mono text-xs text-slate-200">{cp.points}</td>
+                  <td className="text-right">
+                    <button
+                      className="btn-danger text-xs px-2.5 py-0.5"
+                      onClick={() => removeProblem(cp.problem_id)}
+                    >
+                      Bỏ khỏi kỳ thi
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!contestDetail?.problems?.length && (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-slate-500 text-xs">
+                    Chưa có bài tập nào được thêm vào kỳ thi này.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 3. ADMIN USERS
+// ==========================================
+function AdminUsers() {
+  const { user: me } = useAuth();
+  const [users, setUsers] = useState(null);
+  const [error, setError] = useState(null);
+
+  const load = () => api('/users').then(setUsers).catch(setError);
+  useEffect(() => {
+    load();
+  }, []);
+
+  const act = async (fn) => {
+    setError(null);
+    try {
+      await fn();
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-slate-400">Quản lý danh sách thành viên và phân quyền hệ thống.</p>
+      <ErrorBox error={error} />
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th>ID</th>
+              <th>Tên người dùng</th>
+              <th>Vai trò</th>
+              <th>Ngày tham gia</th>
+              <th className="text-right">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!users && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center">
+                  <Spinner />
+                </td>
+              </tr>
+            )}
+            {users?.map((u) => (
+              <tr key={u.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                <td className="font-mono text-slate-500 text-xs">#{u.id}</td>
+                <td className="font-semibold text-slate-200">{u.username}</td>
+                <td>
+                  <select
+                    className="input w-auto text-xs py-1"
+                    value={u.role}
+                    disabled={u.id === me.id}
+                    onChange={(e) =>
+                      act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { role: e.target.value } }))
+                    }
+                  >
+                    <option value="student">student</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </td>
+                <td className="text-xs text-slate-400 font-mono">{fmtTime(u.created_at)}</td>
+                <td className="space-x-2 text-right">
+                  <button
+                    className="btn-secondary text-xs px-2.5 py-1"
+                    onClick={() => {
+                      const p = prompt(`Mật khẩu mới cho ${u.username} (ít nhất 6 ký tự):`);
+                      if (p) act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { password: p } }));
+                    }}
+                  >
+                    Đổi mật khẩu
+                  </button>
+                  {u.id !== me.id && (
+                    <button
+                      className="btn-danger text-xs px-2.5 py-1"
+                      onClick={() => confirm(`Xóa người dùng ${u.username}?`) && act(() => api(`/users/${u.id}`, { method: 'DELETE' }))}
+                    >
+                      Xóa
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

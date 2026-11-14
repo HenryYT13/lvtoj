@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html, body, #root { height: 100%; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply btn bg-emerald-600 text-white hover:bg-emerald-500; }
+@utility btn-secondary { @apply btn bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700; }
+@utility btn-danger { @apply btn bg-rose-700 text-white hover:bg-rose-600; }
+@utility input { @apply w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500; }
+@utility card { @apply rounded-lg border border-slate-800 bg-slate-900/60; }
+.table-oj { @apply w-full text-sm; }
+.table-oj th { @apply border-b border-slate-800 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-400; }
+.table-oj td { @apply border-b border-slate-800/60 px-3 py-2; }
+.table-oj tbody tr:hover { @apply bg-slate-800/40; }
+
+/* Problem statement typography */
+.statement { @apply text-[15px] leading-7 text-slate-300; }
+.statement h1, .statement h2, .statement h3 { @apply mt-5 mb-2 font-semibold text-slate-100; }
+.statement h1 { @apply text-xl; } .statement h2 { @apply text-lg; } .statement h3 { @apply text-base; }
+.statement p { @apply my-2; }
+.statement ul { @apply my-2 list-disc pl-6; } .statement ol { @apply my-2 list-decimal pl-6; }
+.statement code { @apply rounded bg-slate-800 px-1 py-0.5 font-mono text-[13px] text-emerald-300; }
+.statement pre { @apply my-3 overflow-x-auto rounded-md bg-slate-950 p-3 border border-slate-800; }
+.statement pre code { @apply bg-transparent p-0 text-slate-200; }
+.statement table { @apply my-3 border-collapse; } .statement td, .statement th { @apply border border-slate-700 px-2 py-1; }
+.statement a { @apply text-emerald-400 underline; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
