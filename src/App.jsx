@@ -3,6 +3,8 @@ import Navbar from './components/Navbar';
 import { useAuth } from './auth';
 import ProblemsPage from './pages/ProblemsPage';
 import ProblemDetailPage from './pages/ProblemDetailPage';
+import ExamsPage from './pages/ExamsPage';
+import ExamDetailPage from './pages/ExamDetailPage';
 import ContestsPage from './pages/ContestsPage';
 import ContestDetailPage from './pages/ContestDetailPage';
 import SubmissionsPage from './pages/SubmissionsPage';
@@ -26,6 +28,8 @@ export default function App() {
           <Route path="/" element={<Navigate to="/problems" replace />} />
           <Route path="/problems" element={<ProblemsPage />} />
           <Route path="/problems/:id" element={<ProblemDetailPage />} />
+          <Route path="/exams" element={<ExamsPage />} />
+          <Route path="/exams/:id" element={<ExamDetailPage />} />
           <Route path="/contests" element={<ContestsPage />} />
           <Route path="/contests/:id" element={<ContestDetailPage />} />
           <Route path="/submissions" element={<SubmissionsPage />} />

@@ -30,6 +30,9 @@ export default function Navbar() {
           <NavLink to="/problems" className={linkCls}>
             Danh sách bài
           </NavLink>
+          <NavLink to="/exams" className={linkCls}>
+            Thư viện đề thi
+          </NavLink>
           <NavLink to="/contests" className={linkCls}>
             Kỳ thi
           </NavLink>

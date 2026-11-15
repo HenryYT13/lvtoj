@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-rout
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { DifficultyLabel, ErrorBox, Markdown, Spinner, fmtTime } from '../components/ui';
+import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 
 const tabCls = ({ isActive }) =>
   `px-3 py-1.5 rounded-md text-sm font-medium transition ${
@@ -17,6 +18,9 @@ export default function AdminPage() {
         <NavLink end to="/admin" className={tabCls}>
           Bài tập (Problems)
         </NavLink>
+        <NavLink to="/admin/exams" className={tabCls}>
+          Đề thi (Exams)
+        </NavLink>
         <NavLink to="/admin/contests" className={tabCls}>
           Kỳ thi (Contests)
         </NavLink>
@@ -29,6 +33,10 @@ export default function AdminPage() {
         <Route index element={<AdminProblems />} />
         <Route path="problems/new" element={<ProblemEditor />} />
         <Route path="problems/:id" element={<ProblemEditor />} />
+
+        <Route path="exams" element={<AdminExams />} />
+        <Route path="exams/new" element={<ExamEditor />} />
+        <Route path="exams/:id" element={<ExamEditor />} />
 
         <Route path="contests" element={<AdminContests />} />
         <Route path="contests/new" element={<ContestEditor />} />
@@ -1902,6 +1910,511 @@ function ContestEditor() {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+// ==========================================
+// 2.5 ADMIN EXAMS (Thư viện đề thi - DMOJ / ClueOJ style)
+// ==========================================
+function AdminExams() {
+  const [exams, setExams] = useState(null);
+  const [error, setError] = useState(null);
+  const [search, setSearch] = useState('');
+
+  const load = () => {
+    api('/exams?page_size=100')
+      .then((res) => setExams(res.items || []))
+      .catch(setError);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const del = async (id, title) => {
+    if (!confirm(`Xóa bộ đề thi "${title}"?`)) return;
+    try {
+      await api(`/exams/${id}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  const filtered = exams?.filter((x) => {
+    const s = search.toLowerCase();
+    return (
+      x.title.toLowerCase().includes(s) ||
+      x.code.toLowerCase().includes(s) ||
+      x.category.toLowerCase().includes(s) ||
+      x.scope.toLowerCase().includes(s)
+    );
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+            <span>📚 Thư viện đề thi</span>
+          </h2>
+          <p className="text-xs text-slate-400">
+            Quản lý các bộ đề thi HSG, Chuyên Tin, Olympic các tỉnh thành theo chuẩn DMOJ / ClueOJ.
+          </p>
+        </div>
+
+        <Link to="/admin/exams/new" className="btn-primary text-xs px-3 py-1.5 flex items-center gap-1 font-semibold">
+          + Thêm đề thi mới
+        </Link>
+      </div>
+
+      <ErrorBox error={error} />
+
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          className="input w-64 text-xs py-1"
+          placeholder="Lọc đề thi theo tên, mã, tỉnh..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th>Mã đề</th>
+              <th>Tên đề thi</th>
+              <th>Danh mục</th>
+              <th>Phạm vi</th>
+              <th>Năm</th>
+              <th>Số bài</th>
+              <th>Trạng thái</th>
+              <th className="text-right">Hành động</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!exams && (
+              <tr>
+                <td colSpan={8} className="py-8 text-center text-slate-400">
+                  <Spinner />
+                </td>
+              </tr>
+            )}
+            {filtered?.map((ex) => (
+              <tr key={ex.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                <td className="font-mono text-xs font-bold text-sky-400">{ex.code}</td>
+                <td>
+                  <Link to={`/exams/${ex.code}`} className="font-semibold text-slate-200 hover:text-sky-400 hover:underline">
+                    {ex.title}
+                  </Link>
+                  {ex.organizer && (
+                    <span className="block text-[11px] text-slate-400">Tổ chức: {ex.organizer}</span>
+                  )}
+                </td>
+                <td className="text-xs text-slate-300">
+                  <span className="rounded bg-slate-800 px-1.5 py-0.5">{ex.category}</span>
+                </td>
+                <td className="text-xs text-slate-300 font-semibold">{ex.scope}</td>
+                <td className="text-xs font-mono text-slate-300">{ex.year}</td>
+                <td className="text-xs font-mono text-slate-300">{ex.problem_count} bài</td>
+                <td>
+                  {ex.is_public ? (
+                    <span className="text-[11px] text-emerald-400 font-bold bg-emerald-950/50 px-1.5 py-0.5 rounded border border-emerald-800/40">
+                      Công khai
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-rose-400 font-bold bg-rose-950/50 px-1.5 py-0.5 rounded border border-rose-800/40">
+                      Riêng tư
+                    </span>
+                  )}
+                </td>
+                <td className="space-x-2 text-right">
+                  <Link to={`/exams/${ex.code}`} className="btn-secondary text-xs px-2 py-0.5">
+                    Xem
+                  </Link>
+                  <Link to={`/admin/exams/${ex.id}`} className="btn-secondary text-xs px-2 py-0.5">
+                    Sửa
+                  </Link>
+                  <button
+                    className="btn-danger text-xs px-2 py-0.5"
+                    onClick={() => del(ex.id, ex.title)}
+                  >
+                    Xóa
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {filtered?.length === 0 && (
+              <tr>
+                <td colSpan={8} className="py-6 text-center text-xs text-slate-400">
+                  Chưa có đề thi nào. Hãy bấm "+ Thêm đề thi mới" để tạo đề thi đầu tiên!
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ExamEditor() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const isNew = !id;
+
+  const [form, setForm] = useState({
+    code: '',
+    title: '',
+    category: 'HSG THPT',
+    scope: 'Toàn quốc',
+    organizer: '',
+    year: 2026,
+    exam_date: '',
+    description: '',
+    is_public: true,
+  });
+
+  const [examDetail, setExamDetail] = useState(null);
+  const [examProblems, setExamProblems] = useState([]);
+  const [allProblems, setAllProblems] = useState([]);
+  const [selectedProbId, setSelectedProbId] = useState('');
+  const [probPoints, setProbPoints] = useState(10);
+  const [error, setError] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    if (isNew) return;
+    api(`/exams/${id}`)
+      .then((ex) => {
+        setExamDetail(ex);
+        setForm({
+          code: ex.code,
+          title: ex.title,
+          category: ex.category,
+          scope: ex.scope,
+          organizer: ex.organizer || '',
+          year: ex.year,
+          exam_date: ex.exam_date || '',
+          description: ex.description || '',
+          is_public: ex.is_public,
+        });
+        setExamProblems(
+          (ex.problems || []).map((p, idx) => ({
+            problem_id: p.problem_id,
+            code: p.code,
+            title: p.title,
+            points: p.points || 10,
+            order_index: idx,
+          }))
+        );
+      })
+      .catch(setError);
+  };
+
+  useEffect(() => {
+    load();
+    api('/problems?include_private=true')
+      .then((ps) => {
+        setAllProblems(ps);
+        if (ps.length) setSelectedProbId(String(ps[0].id));
+      })
+      .catch(() => {});
+  }, [id, isNew]);
+
+  const save = async () => {
+    if (!form.code.trim() || !form.title.trim()) {
+      setError('Vui lòng nhập Mã đề thi và Tên đề thi!');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const payload = {
+        ...form,
+        year: Number(form.year),
+        problems: examProblems.map((p, idx) => ({
+          problem_id: p.problem_id,
+          points: Number(p.points),
+          order_index: idx,
+        })),
+      };
+      if (isNew) {
+        const res = await api('/exams', { method: 'POST', body: payload });
+        setMsg('Đã tạo đề thi thành công ✓');
+        nav(`/admin/exams/${res.id}`, { replace: true });
+      } else {
+        await api(`/exams/${id}`, { method: 'PUT', body: payload });
+        setMsg('Đã lưu đề thi thành công ✓');
+        load();
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addProblemToExam = () => {
+    if (!selectedProbId) return;
+    const pid = Number(selectedProbId);
+    if (examProblems.some((x) => x.problem_id === pid)) {
+      alert('Bài này đã có trong đề thi rồi!');
+      return;
+    }
+    const target = allProblems.find((x) => x.id === pid);
+    if (!target) return;
+
+    setExamProblems((prev) => [
+      ...prev,
+      {
+        problem_id: target.id,
+        code: target.code,
+        title: target.title,
+        points: Number(probPoints) || 10,
+        order_index: prev.length,
+      },
+    ]);
+  };
+
+  const removeProblemFromExam = (pid) => {
+    setExamProblems((prev) => prev.filter((p) => p.problem_id !== pid));
+  };
+
+  const updateProblemPoints = (pid, newPoints) => {
+    setExamProblems((prev) =>
+      prev.map((p) => (p.problem_id === pid ? { ...p, points: Number(newPoints) || 0 } : p))
+    );
+  };
+
+  const allScopes = ['Toàn quốc', 'Quốc tế', ...VIETNAM_PROVINCES_63];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <h2 className="mr-auto text-lg font-bold text-slate-100">
+          {isNew ? 'Tạo đề thi mới' : `Chỉnh sửa đề thi: ${form.title}`}
+        </h2>
+        {msg && <span className="text-sm font-semibold text-emerald-400">{msg}</span>}
+        <Link to="/admin/exams" className="btn-secondary">
+          Quay lại
+        </Link>
+        <button className="btn-primary" onClick={save} disabled={busy}>
+          {busy ? <Spinner /> : 'Lưu đề thi'}
+        </button>
+      </div>
+
+      <ErrorBox error={error} />
+
+      {/* Main Info Card */}
+      <div className="card grid gap-4 p-5 md:grid-cols-4 border border-slate-800 bg-slate-900/90 rounded-lg">
+        <Field label="Mã đề thi (Code / Slug)">
+          <input
+            className="input font-mono"
+            placeholder="vd: qn_ts10_2026, hsg12_haiphong_2026"
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            required
+          />
+        </Field>
+
+        <Field label="Tên đề thi (Tiêu đề)">
+          <input
+            className="input"
+            placeholder="vd: Tuyển sinh 10 chuyên Tin Quảng Ninh 2026"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            required
+          />
+        </Field>
+
+        <Field label="Danh mục">
+          <select
+            className="input bg-slate-950"
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+          >
+            {EXAM_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Phạm vi (Tỉnh / Thành phố)">
+          <select
+            className="input bg-slate-950"
+            value={form.scope}
+            onChange={(e) => setForm({ ...form, scope: e.target.value })}
+          >
+            {allScopes.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Nơi tổ chức">
+          <input
+            className="input"
+            placeholder="vd: Quảng Ninh, ĐHQGHN..."
+            value={form.organizer}
+            onChange={(e) => setForm({ ...form, organizer: e.target.value })}
+          />
+        </Field>
+
+        <Field label="Năm">
+          <select
+            className="input bg-slate-950 font-mono"
+            value={form.year}
+            onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
+          >
+            {EXAM_YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Ngày thi (Tùy chọn)">
+          <input
+            type="text"
+            className="input"
+            placeholder="vd: 24/06/2026"
+            value={form.exam_date}
+            onChange={(e) => setForm({ ...form, exam_date: e.target.value })}
+          />
+        </Field>
+
+        <Field label="Trạng thái hiển thị">
+          <label className="flex items-center gap-2 pt-2 cursor-pointer text-xs font-semibold text-slate-300">
+            <input
+              type="checkbox"
+              checked={form.is_public}
+              onChange={(e) => setForm({ ...form, is_public: e.target.checked })}
+              className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0"
+            />
+            <span>Công khai trong Thư viện đề thi</span>
+          </label>
+        </Field>
+
+        <div className="md:col-span-4">
+          <Field label="Mô tả / Ghi chú về đề thi (Tùy chọn)">
+            <textarea
+              className="input w-full min-h-[70px] resize-none"
+              placeholder="Thông tin thêm về kỳ thi, quy chế thi, thời gian làm bài..."
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </Field>
+        </div>
+      </div>
+
+      {/* Problem Management in Exam */}
+      <div className="card space-y-4 p-5 border border-slate-800 bg-slate-900/90 rounded-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span>📋 Danh sách bài tập trong đề ({examProblems.length} bài)</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Chọn các bài tập đã có trên LVTOJ để gán vào bộ đề thi này.
+            </p>
+          </div>
+
+          {/* Add Problem Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className="input text-xs py-1.5 w-64 bg-slate-950"
+              value={selectedProbId}
+              onChange={(e) => setSelectedProbId(e.target.value)}
+            >
+              {allProblems.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {p.title}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1 text-xs text-slate-400">
+              <span>Điểm:</span>
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                value={probPoints}
+                onChange={(e) => setProbPoints(Number(e.target.value))}
+                className="input text-xs w-20 py-1 font-mono text-center"
+              />
+            </div>
+
+            <button
+              type="button"
+              className="btn-primary text-xs px-3 py-1.5 font-bold"
+              onClick={addProblemToExam}
+            >
+              + Thêm vào đề
+            </button>
+          </div>
+        </div>
+
+        {/* Problems Table */}
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-950 text-slate-400 text-xs uppercase">
+              <th className="w-16">Thứ tự</th>
+              <th className="w-36">Mã bài</th>
+              <th>Tên bài</th>
+              <th className="w-28 text-center">Điểm số</th>
+              <th className="w-20 text-right">Xóa</th>
+            </tr>
+          </thead>
+          <tbody>
+            {examProblems.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-xs text-slate-400">
+                  Chưa có bài tập nào được gán vào đề thi này.
+                </td>
+              </tr>
+            ) : (
+              examProblems.map((p, idx) => (
+                <tr key={p.problem_id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                  <td className="font-mono text-xs text-slate-400">#{idx + 1}</td>
+                  <td className="font-mono text-xs font-bold text-sky-400">{p.code}</td>
+                  <td className="text-slate-200 font-semibold">{p.title}</td>
+                  <td className="text-center">
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={p.points}
+                      onChange={(e) => updateProblemPoints(p.problem_id, e.target.value)}
+                      className="input text-xs w-20 py-1 font-mono text-center"
+                    />
+                  </td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className="btn-danger text-xs px-2 py-0.5"
+                      onClick={() => removeProblemFromExam(p.problem_id)}
+                    >
+                      Xóa
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
