@@ -49,7 +49,7 @@ export function sanitizeStatement(md = '', ioFilename = '') {
 
   // 6. Common sequences: a1, a2, ..., an -> $a_1, a_2, \dots, a_n$
   res = res.replace(
-    /(?i)\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\1)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\1)_?\s*([nmkNMKL-Z])\s*\$?/,
+    /\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\1)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\1)_?\s*([nmkNMKL-Z])\s*\$?/i,
     (_, v, idx) => `$${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}$`
   );
 
