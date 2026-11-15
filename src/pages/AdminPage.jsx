@@ -414,13 +414,23 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   );
 }
 
-function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTests }) {
+function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTests, initialTests }) {
   const [count, setCount] = useState(40);
   const [customPrompt, setCustomPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [generatedTests, setGeneratedTests] = useState(null);
-  const [selectedIndices, setSelectedIndices] = useState(new Set());
+  const [generatedTests, setGeneratedTests] = useState(initialTests || null);
+  const [selectedIndices, setSelectedIndices] = useState(new Set(initialTests ? initialTests.map((_, i) => i) : []));
+
+  useEffect(() => {
+    if (initialTests && initialTests.length > 0) {
+      setGeneratedTests(initialTests);
+      setSelectedIndices(new Set(initialTests.map((_, i) => i)));
+    } else {
+      setGeneratedTests(null);
+      setSelectedIndices(new Set());
+    }
+  }, [isOpen, initialTests]);
 
   if (!isOpen) return null;
 
@@ -703,6 +713,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const [copied, setCopied] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [showAiGenModal, setShowAiGenModal] = useState(false);
+  const [pipelineStep, setPipelineStep] = useState('');
+  const [pipelineProgress, setPipelineProgress] = useState(0);
 
   // Exam info state (auto-detected from PDF by AI)
   const [examTitle, setExamTitle] = useState('');
@@ -719,31 +731,83 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     }
   }, [result]);
 
-  const onFileChange = (e) => {
-    if (e.target.files?.[0]) {
-      setFile(e.target.files[0]);
-    }
-  };
-
-  const processPdf = async () => {
-    if (!file) return;
+  const startPipeline = async (targetFile) => {
+    const fileToUse = targetFile || file;
+    if (!fileToUse) return;
+    setFile(fileToUse);
     setBusy(true);
     setError(null);
     setResult(null);
+    setPipelineStep('📄 Bước 1/2: Đang đọc và tách đề thi PDF bằng AI (Groq)...');
+    setPipelineProgress(15);
+
     try {
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', fileToUse);
       const res = await api('/problems/pdf2md', {
         method: 'POST',
         body: formData,
       });
-      setResult(res);
+
+      if (!res?.problems || res.problems.length === 0) {
+        throw new Error('Không nhận diện được bài tập nào từ file PDF.');
+      }
+
+      const totalProbs = res.problems.length;
+      const problemsWithTests = [];
+
+      for (let i = 0; i < totalProbs; i++) {
+        const p = res.problems[i];
+        const probCode = (p.code || `Bài ${i + 1}`).toUpperCase();
+        setPipelineStep(`⚡ Bước 2/2: Đang tự động sinh 40 test case cho bài [${probCode}] (${i + 1}/${totalProbs})...`);
+        const pct = Math.round(20 + (i / totalProbs) * 75);
+        setPipelineProgress(pct);
+
+        let tests = [];
+        try {
+          const testData = await api('/problems/generate-tests', {
+            method: 'POST',
+            body: {
+              statement_md: p.markdown,
+              count: 40,
+            },
+          });
+          tests = (testData.tests || []).slice(0, 40);
+        } catch (testErr) {
+          console.warn(`Lỗi khi sinh test cho bài ${probCode}:`, testErr);
+        }
+
+        problemsWithTests.push({
+          ...p,
+          tests: tests,
+        });
+      }
+
+      setPipelineProgress(100);
+      setPipelineStep('✓ Đã tách đề và sinh xong 40 test cho tất cả các bài! Đang hiển thị kết quả...');
+      await new Promise((r) => setTimeout(r, 600));
+
+      setResult({
+        ...res,
+        problems: problemsWithTests,
+      });
       setActiveIdx(0);
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
+      setPipelineStep('');
     }
+  };
+
+  const onFileChange = (e) => {
+    if (e.target.files?.[0]) {
+      startPipeline(e.target.files[0]);
+    }
+  };
+
+  const processPdf = () => {
+    if (file) startPipeline(file);
   };
 
   const updateMarkdown = (val) => {
@@ -946,40 +1010,75 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         {/* Upload Zone */}
         {!result ? (
           <div className="space-y-4 py-4">
-            <div className="rounded-lg border-2 border-dashed border-slate-700 p-8 text-center bg-slate-950/60 hover:border-sky-500/60 transition">
-              <label className="cursor-pointer block space-y-2">
-                <span className="text-3xl block">📥</span>
-                <span className="text-sm font-semibold text-slate-200 block">
-                  {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
-                </span>
-                <span className="text-xs text-slate-500 block">
-                  Hỗ trợ đề thi HSG, Chuyên, Olympic, VNOI định dạng PDF
-                </span>
-                <input
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  className="hidden"
-                  onChange={onFileChange}
-                />
-              </label>
-            </div>
+            {busy ? (
+              <div className="bg-slate-950/80 border border-sky-500/40 rounded-lg p-8 space-y-4 text-center shadow-lg">
+                <div className="flex justify-center">
+                  <Spinner className="w-8 h-8 text-sky-400" />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-bold text-slate-100">{pipelineStep || 'Đang xử lý đề thi...'}</p>
+                  <p className="text-xs text-slate-400">
+                    Hệ thống đang tự động trích xuất Markdown và sinh sẵn 40 bộ test case cho từng bài bằng AI trước khi hiển thị.
+                  </p>
+                </div>
+                <div className="w-full bg-slate-800 rounded-full h-3 overflow-hidden max-w-md mx-auto">
+                  <div
+                    className="bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-400 h-3 rounded-full transition-all duration-300"
+                    style={{ width: `${pipelineProgress}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 font-mono">{pipelineProgress}% hoàn thành</p>
+              </div>
+            ) : (
+              <>
+                <div
+                  className="rounded-lg border-2 border-dashed border-slate-700 p-8 text-center bg-slate-950/60 hover:border-sky-500/60 transition cursor-pointer"
+                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.dataTransfer.files?.[0]) {
+                      startPipeline(e.dataTransfer.files[0]);
+                    }
+                  }}
+                >
+                  <label className="cursor-pointer block space-y-2">
+                    <span className="text-3xl block">📥</span>
+                    <span className="text-sm font-semibold text-slate-200 block">
+                      {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
+                    </span>
+                    <span className="text-xs text-slate-500 block">
+                      Tự động trích xuất Markdown + sinh sẵn 40 bộ test cho mỗi bài rồi mới hiển thị
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      className="hidden"
+                      onChange={onFileChange}
+                    />
+                  </label>
+                </div>
 
-            <p className="text-xs text-slate-500 text-center">
-              PDF sẽ được xử lý bằng Groq API đã cấu hình trên server.
-            </p>
+                <p className="text-xs text-slate-500 text-center">
+                  Quy trình 100% tự động: <strong>Tách đề Markdown & LaTeX</strong> ➔ <strong>Tự động sinh 40 test case cho từng bài</strong> ➔ <strong>Đưa ra xem và nạp vào đề thi</strong>.
+                </p>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
-                Đóng
-              </button>
-              <button
-                className="btn-primary text-xs flex items-center gap-2"
-                onClick={processPdf}
-                disabled={!file || busy}
-              >
-                {busy ? <Spinner /> : <span>⚡ Bắt đầu tách đề</span>}
-              </button>
-            </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
+                    Đóng
+                  </button>
+                  {file && (
+                    <button
+                      className="btn-primary text-xs flex items-center gap-2"
+                      onClick={processPdf}
+                      disabled={busy}
+                    >
+                      <span>⚡ Bắt đầu tách đề & sinh 40 test</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           /* Result Explorer */
@@ -1065,6 +1164,13 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   >
                     <span>{p.filename || `${p.code}.md`}</span>
                     <span className="text-[10px] opacity-75 font-normal">({p.code})</span>
+                    {p.tests?.length > 0 && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                        activeIdx === idx ? 'bg-slate-900 text-emerald-300' : 'bg-emerald-500/20 text-emerald-300'
+                      }`}>
+                        ✓ {p.tests.length}T
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -1163,10 +1269,15 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     </button>
                     <button
                       type="button"
-                      className="btn-secondary text-xs px-2.5 py-1 border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/40 flex items-center gap-1 font-semibold"
+                      className={`btn-secondary text-xs px-2.5 py-1 flex items-center gap-1 font-semibold ${
+                        activeProb.tests?.length
+                          ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/40'
+                          : 'border-amber-500/50 text-amber-300 hover:bg-amber-950/40'
+                      }`}
                       onClick={() => setShowAiGenModal(true)}
+                      title="Xem danh sách test hoặc sinh lại test"
                     >
-                      <span>⚡ Tạo test ({activeProb.tests?.length || 0})</span>
+                      <span>⚡ {activeProb.tests?.length ? `Đã có ${activeProb.tests.length} tests` : 'Tạo test (0)'}</span>
                     </button>
                     <button
                       className="btn-primary text-xs px-2.5 py-1"
@@ -1200,6 +1311,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           statementMd={activeProb?.markdown || ''}
           problemTitle={activeProb?.title || activeProb?.code || ''}
           onApplyTests={handleApplyPdfAiTests}
+          initialTests={activeProb?.tests}
         />
       </div>
     </div>
