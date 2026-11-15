@@ -884,7 +884,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
               difficulty: prob.difficulty || 'easy',
               points: prob.points || 100.0,
-              is_public: false,
+              is_public: true,
               io_filename: cleanIo || undefined,
               time_limit_ms: 1000,
               memory_limit_mb: 1024,
@@ -925,7 +925,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
           difficulty: p.difficulty || 'easy',
           points: p.points || 100.0,
-          is_public: false,
+          is_public: true,
           io_filename: cleanIo || undefined,
           time_limit_ms: 1000,
           memory_limit_mb: 1024,
@@ -962,7 +962,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             scope: examOrganizer || 'Toàn quốc',
             organizer: examOrganizer || '',
             year: examYear || 2026,
-            is_public: false,
+            is_public: true,
             description: `Đề thi ${examCategory} năm ${examYear} - ${examOrganizer}`,
             problems: (createdProbs || []).map((cp, idx) => ({
               problem_id: cp.id,
@@ -1234,8 +1234,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="rounded bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 text-[11px] font-mono">
                       💾 1024 MB
                     </span>
-                    <span className="rounded bg-slate-800/80 text-slate-400 border border-slate-700/60 px-1.5 py-0.5 text-[11px]">
-                      🔒 Bài ẩn
+                    <span className="rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 text-[11px] font-semibold">
+                      🌐 Công khai
                     </span>
                   </div>
 
@@ -1463,7 +1463,7 @@ const EMPTY_PROBLEM = {
   tags: '',
   category: 'Lập trình cơ bản C++',
   points: 100.0,
-  is_public: false,
+  is_public: true,
   time_limit_ms: 1000,
   memory_limit_mb: 1024,
   io_filename: '',
