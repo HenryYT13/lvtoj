@@ -7,5 +7,6 @@ export default defineConfig({
   server: {
     proxy: { '/api': 'http://127.0.0.1:8000' },
   },
+  envPrefix: 'VITE_', // Set VITE_API_BASE in Vercel to the backend API URL.
   build: { chunkSizeWarningLimit: 4000 },
 });

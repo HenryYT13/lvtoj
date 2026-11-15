@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE || '/api';
+const BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
 export const getToken = () => localStorage.getItem('oj_token');
 export const setToken = (t) => (t ? localStorage.setItem('oj_token', t) : localStorage.removeItem('oj_token'));
