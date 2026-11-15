@@ -406,6 +406,265 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   );
 }
 
+function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTests }) {
+  const [count, setCount] = useState(5);
+  const [customPrompt, setCustomPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [generatedTests, setGeneratedTests] = useState(null);
+  const [selectedIndices, setSelectedIndices] = useState(new Set());
+
+  if (!isOpen) return null;
+
+  const handleGenerate = async () => {
+    if (!statementMd || !statementMd.trim()) {
+      setError('Đề bài hiện tại đang trống! Vui lòng nhập nội dung đề bài trước.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api('/problems/generate-tests', {
+        method: 'POST',
+        body: {
+          statement_md: statementMd,
+          count: Number(count),
+          custom_prompt: customPrompt.trim() || null,
+        },
+      });
+      setGeneratedTests(data.tests || []);
+      setSelectedIndices(new Set((data.tests || []).map((_, i) => i)));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleSelect = (i) => {
+    setSelectedIndices((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIndices.size === (generatedTests?.length || 0)) {
+      setSelectedIndices(new Set());
+    } else {
+      setSelectedIndices(new Set(generatedTests.map((_, i) => i)));
+    }
+  };
+
+  const handleApply = (mode) => {
+    if (!generatedTests?.length) return;
+    const selected = generatedTests.filter((_, i) => selectedIndices.has(i));
+    if (!selected.length) {
+      alert('Vui lòng chọn ít nhất 1 test case để nạp.');
+      return;
+    }
+    onApplyTests(selected, mode);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div className="card w-full max-w-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+              <span className="text-emerald-400">⚡</span> Tạo bộ Test case tự động bằng AI (Groq / GPT)
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Tự động phân tích thuật toán, ràng buộc và sinh input/output chính xác cho bài: <strong className="text-slate-200">{problemTitle || 'Bài tập'}</strong>
+            </p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
+            ✕
+          </button>
+        </div>
+
+        <ErrorBox error={error} />
+
+        {/* Configuration Toolbar */}
+        {!generatedTests ? (
+          <div className="space-y-4 py-2 flex-1 overflow-y-auto">
+            <div className="bg-slate-950/60 p-4 rounded-lg border border-slate-800 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Số lượng test case muốn sinh:
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[3, 5, 10, 15, 20].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      className={`px-3 py-1.5 rounded text-xs font-bold font-mono transition ${
+                        count === num
+                          ? 'bg-emerald-500 text-slate-950 shadow'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                      onClick={() => setCount(num)}
+                    >
+                      {num} tests
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={count}
+                    onChange={(e) => setCount(Math.max(1, Math.min(25, Number(e.target.value))))}
+                    className="input w-20 text-xs font-mono py-1"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Yêu cầu / lưu ý thêm cho AI (Tùy chọn):
+                </label>
+                <textarea
+                  className="input text-xs w-full min-h-[70px] resize-none"
+                  placeholder="Ví dụ: Tập trung sinh các trường hợp biên n nhỏ nhất/lớn nhất, các số bằng nhau, test chia hết cho 3..."
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                />
+              </div>
+
+              <div className="text-[11px] text-slate-400 bg-sky-950/30 border border-sky-800/40 p-2.5 rounded">
+                💡 <strong>Mẹo:</strong> AI sẽ tự động đọc phần <code>Yêu cầu</code>, <code>Dữ liệu vào/ra</code>, <code>Ví dụ</code> và <code>Giới hạn</code> của đề bài để tạo test chuẩn định dạng và tự tính kết quả đúng tuyệt đối.
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 border-none px-4 py-2 font-bold"
+                onClick={handleGenerate}
+                disabled={busy}
+              >
+                {busy ? (
+                  <>
+                    <Spinner />
+                    <span>Đang phân tích đề & sinh test...</span>
+                  </>
+                ) : (
+                  <span>⚡ Bắt đầu sinh {count} test case</span>
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Results list */
+          <div className="flex-1 flex flex-col min-h-0 space-y-3">
+            <div className="flex items-center justify-between bg-slate-950/80 p-2.5 rounded border border-slate-800 text-xs">
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={selectedIndices.size === generatedTests.length && generatedTests.length > 0}
+                    onChange={toggleSelectAll}
+                    className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+                  />
+                  <span>Chọn tất cả ({selectedIndices.size}/{generatedTests.length} test)</span>
+                </label>
+              </div>
+
+              <button
+                type="button"
+                className="btn-secondary text-xs px-2.5 py-1"
+                onClick={() => setGeneratedTests(null)}
+              >
+                ⚙️ Cấu hình lại & Sinh lại
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[300px] max-h-[500px]">
+              {generatedTests.map((t, idx) => {
+                const isSelected = selectedIndices.has(idx);
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded border p-3 text-xs space-y-2 transition ${
+                      isSelected
+                        ? 'border-emerald-500/40 bg-slate-950'
+                        : 'border-slate-800 bg-slate-950/40 opacity-60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelect(idx)}
+                          className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0 cursor-pointer"
+                        />
+                        <span className="font-mono font-bold text-emerald-400">Test #{idx + 1}</span>
+                        {t.is_sample && (
+                          <span className="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-1.5 py-0.2 rounded text-[10px]">
+                            Ví dụ mẫu
+                          </span>
+                        )}
+                        {t.note && (
+                          <span className="text-slate-400 text-[11px] italic">({t.note})</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+                      <div>
+                        <span className="text-[10px] text-slate-500 uppercase font-sans font-semibold block mb-0.5">Input</span>
+                        <pre className="bg-slate-900 p-2 rounded border border-slate-800 text-slate-200 max-h-32 overflow-auto whitespace-pre">
+                          {t.input_data}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-500 uppercase font-sans font-semibold block mb-0.5">Expected Output</span>
+                        <pre className="bg-slate-900 p-2 rounded border border-slate-800 text-emerald-300 max-h-32 overflow-auto whitespace-pre">
+                          {t.expected_output}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
+              <button type="button" className="btn-secondary text-xs" onClick={onClose}>
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-xs border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/50"
+                onClick={() => handleApply('append')}
+                disabled={selectedIndices.size === 0}
+              >
+                ➕ Thêm {selectedIndices.size} test vào danh sách hiện có
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-500 font-bold"
+                onClick={() => handleApply('replace')}
+                disabled={selectedIndices.size === 0}
+              >
+                🔄 Thay thế toàn bộ ({selectedIndices.size} test)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   if (!open) return null;
   const [file, setFile] = useState(null);
@@ -416,6 +675,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const [preview, setPreview] = useState(true);
   const [copied, setCopied] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [showAiGenModal, setShowAiGenModal] = useState(false);
 
   const onFileChange = (e) => {
     if (e.target.files?.[0]) {
@@ -476,10 +736,31 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleApplyPdfAiTests = (newTests, mode) => {
+    setResult((r) => {
+      const copy = { ...r };
+      const probs = [...copy.problems];
+      const cur = probs[activeIdx];
+      const existing = cur.tests || [];
+      const updated = mode === 'replace' ? newTests : [...existing, ...newTests];
+      probs[activeIdx] = { ...cur, tests: updated };
+      return { ...copy, problems: probs };
+    });
+    setSavedMsg(`Đã tạo thành công ${newTests.length} test case cho bài ${activeProb?.code}! Nhấn "🚀 Nạp vào LVTOJ" để lưu kèm bộ test.`);
+    setTimeout(() => setSavedMsg(''), 4000);
+  };
+
   const saveToProblem = async (prob) => {
     setBusy(true);
     setError(null);
     try {
+      const testsToSave = (prob.tests || []).map((t, idx) => ({
+        input_data: t.input_data,
+        expected_output: t.expected_output,
+        is_sample: !!t.is_sample,
+        order_index: idx,
+      }));
+
       await api('/problems/bulk-create', {
         method: 'POST',
         body: {
@@ -494,12 +775,16 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               io_filename: prob.io_filename,
               time_limit_ms: 1000,
               memory_limit_mb: 256,
-              test_cases: [],
+              test_cases: testsToSave,
             },
           ],
         },
       });
-      setSavedMsg(`Đã tạo / cập nhật đề bài cho [${prob.code}] trên hệ thống!`);
+      setSavedMsg(
+        `Đã tạo / cập nhật bài [${prob.code}] thành công trên hệ thống${
+          testsToSave.length ? ` kèm ${testsToSave.length} test case` : ''
+        }!`
+      );
       setTimeout(() => setSavedMsg(''), 3000);
       onSuccess?.();
     } catch (e) {
@@ -649,6 +934,13 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       💾 Tải {activeProb.code}.md
                     </button>
                     <button
+                      type="button"
+                      className="btn-secondary text-xs px-2.5 py-1 border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/40 flex items-center gap-1 font-semibold"
+                      onClick={() => setShowAiGenModal(true)}
+                    >
+                      <span>⚡ Tạo test ({activeProb.tests?.length || 0})</span>
+                    </button>
+                    <button
                       className="btn-primary text-xs px-2.5 py-1"
                       onClick={() => saveToProblem(activeProb)}
                       disabled={busy}
@@ -673,6 +965,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             )}
           </div>
         )}
+
+        <AiTestGenModal
+          isOpen={showAiGenModal}
+          onClose={() => setShowAiGenModal(false)}
+          statementMd={activeProb?.markdown || ''}
+          problemTitle={activeProb?.title || activeProb?.code || ''}
+          onApplyTests={handleApplyPdfAiTests}
+        />
       </div>
     </div>
   );
@@ -854,6 +1154,7 @@ function ProblemEditor() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [showTestGenModal, setShowTestGenModal] = useState(false);
 
   useEffect(() => {
     if (isNew) return;
@@ -1086,6 +1387,13 @@ function ProblemEditor() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
           <h3 className="font-bold text-slate-100 text-sm">Bộ Test case ({tests.length})</h3>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-primary text-xs flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 border-none px-3 py-1.5 font-bold shadow-md shadow-sky-950"
+              onClick={() => setShowTestGenModal(true)}
+            >
+              <span>⚡ Tạo test bằng AI</span>
+            </button>
             <label className="btn-secondary text-xs cursor-pointer border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40">
               📁 Chọn thư mục Test (Themis / TestXX)
               <input type="file" webkitdirectory="" directory="" multiple className="hidden" onChange={loadFiles} />
@@ -1184,6 +1492,21 @@ function ProblemEditor() {
           {!tests.length && <p className="text-xs text-slate-500 py-3 text-center">Chưa có test case nào.</p>}
         </div>
       </div>
+
+      <AiTestGenModal
+        isOpen={showTestGenModal}
+        onClose={() => setShowTestGenModal(false)}
+        statementMd={form.statement_md}
+        problemTitle={form.title || form.code}
+        onApplyTests={(newTests, mode) => {
+          if (mode === 'replace') {
+            setTests(newTests);
+          } else {
+            setTests((prev) => [...prev, ...newTests]);
+          }
+          setMsg(`Đã nạp ${newTests.length} test case từ AI thành công! Nhấn "Lưu bài tập" để lưu.`);
+        }}
+      />
     </div>
   );
 }
