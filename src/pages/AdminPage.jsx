@@ -56,7 +56,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   const [tab, setTab] = useState('server'); // 'server' | 'client'
   const [serverPath, setServerPath] = useState('/Users/vinhkhuong/Desktop/Đề ôn/Đề HSG/Bắc Ninh/2025-2026/Test');
   const [category, setCategory] = useState('Đề thi HSG Bắc Ninh 2025 - 2026');
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(false);
   const [serverScan, setServerScan] = useState(null);
   const [clientProblems, setClientProblems] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -207,7 +207,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
           points: 100.0,
           is_public: isPublic,
           time_limit_ms: 1000,
-          memory_limit_mb: 256,
+          memory_limit_mb: 1024,
           io_filename: p.io_filename,
           sample_input: p.test_cases.find((t) => t.is_sample)?.input_data || '',
           sample_output: p.test_cases.find((t) => t.is_sample)?.expected_output || '',
@@ -788,12 +788,13 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               code: cleanCode,
               title: prob.title,
               statement_md: prob.markdown,
-              category: 'Chưa phân loại',
+              category: prob.category || 'Chưa phân loại',
+              difficulty: prob.difficulty || 'easy',
               points: prob.points || 100.0,
-              is_public: true,
+              is_public: false,
               io_filename: cleanIo || undefined,
               time_limit_ms: 1000,
-              memory_limit_mb: 256,
+              memory_limit_mb: 1024,
               test_cases: testsToSave,
             },
           ],
@@ -916,11 +917,31 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             {activeProb && (
               <div className="flex-1 flex flex-col min-h-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded border border-slate-800 text-xs">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
                     <span className="text-slate-200 font-medium">{activeProb.title}</span>
                     <span className="text-slate-400 font-mono text-[11px]">
                       (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdin'}.inp / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdout'}.out)
+                    </span>
+                    <span className="rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 text-[11px] font-medium">
+                      📁 {activeProb.category || 'Chưa phân loại'}
+                    </span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold border ${
+                        activeProb.difficulty === 'hard'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          : activeProb.difficulty === 'medium'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      }`}
+                    >
+                      {activeProb.difficulty === 'hard' ? 'Khó' : activeProb.difficulty === 'medium' ? 'Trung bình' : 'Dễ'}
+                    </span>
+                    <span className="rounded bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 text-[11px] font-mono">
+                      💾 1024 MB
+                    </span>
+                    <span className="rounded bg-slate-800/80 text-slate-400 border border-slate-700/60 px-1.5 py-0.5 text-[11px]">
+                      🔒 Bài ẩn
                     </span>
                   </div>
 
@@ -1142,9 +1163,9 @@ const EMPTY_PROBLEM = {
   tags: '',
   category: 'Lập trình cơ bản C++',
   points: 100.0,
-  is_public: true,
+  is_public: false,
   time_limit_ms: 1000,
-  memory_limit_mb: 256,
+  memory_limit_mb: 1024,
   io_filename: '',
   sample_input: '',
   sample_output: '',
