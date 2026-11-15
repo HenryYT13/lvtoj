@@ -39,7 +39,36 @@ export const Tags = ({ tags }) => (
 export function Markdown({ children }) {
   return (
     <div className="statement">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>{children || ''}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex]}
+        components={{
+          td({ children, ...props }) {
+            const renderWithBr = (item) => {
+              if (typeof item === 'string' && item.includes('<br')) {
+                const parts = item.split(/<br\s*\/?>/i);
+                return parts.map((part, idx) => (
+                  <span key={idx}>
+                    {part}
+                    {idx < parts.length - 1 && <br />}
+                  </span>
+                ));
+              }
+              return item;
+            };
+
+            return (
+              <td {...props}>
+                {Array.isArray(children)
+                  ? children.map((c, i) => <span key={i}>{renderWithBr(c)}</span>)
+                  : renderWithBr(children)}
+              </td>
+            );
+          },
+        }}
+      >
+        {children || ''}
+      </ReactMarkdown>
     </div>
   );
 }
