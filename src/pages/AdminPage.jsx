@@ -776,18 +776,22 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         order_index: idx,
       }));
 
+      const rawIo = prob.io_filename || prob.code || '';
+      const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toLowerCase();
+      const cleanCode = (prob.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
+
       await api('/problems/bulk-create', {
         method: 'POST',
         body: {
           problems: [
             {
-              code: prob.code,
+              code: cleanCode,
               title: prob.title,
               statement_md: prob.markdown,
               category: 'Chưa phân loại',
               points: prob.points || 100.0,
               is_public: true,
-              io_filename: prob.io_filename,
+              io_filename: cleanIo || undefined,
               time_limit_ms: 1000,
               memory_limit_mb: 256,
               test_cases: testsToSave,
@@ -916,7 +920,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
                     <span className="text-slate-200 font-medium">{activeProb.title}</span>
                     <span className="text-slate-400 font-mono text-[11px]">
-                      (I/O: {activeProb.io_filename}.inp / {activeProb.io_filename}.out)
+                      (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdin'}.inp / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdout'}.out)
                     </span>
                   </div>
 
