@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import Editor from '@monaco-editor/react';
+import { api } from '../api';
+import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from './ui';
+
+export default function SubmissionModal({ submissionId, onClose }) {
+  const [s, setS] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!submissionId) return;
+    setLoading(true);
+    setError(null);
+    api(`/submissions/${submissionId}`)
+      .then(setS)
+      .catch(setError)
+      .finally(() => setLoading(false));
+  }, [submissionId]);
+
+  if (!submissionId) return null;
+
+  const handleCopy = async () => {
+    if (s?.source_code) {
+      await navigator.clipboard.writeText(s.source_code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fade-in"
+      onClick={onClose}
+    >
+      <div
+        className="card w-full max-w-4xl max-h-[92vh] flex flex-col border border-slate-700 bg-slate-900 shadow-2xl rounded-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between border-b border-slate-800 bg-slate-950/80 px-5 py-3.5 gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400 font-mono font-bold text-sm">
+              #{submissionId}
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-slate-100 text-sm">
+                  Mã nguồn bài nộp #{submissionId}
+                </h3>
+                {s && <VerdictBadge verdict={s.verdict} />}
+              </div>
+              {s && (
+                <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
+                  <span>Thí sinh: <strong className="text-slate-200">{s.username}</strong></span>
+                  <span>•</span>
+                  <span>Bài: <strong className="text-emerald-400 font-mono">[{s.problem_code}]</strong> {s.problem_title}</span>
+                  <span>•</span>
+                  <span>{fmtTime(s.created_at)}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {s && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1.5 border-slate-700 hover:border-slate-600"
+                >
+                  <span>{copied ? '✓ Đã chép' : '📋 Chép code'}</span>
+                </button>
+                <Link
+                  to={`/submissions/${s.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1 text-sky-400 hover:text-sky-300 border-sky-500/30"
+                  title="Mở toàn trang trong tab mới"
+                >
+                  <span>Toàn màn hình ↗</span>
+                </Link>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition"
+              title="Đóng cửa sổ"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-bar with stats */}
+        {s && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/60 px-5 py-2 text-xs font-mono text-slate-300">
+            <div className="flex items-center gap-4">
+              <span>
+                Ngôn ngữ: <span className="font-bold text-sky-400">{LANG_LABEL[s.language] || s.language}</span>
+              </span>
+              <span>
+                Điểm / Test: <span className={s.passed_tests === s.total_tests && s.total_tests > 0 ? 'text-emerald-400 font-bold' : 'text-slate-200 font-bold'}>{s.passed_tests}/{s.total_tests}</span>
+              </span>
+              <span>
+                Thời gian: <span className="text-slate-200 font-bold">{s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}</span>
+              </span>
+            </div>
+            <div className="text-slate-400 text-[11px]">
+              {s.user_id ? `User ID: ${s.user_id}` : ''}
+            </div>
+          </div>
+        )}
+
+        {/* Body Content */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {loading && (
+            <div className="py-20 text-center">
+              <Spinner className="h-6 w-6" />
+              <p className="mt-3 text-xs text-slate-400">Đang tải mã nguồn bài nộp #{submissionId}...</p>
+            </div>
+          )}
+
+          <ErrorBox error={error} />
+
+          {s && s.compile_output && (
+            <div className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs">
+              <div className="font-bold text-rose-300 mb-1 flex items-center gap-1.5">
+                <span>⚠️</span>
+                <span>Thông báo lỗi biên dịch (Compile Output):</span>
+              </div>
+              <pre className="font-mono text-rose-200 whitespace-pre-wrap overflow-x-auto max-h-40 p-2 bg-slate-950/80 rounded border border-rose-900/50">
+                {s.compile_output}
+              </pre>
+            </div>
+          )}
+
+          {s && (
+            <div className="card border border-slate-800 rounded-lg overflow-hidden shadow-inner">
+              <div className="bg-slate-950 px-3 py-1.5 border-b border-slate-800/80 text-[11px] font-mono text-slate-400 flex items-center justify-between">
+                <span>MÃ NGUỒN ({s.language === 'cpp17' ? 'C++17' : 'Python 3'})</span>
+                <span className="text-slate-500">{s.source_code?.split('\n').length || 0} dòng</span>
+              </div>
+              <Editor
+                height="480px"
+                theme="vs-dark"
+                language={s.language === 'cpp17' ? 'cpp' : 'python'}
+                value={s.source_code}
+                options={{
+                  readOnly: true,
+                  minimap: { enabled: false },
+                  fontSize: 13,
+                  lineNumbers: 'on',
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-slate-800 bg-slate-950 px-5 py-2.5 flex items-center justify-between text-xs text-slate-400">
+          <span>Nhấn <code>Esc</code> hoặc click bên ngoài để đóng</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-secondary text-xs px-3 py-1"
+          >
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

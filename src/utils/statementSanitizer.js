@@ -1,0 +1,96 @@
+/**
+ * Client-side sanitizer for Competitive Programming Problem Statements.
+ * Cleans placeholders, standardizes headings, normalizes LaTeX math and file I/O names.
+ */
+export function sanitizeStatement(md = '', ioFilename = '') {
+  if (!md) return '';
+  let res = md;
+
+  // 1. Resolve target I/O filename
+  let targetIo = (ioFilename || '').trim().toUpperCase();
+  if (!targetIo) {
+    const m = res.match(/\b([A-Za-z0-9_-]+)\.(?:INP|inp)\b/i);
+    if (m) targetIo = m[1].toUpperCase();
+  }
+
+  // 2. Clean any placeholder `<TÊN_BÀI>.INP`, `[MÃ_BÀI]`.INP, `<TÊN_BÀI>`.INP etc.
+  if (targetIo) {
+    res = res.replace(
+      /[`<\[]+\s*(?:TÊN\s*BÀI|TEN\s*BAI|TÊN_BÀI|TEN_BAI|TÊN_FILE|TEN_FILE|MÃ_BÀI|MA_BAI|BÀI|BAI|NAME|PROBLEM_CODE|MÃ_FILE|TEN_INPUT|TEN_OUTPUT)\s*[`>\]]*\s*\.\s*(INP|inp)`?/gi,
+      `\`${targetIo}.INP\``
+    );
+    res = res.replace(
+      /[`<\[]+\s*(?:TÊN\s*BÀI|TEN\s*BAI|TÊN_BÀI|TEN_BAI|TÊN_FILE|TEN_FILE|MÃ_BÀI|MA_BAI|BÀI|BAI|NAME|PROBLEM_CODE|MÃ_FILE|TEN_INPUT|TEN_OUTPUT)\s*[`>\]]*\s*\.\s*(OUT|out|ans)`?/gi,
+      `\`${targetIo}.OUT\``
+    );
+    res = res.replace(
+      /<\s*(?:TÊN\s*BÀI|TEN\s*BAI|TÊN_BÀI|TEN_BAI|TÊN_FILE|TEN_FILE|MÃ_BÀI|MA_BAI)\s*>/gi,
+      targetIo
+    );
+  }
+
+  // 3. Capitalize and backtick all I/O files: `CAPSO`.INP -> `CAPSO.INP`, capso.inp -> `CAPSO.INP`
+  res = res.replace(/`([A-Za-z0-9_-]+)`\.(INP|OUT|inp|out|ans)`?/gi, (_, name, ext) => `\`${name.toUpperCase()}.${ext.toUpperCase()}\``);
+  res = res.replace(/`([A-Za-z0-9_-]+)\.(INP|OUT|inp|out|ans)`/gi, (_, name, ext) => `\`${name.toUpperCase()}.${ext.toUpperCase()}\``);
+  res = res.replace(/(?<!`)\b([A-Za-z0-9_-]+)\.(INP|OUT|inp|out)\b(?!`)/gi, (_, name, ext) => `\`${name.toUpperCase()}.${ext.toUpperCase()}\``);
+
+  // 4. Standardize H4 headings
+  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Yêu cầu|YÊU CẦU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Yêu cầu\n');
+  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Dữ liệu vào|Dữ liệu|DỮ LIỆU VÀO|DỮ LIỆU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Dữ liệu vào\n');
+  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Kết quả ra|Kết quả|KẾT QUẢ RA|KẾT QUẢ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Kết quả\n');
+  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Ví dụ|VÍ DỤ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Ví dụ\n');
+  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Giới hạn|Ràng buộc|GIỚI HẠN|RÀNG BUỘC|Subtasks?|SUBTASKS?)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Giới hạn\n');
+  res = res.replace(/(####\s*Ví dụ\s*\n+)(?:(?:Ví dụ|VÍ DỤ)\s*[:：]?\s*\n+)+/gi, '$1');
+
+  // 5. Split merged bullet lines: "Dòng 1: ... • Dòng 2: ..."
+  res = res.replace(/([.;])\s*[•*+-]\s*(Dòng\s+\d+|Test\s+\d+|Subtask\s+\d+|Thẻ\s+\d+)/g, '$1\n- $2');
+  res = res.replace(/(?<=\))\s*[•*+-]\s*(Dòng\s+\d+|Test\s+\d+|Subtask\s+\d+|Thẻ\s+\d+)/g, '\n- $1');
+  res = res.replace(/^\s*[•*+]\s+/gm, '- ');
+
+  // 6. Common sequences: a1, a2, ..., an -> $a_1, a_2, \dots, a_n$
+  res = res.replace(
+    /(?i)\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\1)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\1)_?\s*([nmkNMKL-Z])\s*\$?/,
+    (_, v, idx) => `$${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}$`
+  );
+
+  // 7. Arithmetic between variables: ai + aj -> $a_i + a_j$
+  res = res.replace(/\b([a-z])([ijk])\s*([+\-*/])\s*([a-z])([ijk])\b/g, '$$$1_$2 $3 $4_$5$$');
+
+  // 8. In math contexts: (1 <= ai <= 10^6, 1 <= i <= n)
+  res = res.replace(/\(([a-zA-Z0-9_\^\{\}\s,\\\+\-\*\/<>=]+)\)/g, (match, inner) => {
+    if (/<[=\s]|>[=\s]|\\le|\\ge|=/.test(inner)) {
+      let s = inner.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
+      s = s.replace(/10\^(\d+)/g, '10^{$1}');
+      s = s.replace(/\$+/g, '');
+      return `($${s.trim()}$)`;
+    }
+    return match;
+  });
+
+  // 9. Relational chains: 1 < n <= 10^6, 10^3 < n <= 10^6
+  res = res.replace(
+    /(?<!\$)\b((?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+)\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+)(?:\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+))*)\b(?!\$)/g,
+    (match) => {
+      let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
+      s = s.replace(/10\^(\d+)/g, '10^{$1}');
+      return `$${s}$`;
+    }
+  );
+
+  // 10. Fix table linebreaks (\n -> <br>)
+  const lines = res.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      lines[i] = lines[i].replace(/\\n/g, '<br>');
+    }
+  }
+  res = lines.join('\n');
+
+  // 11. Clean double dollars
+  res = res.replace(/\${2,}/g, '$');
+  res = res.replace(/\$([a-zA-Z0-9_\^\{\}]+)\$\(/g, '$$$1$ (');
+  res = res.replace(/\n{3,}/g, '\n\n');
+
+  return res.trim();
+}

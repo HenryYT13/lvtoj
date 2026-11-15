@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import SubmissionModal from '../components/SubmissionModal';
 
 const POLL_MS = 5000;
 
 export default function SubmissionsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [viewingSubId, setViewingSubId] = useState(null);
 
   // Mode: All vs Mine
   const isMine = params.get('mine') === '1' || (user && params.get('user') == user.id);
@@ -189,12 +191,13 @@ export default function SubmissionsPage() {
               <th>Kết quả</th>
               <th className="text-right">Test</th>
               <th className="text-right">Thời gian</th>
+              <th className="text-center w-28">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             {!subs && !error && (
               <tr>
-                <td colSpan={8} className="py-12 text-center">
+                <td colSpan={9} className="py-12 text-center">
                   <Spinner className="h-5 w-5" />
                   <p className="mt-2 text-xs text-slate-500">Đang tải danh sách bài nộp...</p>
                 </td>
@@ -272,11 +275,24 @@ export default function SubmissionsPage() {
                 <td className="text-right font-mono text-xs text-slate-400">
                   {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}
                 </td>
+
+                {/* Action: View Source Code */}
+                <td className="text-center whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setViewingSubId(s.id)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-500/15 border border-sky-500/35 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300 font-semibold text-xs transition shadow-sm"
+                    title="Xem mã nguồn bài nộp"
+                  >
+                    <span>👁</span>
+                    <span>Xem code</span>
+                  </button>
+                </td>
               </tr>
             ))}
             {subs && !subs.length && (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-slate-500 text-xs">
+                <td colSpan={9} className="py-10 text-center text-slate-500 text-xs">
                   {isMine
                     ? 'Bạn chưa có bài nộp nào phù hợp.'
                     : 'Chưa có bài nộp nào trong hệ thống.'}
@@ -286,6 +302,12 @@ export default function SubmissionsPage() {
           </tbody>
         </table>
       </div>
+
+      {/* Quick View Source Code Modal */}
+      <SubmissionModal
+        submissionId={viewingSubId}
+        onClose={() => setViewingSubId(null)}
+      />
     </div>
   );
 }

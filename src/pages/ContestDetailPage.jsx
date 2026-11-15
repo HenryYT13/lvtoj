@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import SubmissionModal from '../components/SubmissionModal';
 
 export default function ContestDetailPage() {
   const { id } = useParams();
@@ -14,6 +15,7 @@ export default function ContestDetailPage() {
   const [standings, setStandings] = useState(null);
   const [submissions, setSubmissions] = useState(null);
   const [error, setError] = useState(null);
+  const [viewingSubId, setViewingSubId] = useState(null);
 
   // Tabs: 'problems' | 'standings' | 'submissions' | 'settings'
   const currentTab = searchParams.get('tab') || 'problems';
@@ -530,6 +532,7 @@ export default function ContestDetailPage() {
                   <th>Kết quả</th>
                   <th className="text-right">Test</th>
                   <th className="text-right">Thời gian</th>
+                  <th className="text-center w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,7 +540,7 @@ export default function ContestDetailPage() {
                   <tr key={s.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
                     <td className="font-mono text-slate-500">
                       <Link to={`/submissions/${s.id}`} className="hover:text-emerald-400">
-                        {s.id}
+                        #{s.id}
                       </Link>
                     </td>
                     <td className="text-xs text-slate-400 font-mono">{fmtTime(s.created_at)}</td>
@@ -556,11 +559,22 @@ export default function ContestDetailPage() {
                     <td className="text-right font-mono text-xs text-slate-400">
                       {s.execution_time_ms} ms
                     </td>
+                    <td className="text-center whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setViewingSubId(s.id)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-500/15 border border-sky-500/35 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300 font-semibold text-xs transition shadow-sm"
+                        title="Xem mã nguồn bài nộp"
+                      >
+                        <span>👁</span>
+                        <span>Xem code</span>
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {!submissions.length && (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <td colSpan={9} className="py-8 text-center text-slate-500">
                       Chưa có bài nộp nào trong kỳ thi này.
                     </td>
                   </tr>
@@ -570,6 +584,12 @@ export default function ContestDetailPage() {
           )}
         </div>
       )}
+
+      {/* Quick View Source Code Modal */}
+      <SubmissionModal
+        submissionId={viewingSubId}
+        onClose={() => setViewingSubId(null)}
+      />
 
       {/* Tab 4: Admin Settings Tab */}
       {isAdmin && currentTab === 'settings' && (

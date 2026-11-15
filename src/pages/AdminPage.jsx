@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { DifficultyLabel, ErrorBox, Markdown, Spinner, fmtTime } from '../components/ui';
+import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import SubmissionModal from '../components/SubmissionModal';
+import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 
 const tabCls = ({ isActive }) =>
@@ -24,6 +26,9 @@ export default function AdminPage() {
         <NavLink to="/admin/contests" className={tabCls}>
           Kỳ thi (Contests)
         </NavLink>
+        <NavLink to="/admin/submissions" className={tabCls}>
+          Bài nộp (Submissions)
+        </NavLink>
         <NavLink to="/admin/users" className={tabCls}>
           Người dùng (Users)
         </NavLink>
@@ -42,6 +47,7 @@ export default function AdminPage() {
         <Route path="contests/new" element={<ContestEditor />} />
         <Route path="contests/:id" element={<ContestEditor />} />
 
+        <Route path="submissions" element={<AdminSubmissions />} />
         <Route path="users" element={<AdminUsers />} />
       </Routes>
     </div>
@@ -758,6 +764,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
       for (let i = 0; i < totalProbs; i++) {
         const p = res.problems[i];
+        const cleanMd = sanitizeStatement(p.markdown, p.io_filename || p.code);
+        p.markdown = cleanMd;
         const probCode = (p.code || `Bài ${i + 1}`).toUpperCase();
         setPipelineStep(`⚡ Bước 2/2: Đang tự động sinh 40 test case cho bài [${probCode}] (${i + 1}/${totalProbs})...`);
         const pct = Math.round(20 + (i / totalProbs) * 75);
@@ -878,7 +886,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             {
               code: cleanCode,
               title: prob.title,
-              statement_md: prob.markdown,
+              statement_md: sanitizeStatement(prob.markdown, cleanIo),
               category: examCategory || prob.category || 'HSG THPT',
               year: examYear || prob.year || 2026,
               tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
@@ -919,7 +927,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         return {
           code: cleanCode,
           title: p.title,
-          statement_md: p.markdown,
+          statement_md: sanitizeStatement(p.markdown, cleanIo),
           category: examCategory || 'HSG THPT',
           year: examYear || 2026,
           tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
@@ -1255,6 +1263,17 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       </button>
                     </div>
 
+                    <button
+                      type="button"
+                      className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold"
+                      onClick={() => {
+                        const cleaned = sanitizeStatement(activeProb.markdown, activeProb.io_filename || activeProb.code);
+                        updateMarkdown(cleaned);
+                      }}
+                      title="Chuẩn hóa công thức toán LaTeX, tiêu đề và thay thế placeholder tên file"
+                    >
+                      ✨ Chuẩn hóa LaTeX
+                    </button>
                     <button
                       className="btn-secondary text-xs px-2 py-1"
                       onClick={() => copyMarkdown(activeProb)}
@@ -1705,9 +1724,22 @@ function ProblemEditor() {
           <span className="text-xs font-semibold text-slate-400">
             Đề bài (Markdown + LaTeX: <code>$x^2$</code>, <code>$$\sum$$</code>)
           </span>
-          <button className="btn-secondary text-xs" onClick={() => setPreview(!preview)}>
-            {preview ? 'Chỉnh sửa' : 'Xem trước (Preview)'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1"
+              onClick={() => {
+                const cleaned = sanitizeStatement(form.statement_md, form.io_filename || form.code);
+                setForm((f) => ({ ...f, statement_md: cleaned }));
+              }}
+              title="Tự động chuẩn hóa công thức toán LaTeX, tiêu đề và thay thế placeholder tên file I/O"
+            >
+              <span>✨ Chuẩn hóa LaTeX</span>
+            </button>
+            <button className="btn-secondary text-xs" onClick={() => setPreview(!preview)}>
+              {preview ? 'Chỉnh sửa' : 'Xem trước (Preview)'}
+            </button>
+          </div>
         </div>
         {preview ? (
           <div className="min-h-[300px] rounded border border-slate-800 bg-slate-950 p-4">
@@ -2834,6 +2866,175 @@ function AdminUsers() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 5. ADMIN SUBMISSIONS (Xem mã nguồn & Giám sát nộp bài)
+// ==========================================
+function AdminSubmissions() {
+  const [subs, setSubs] = useState(null);
+  const [error, setError] = useState(null);
+  const [viewingSubId, setViewingSubId] = useState(null);
+  const [search, setSearch] = useState('');
+  const [verdictFilter, setVerdictFilter] = useState('ALL');
+
+  const load = () => api('/submissions').then(setSubs).catch(setError);
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const filtered = subs?.filter((s) => {
+    if (verdictFilter !== 'ALL' && s.verdict !== verdictFilter) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      const matchUser = (s.username || '').toLowerCase().includes(q);
+      const matchProb =
+        (s.problem_code || '').toLowerCase().includes(q) ||
+        (s.problem_title || '').toLowerCase().includes(q);
+      const matchId = String(s.id).includes(q);
+      if (!matchUser && !matchProb && !matchId) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <span>📋</span> Quản lý & Xem mã nguồn bài nộp (Submissions)
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Admin có thể xem trực tiếp toàn bộ source code của tất cả thí sinh, kiểm tra kết quả chấm và lỗi biên dịch.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            className="input text-xs w-52"
+            placeholder="Tìm theo user, bài tập, ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            className="input text-xs w-auto py-1"
+            value={verdictFilter}
+            onChange={(e) => setVerdictFilter(e.target.value)}
+          >
+            <option value="ALL">Tất cả kết quả</option>
+            <option value="AC">Accepted (AC)</option>
+            <option value="WA">Wrong Answer (WA)</option>
+            <option value="TLE">Time Limit (TLE)</option>
+            <option value="RTE">Runtime Error (RTE)</option>
+            <option value="CE">Compile Error (CE)</option>
+          </select>
+          <button className="btn-secondary text-xs px-2.5 py-1" onClick={load}>
+            🔄 Làm mới
+          </button>
+        </div>
+      </div>
+
+      <ErrorBox error={error} />
+
+      <div className="card overflow-x-auto border border-slate-800">
+        <table className="table-oj">
+          <thead>
+            <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th className="w-16">#</th>
+              <th>Thời gian</th>
+              <th>Thí sinh</th>
+              <th>Bài tập</th>
+              <th>Ngôn ngữ</th>
+              <th>Kết quả</th>
+              <th className="text-right">Test</th>
+              <th className="text-right">Thời gian</th>
+              <th className="text-center w-36">Mã nguồn</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!subs && !error && (
+              <tr>
+                <td colSpan={9} className="py-12 text-center">
+                  <Spinner className="h-5 w-5" />
+                  <p className="mt-2 text-xs text-slate-500">Đang tải danh sách bài nộp...</p>
+                </td>
+              </tr>
+            )}
+            {filtered?.map((s) => (
+              <tr key={s.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
+                <td className="font-mono text-xs font-bold text-emerald-400">
+                  <button
+                    type="button"
+                    onClick={() => setViewingSubId(s.id)}
+                    className="hover:underline font-bold text-emerald-400"
+                    title="Bấm để xem mã nguồn"
+                  >
+                    #{s.id}
+                  </button>
+                </td>
+                <td className="text-xs text-slate-400 font-mono whitespace-nowrap">
+                  {fmtTime(s.created_at)}
+                </td>
+                <td className="text-xs font-semibold text-slate-200">
+                  {s.username}
+                </td>
+                <td>
+                  <span className="font-mono text-xs text-sky-400">[{s.problem_code}]</span>{' '}
+                  <span className="text-slate-200 text-xs font-medium">{s.problem_title}</span>
+                </td>
+                <td className="text-xs font-mono text-slate-400">
+                  {LANG_LABEL[s.language] || s.language}
+                </td>
+                <td>
+                  <VerdictBadge verdict={s.verdict} />
+                </td>
+                <td className="text-right font-mono text-xs text-slate-400">
+                  <span
+                    className={
+                      s.passed_tests === s.total_tests && s.total_tests > 0
+                        ? 'text-emerald-400 font-bold'
+                        : 'text-slate-300'
+                    }
+                  >
+                    {s.passed_tests}/{s.total_tests}
+                  </span>
+                </td>
+                <td className="text-right font-mono text-xs text-slate-400">
+                  {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}
+                </td>
+                <td className="text-center whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setViewingSubId(s.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 hover:bg-sky-500/30 hover:text-white font-bold text-xs transition shadow-sm"
+                    title="Xem mã nguồn bài nộp của thí sinh này"
+                  >
+                    <span>👁</span>
+                    <span>Xem mã nguồn</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {filtered && !filtered.length && (
+              <tr>
+                <td colSpan={9} className="py-10 text-center text-slate-500 text-xs">
+                  Không tìm thấy bài nộp nào phù hợp.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Code Viewer Modal */}
+      <SubmissionModal
+        submissionId={viewingSubId}
+        onClose={() => setViewingSubId(null)}
+      />
     </div>
   );
 }
