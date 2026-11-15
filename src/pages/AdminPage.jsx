@@ -559,14 +559,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
             <div className="bg-slate-950/40 p-3 rounded border border-slate-800 space-y-2 text-xs">
               <label className="block text-slate-400 font-medium">
-                Groq API Key (Tùy chọn - để trống nếu đã cấu hình GROQ_API_KEY trên server):
+                Groq API Key (chỉ cần nhập nếu chưa cấu hình GROQ_API_KEY trên server):
               </label>
               <input
                 type="password"
                 className="input font-mono text-xs"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Để trống để dùng GROQ_API_KEY trên server hoặc bộ trích xuất offline..."
+                placeholder="Để trống nếu GROQ_API_KEY đã được cấu hình trên server"
               />
             </div>
 
