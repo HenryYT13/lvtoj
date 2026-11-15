@@ -431,17 +431,19 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
     }
     setBusy(true);
     setError(null);
+    const reqCount = Number(count) || 5;
     try {
       const data = await api('/problems/generate-tests', {
         method: 'POST',
         body: {
           statement_md: statementMd,
-          count: Number(count),
+          count: reqCount,
           custom_prompt: customPrompt.trim() || null,
         },
       });
-      setGeneratedTests(data.tests || []);
-      setSelectedIndices(new Set((data.tests || []).map((_, i) => i)));
+      const validTests = (data.tests || []).slice(0, reqCount);
+      setGeneratedTests(validTests);
+      setSelectedIndices(new Set(validTests.map((_, i) => i)));
     } catch (e) {
       setError(e);
     } finally {
@@ -506,7 +508,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                   Số lượng test case muốn sinh:
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  {[3, 5, 10, 20, 30, 50].map((num) => (
+                  {[3, 5, 10, 20, 30, 40, 50].map((num) => (
                     <button
                       key={num}
                       type="button"
