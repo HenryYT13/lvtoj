@@ -725,14 +725,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   // Exam info state (auto-detected from PDF by AI)
   const [examTitle, setExamTitle] = useState('');
   const [examCategory, setExamCategory] = useState('HSG THPT');
-  const [examYear, setExamYear] = useState(2026);
+  const [examYear, setExamYear] = useState(2025);
   const [examOrganizer, setExamOrganizer] = useState('Toàn quốc');
 
   useEffect(() => {
     if (result?.exam_info) {
       setExamTitle(result.exam_info.title || '');
       setExamCategory(result.exam_info.category || 'HSG THPT');
-      setExamYear(Number(result.exam_info.year) || 2026);
+      setExamYear(Number(result.exam_info.year) || 2025);
       setExamOrganizer(result.exam_info.organizer || 'Toàn quốc');
     }
   }, [result]);
@@ -764,7 +764,11 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
       for (let i = 0; i < totalProbs; i++) {
         const p = res.problems[i];
-        const cleanMd = sanitizeStatement(p.markdown, p.io_filename || p.code);
+        let rawMd = p.markdown || '';
+        if (rawMd.includes('\\n')) {
+          rawMd = rawMd.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+        }
+        const cleanMd = sanitizeStatement(rawMd, p.io_filename || p.code);
         p.markdown = cleanMd;
         const probCode = (p.code || `Bài ${i + 1}`).toUpperCase();
         setPipelineStep(`⚡ Bước 2/2: Đang tự động sinh 40 test case cho bài [${probCode}] (${i + 1}/${totalProbs})...`);
@@ -888,8 +892,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               title: prob.title,
               statement_md: sanitizeStatement(prob.markdown, cleanIo),
               category: examCategory || prob.category || 'HSG THPT',
-              year: examYear || prob.year || 2026,
-              tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
+              year: examYear || prob.year || 2025,
+              tags: `${examYear || 2025}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
               difficulty: prob.difficulty || 'easy',
               points: prob.points || 100.0,
               is_public: true,
@@ -929,8 +933,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           title: p.title,
           statement_md: sanitizeStatement(p.markdown, cleanIo),
           category: examCategory || 'HSG THPT',
-          year: examYear || 2026,
-          tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
+          year: examYear || 2025,
+          tags: `${examYear || 2025}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
           difficulty: p.difficulty || 'easy',
           points: p.points || 100.0,
           is_public: true,
@@ -958,7 +962,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-      const examCode = `${slug}-${examYear || 2026}`;
+      const examCode = `${slug}-${examYear || 2025}`;
 
       try {
         await api('/exams', {
@@ -969,7 +973,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             category: examCategory || 'HSG THPT',
             scope: examOrganizer || 'Toàn quốc',
             organizer: examOrganizer || '',
-            year: examYear || 2026,
+            year: examYear || 2025,
             is_public: true,
             description: `Đề thi ${examCategory} năm ${examYear} - ${examOrganizer}`,
             problems: (createdProbs || []).map((cp, idx) => ({
@@ -1310,7 +1314,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
                 <div className="flex-1 min-h-[350px] max-h-[500px] overflow-y-auto rounded border border-slate-800 bg-slate-950 p-4 text-xs">
                   {preview ? (
-                    <Markdown>{activeProb.markdown}</Markdown>
+                    <Markdown>{(activeProb.markdown || '').replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n')}</Markdown>
                   ) : (
                     <textarea
                       className="w-full h-full min-h-[320px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"

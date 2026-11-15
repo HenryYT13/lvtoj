@@ -6,6 +6,11 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   if (!md) return '';
   let res = md;
 
+  // 0. Unescape literal escaped newlines and tabs from JSON/LLM output
+  if (res.includes('\\n')) {
+    res = res.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  }
+
   // 1. Resolve target I/O filename
   let targetIo = (ioFilename || '').trim().toUpperCase();
   if (!targetIo) {
@@ -74,6 +79,27 @@ export function sanitizeStatement(md = '', ioFilename = '') {
       let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
       s = s.replace(/10\^(\d+)/g, '10^{$1}');
       return `$${s}$`;
+    }
+  );
+
+  // 9b. Chains with comma-separated variables: 1 \le r, a, b \le 10^3
+  res = res.replace(
+    /(?<!\$)\b(\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z])\s*(?:\\le|\\ge|<|>|<=|>=)\s*([a-zA-Z](?:\s*,\s*[a-zA-Z])+)\s*(?:\\le|\\ge|<|>|<=|>=)\s*(\d+(?:\^\{?\d+\}?)?|[a-zA-Z])(?!\$)/g,
+    (match) => {
+      let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
+      s = s.replace(/10\^(\d+)/g, '10^{$1}');
+      return `$${s}$`;
+    }
+  );
+
+  // 9c. Mathematical constraints in bullet lists under Giới hạn:
+  // e.g. - 1 \le r, a, b \le 10^3. or - r, a, b \le 10^3 or - n \le 10^6
+  res = res.replace(
+    /^(\s*-\s+)(?!\$)([a-zA-Z0-9_,\s\^\{\}\\\+\-\*\/<>=]+(?:\\le|\\ge|<=|>=|<|>)[a-zA-Z0-9_,\s\^\{\}\\\+\-\*\/<>=]+)([\.;]?\s*)$/gm,
+    (_, prefix, expr, suffix) => {
+      let s = expr.trim().replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
+      s = s.replace(/10\^(\d+)/g, '10^{$1}');
+      return `${prefix}$${s}$${suffix}`;
     }
   );
 
