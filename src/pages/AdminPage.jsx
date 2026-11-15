@@ -498,7 +498,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                   Số lượng test case muốn sinh:
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  {[3, 5, 10, 15, 20].map((num) => (
+                  {[3, 5, 10, 20, 30, 50].map((num) => (
                     <button
                       key={num}
                       type="button"
@@ -512,14 +512,19 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                       {num} tests
                     </button>
                   ))}
-                  <input
-                    type="number"
-                    min={1}
-                    max={25}
-                    value={count}
-                    onChange={(e) => setCount(Math.max(1, Math.min(25, Number(e.target.value))))}
-                    className="input w-20 text-xs font-mono py-1"
-                  />
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                    <span>Tùy chỉnh:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={count}
+                      onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      className="input w-16 text-xs font-mono py-1 text-center"
+                      title="Tối đa 50 test"
+                    />
+                    <span className="text-[11px] text-slate-500">(Tối đa 50)</span>
+                  </div>
                 </div>
               </div>
 
