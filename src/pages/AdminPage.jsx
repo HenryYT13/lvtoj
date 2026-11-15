@@ -409,7 +409,6 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
 function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   if (!open) return null;
   const [file, setFile] = useState(null);
-  const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
@@ -432,9 +431,6 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      if (apiKey.trim()) {
-        formData.append('api_key', apiKey.trim());
-      }
       const res = await api('/problems/pdf2md', {
         method: 'POST',
         body: formData,
@@ -557,18 +553,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               </label>
             </div>
 
-            <div className="bg-slate-950/40 p-3 rounded border border-slate-800 space-y-2 text-xs">
-              <label className="block text-slate-400 font-medium">
-                Groq API Key (chỉ cần nhập nếu chưa cấu hình GROQ_API_KEY trên server):
-              </label>
-              <input
-                type="password"
-                className="input font-mono text-xs"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="Để trống nếu GROQ_API_KEY đã được cấu hình trên server"
-              />
-            </div>
+            <p className="text-xs text-slate-500 text-center">
+              PDF sẽ được xử lý bằng Groq API đã cấu hình trên server.
+            </p>
 
             <div className="flex justify-end gap-2 pt-2">
               <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
