@@ -8,23 +8,70 @@ export default function SubmissionDetailPage() {
   const { id } = useParams();
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api(`/submissions/${id}`).then(setS).catch(setError); }, [id]);
-  if (error) return <div className="mx-auto max-w-5xl p-6"><ErrorBox error={error} /></div>;
-  if (!s) return <div className="p-10 text-center"><Spinner /></div>;
-  return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-6">
-      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-        <h1 className="text-xl font-semibold text-slate-100">Submission #{s.id}</h1>
-        <VerdictBadge verdict={s.verdict} />
-        <span className="text-slate-400">{s.username}</span>
-        <Link to={`/problems/${s.problem_id}`} className="text-emerald-400">{s.problem_code} — {s.problem_title}</Link>
-        <span className="text-slate-400">{LANG_LABEL[s.language]}</span>
-        <span className="text-slate-400">{s.passed_tests}/{s.total_tests} tests · {s.execution_time_ms} ms</span>
-        <span className="text-xs text-slate-500">{fmtTime(s.created_at)}</span>
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    api(`/submissions/${id}`).then(setS).catch(setError);
+  }, [id]);
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-5xl p-6 space-y-4">
+        <Link to="/submissions" className="text-xs text-sky-400 hover:underline">
+          ← Quay lại danh sách bài nộp
+        </Link>
+        <ErrorBox error={error} />
       </div>
-      <div className="card min-h-[400px] flex-1 overflow-hidden">
-        <Editor theme="vs-dark" language={s.language === 'cpp17' ? 'cpp' : 'python'} value={s.source_code}
-          options={{ readOnly: true, minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false }} />
+    );
+  }
+
+  if (!s) return <div className="p-10 text-center"><Spinner /></div>;
+
+  const handleCopy = async () => {
+    if (s?.source_code) {
+      await navigator.clipboard.writeText(s.source_code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 space-y-3">
+      <div className="flex items-center justify-between">
+        <Link to="/submissions" className="text-xs text-sky-400 hover:underline font-semibold">
+          ← Quay lại danh sách bài nộp
+        </Link>
+        <button
+          onClick={handleCopy}
+          className="btn-secondary text-xs px-2.5 py-1 flex items-center gap-1.5"
+        >
+          <span>{copied ? '✓ Đã sao chép' : '📋 Sao chép code'}</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 text-sm bg-slate-900/90 p-3 rounded-lg border border-slate-800">
+        <h1 className="text-base font-bold text-slate-100">Submission #{s.id}</h1>
+        <VerdictBadge verdict={s.verdict} />
+        <span className="font-semibold text-slate-300">👤 {s.username}</span>
+        <Link to={`/problems/${s.problem_code || s.problem_id}`} className="text-emerald-400 hover:underline font-mono">
+          [{s.problem_code}] {s.problem_title}
+        </Link>
+        <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-300">
+          {LANG_LABEL[s.language] || s.language}
+        </span>
+        <span className="font-mono text-xs text-slate-300">
+          {s.passed_tests}/{s.total_tests} tests · {s.execution_time_ms} ms
+        </span>
+        <span className="text-xs text-slate-500 ml-auto">{fmtTime(s.created_at)}</span>
+      </div>
+
+      <div className="card min-h-[450px] flex-1 overflow-hidden border border-slate-800 rounded-lg shadow-xl">
+        <Editor
+          theme="vs-dark"
+          language={s.language === 'cpp17' ? 'cpp' : 'python'}
+          value={s.source_code}
+          options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false }}
+        />
       </div>
     </div>
   );

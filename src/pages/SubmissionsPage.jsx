@@ -208,18 +208,14 @@ export default function SubmissionsPage() {
                 }`}
               >
                 {/* Submission ID */}
-                <td className="font-mono text-xs text-slate-400">
-                  {user && (user.id === s.user_id || user.role === 'admin') ? (
-                    <Link
-                      className="font-bold text-emerald-400 hover:underline"
-                      to={`/submissions/${s.id}`}
-                      title="Xem mã nguồn bài nộp"
-                    >
-                      #{s.id}
-                    </Link>
-                  ) : (
-                    <span>#{s.id}</span>
-                  )}
+                <td className="font-mono text-xs">
+                  <Link
+                    className="font-bold text-emerald-400 hover:underline"
+                    to={`/submissions/${s.id}`}
+                    title="Xem mã nguồn bài nộp"
+                  >
+                    #{s.id}
+                  </Link>
                 </td>
 
                 {/* When */}
