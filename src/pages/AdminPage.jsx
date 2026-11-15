@@ -704,6 +704,21 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const [savedMsg, setSavedMsg] = useState('');
   const [showAiGenModal, setShowAiGenModal] = useState(false);
 
+  // Exam info state (auto-detected from PDF by AI)
+  const [examTitle, setExamTitle] = useState('');
+  const [examCategory, setExamCategory] = useState('HSG THPT');
+  const [examYear, setExamYear] = useState(2026);
+  const [examOrganizer, setExamOrganizer] = useState('Toàn quốc');
+
+  useEffect(() => {
+    if (result?.exam_info) {
+      setExamTitle(result.exam_info.title || '');
+      setExamCategory(result.exam_info.category || 'HSG THPT');
+      setExamYear(Number(result.exam_info.year) || 2026);
+      setExamOrganizer(result.exam_info.organizer || 'Toàn quốc');
+    }
+  }, [result]);
+
   const onFileChange = (e) => {
     if (e.target.files?.[0]) {
       setFile(e.target.files[0]);
@@ -800,7 +815,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               code: cleanCode,
               title: prob.title,
               statement_md: prob.markdown,
-              category: prob.category || 'Chưa phân loại',
+              category: examCategory || prob.category || 'HSG THPT',
+              year: examYear || prob.year || 2026,
+              tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
               difficulty: prob.difficulty || 'easy',
               points: prob.points || 100.0,
               is_public: false,
@@ -818,6 +835,83 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         }!`
       );
       setTimeout(() => setSavedMsg(''), 3000);
+      onSuccess?.();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveAllToExam = async () => {
+    if (!result?.problems?.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const problemsPayload = result.problems.map((p) => {
+        const rawIo = p.io_filename || p.code || '';
+        const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toLowerCase();
+        const cleanCode = (p.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
+        return {
+          code: cleanCode,
+          title: p.title,
+          statement_md: p.markdown,
+          category: examCategory || 'HSG THPT',
+          year: examYear || 2026,
+          tags: `${examYear || 2026}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
+          difficulty: p.difficulty || 'easy',
+          points: p.points || 100.0,
+          is_public: false,
+          io_filename: cleanIo || undefined,
+          time_limit_ms: 1000,
+          memory_limit_mb: 1024,
+          test_cases: (p.tests || []).map((t, idx) => ({
+            input_data: t.input_data,
+            expected_output: t.expected_output,
+            is_sample: !!t.is_sample,
+            order_index: idx,
+          })),
+        };
+      });
+
+      const createdProbs = await api('/problems/bulk-create', {
+        method: 'POST',
+        body: { problems: problemsPayload },
+      });
+
+      // Also create/link in Thư viện đề thi (Exam)
+      const slug = (examTitle || 'de-thi')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      const examCode = `${slug}-${examYear || 2026}`;
+
+      try {
+        await api('/exams', {
+          method: 'POST',
+          body: {
+            code: examCode,
+            title: examTitle || `${examCategory} ${examOrganizer} ${examYear}`,
+            category: examCategory || 'HSG THPT',
+            scope: examOrganizer || 'Toàn quốc',
+            organizer: examOrganizer || '',
+            year: examYear || 2026,
+            is_public: false,
+            description: `Đề thi ${examCategory} năm ${examYear} - ${examOrganizer}`,
+            problems: (createdProbs || []).map((cp, idx) => ({
+              problem_id: cp.id,
+              points: result.problems[idx]?.points || 100.0,
+              order_index: idx,
+            })),
+          },
+        });
+        setSavedMsg(`🎉 Đã nạp thành công ${createdProbs.length} bài và tạo Đề thi "${examTitle}" trong Thư viện đề thi!`);
+      } catch (examErr) {
+        setSavedMsg(`Đã nạp ${createdProbs.length} bài thành công vào LVTOJ (Đề thi: ${examErr.message || 'Đã cập nhật'})`);
+      }
+      setTimeout(() => setSavedMsg(''), 5000);
       onSuccess?.();
     } catch (e) {
       setError(e);
@@ -890,6 +984,72 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         ) : (
           /* Result Explorer */
           <div className="flex-1 flex flex-col min-h-0 space-y-3">
+            {/* Exam & Contest Info Bar (AI Auto-detected) */}
+            <div className="bg-slate-950/70 p-3 rounded-lg border border-slate-800 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-sky-400 flex items-center gap-1.5">
+                  <span>🏆</span> Thông tin Đề thi & Đợt thi (AI tự động trích xuất từ PDF)
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Đợt thi và Năm thi sẽ được tự động gán vào danh mục bài tập
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Tên đề thi:</label>
+                  <input
+                    type="text"
+                    className="input text-xs w-full py-1 font-medium"
+                    value={examTitle}
+                    onChange={(e) => setExamTitle(e.target.value)}
+                    placeholder="VD: Tuyển sinh 10 chuyên Tin Bắc Ninh 2026"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Đợt thi (Danh mục):</label>
+                  <select
+                    className="input text-xs w-full py-1 font-semibold text-amber-300"
+                    value={examCategory}
+                    onChange={(e) => setExamCategory(e.target.value)}
+                  >
+                    {EXAM_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Năm thi:</label>
+                  <select
+                    className="input text-xs w-full py-1 font-mono font-bold text-emerald-300"
+                    value={examYear}
+                    onChange={(e) => setExamYear(Number(e.target.value))}
+                  >
+                    {EXAM_YEARS.map((yr) => (
+                      <option key={yr} value={yr}>
+                        Năm {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Nơi tổ chức / Tỉnh:</label>
+                  <select
+                    className="input text-xs w-full py-1 font-medium"
+                    value={examOrganizer}
+                    onChange={(e) => setExamOrganizer(e.target.value)}
+                  >
+                    {['Toàn quốc', ...VIETNAM_PROVINCES_63].map((prov) => (
+                      <option key={prov} value={prov}>
+                        {prov}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
             {/* Top Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -909,7 +1069,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   className="btn-secondary text-xs px-2 py-1"
                   onClick={() => setResult(null)}
@@ -921,6 +1081,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   onClick={downloadAll}
                 >
                   💾 Tải tất cả .md
+                </button>
+                <button
+                  className="btn-primary text-xs px-2.5 py-1 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 flex items-center gap-1 font-semibold shadow"
+                  onClick={saveAllToExam}
+                  disabled={busy}
+                  title="Nạp tất cả bài vào hệ thống và tự động tạo Đề thi trong Thư viện đề thi"
+                >
+                  <span>📚 Nạp tất cả & Lưu vào Thư viện đề thi</span>
                 </button>
               </div>
             </div>
@@ -935,9 +1103,17 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="text-slate-400 font-mono text-[11px]">
                       (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdin'}.inp / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdout'}.out)
                     </span>
-                    <span className="rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 text-[11px] font-medium">
-                      📁 {activeProb.category || 'Chưa phân loại'}
+                    <span className="rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-medium">
+                      🏷️ {examCategory}
                     </span>
+                    <span className="rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono font-bold">
+                      📅 {examYear}
+                    </span>
+                    {examOrganizer && examOrganizer !== 'Toàn quốc' && (
+                      <span className="rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 text-[11px]">
+                        📍 {examOrganizer}
+                      </span>
+                    )}
                     <span
                       className={`rounded px-2 py-0.5 text-[11px] font-bold border ${
                         activeProb.difficulty === 'hard'

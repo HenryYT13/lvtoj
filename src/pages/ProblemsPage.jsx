@@ -212,11 +212,18 @@ export default function ProblemsPage() {
                         </Link>
                       </td>
 
-                      {/* Category (Nhóm) */}
+                      {/* Category (Nhóm / Đợt thi) */}
                       <td className="text-xs text-slate-400">
-                        <span className="rounded bg-slate-800/80 px-2 py-0.5 border border-slate-700/50">
-                          {p.category || 'Chưa phân loại'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-amber-500/10 text-amber-300 px-2 py-0.5 border border-amber-500/20 font-medium">
+                            {p.category || 'HSG THPT'}
+                          </span>
+                          {p.year && (
+                            <span className="rounded bg-emerald-500/10 text-emerald-300 px-1.5 py-0.5 border border-emerald-500/20 font-mono text-[11px] font-bold">
+                              {p.year}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Points (Điểm) */}
