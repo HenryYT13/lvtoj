@@ -431,7 +431,19 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
     }
     setBusy(true);
     setError(null);
-    const reqCount = Number(count) || 5;
+    let reqCount = Number(count) || 5;
+    if (customPrompt && customPrompt.trim()) {
+      const match =
+        customPrompt.match(/(?:gen|tạo|sinh|lấy|làm|cho|yêu cầu)\s*(\d+)\s*test/i) ||
+        customPrompt.match(/(\d+)\s*(?:bộ\s*)?test(?:case)?/i);
+      if (match && match[1]) {
+        const parsed = parseInt(match[1], 10);
+        if (parsed >= 1 && parsed <= 50) {
+          reqCount = parsed;
+          setCount(parsed);
+        }
+      }
+    }
     try {
       const data = await api('/problems/generate-tests', {
         method: 'POST',
@@ -441,7 +453,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
           custom_prompt: customPrompt.trim() || null,
         },
       });
-      const validTests = (data.tests || []).slice(0, reqCount);
+      const validTests = (data.tests || []).slice(0, data.count || reqCount);
       setGeneratedTests(validTests);
       setSelectedIndices(new Set(validTests.map((_, i) => i)));
     } catch (e) {
