@@ -7,22 +7,28 @@ import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, Verdict
 import { LANGUAGES, TIME_MULTIPLIER, judge, subscribeStatus, warmUp } from '../judge/judge';
 
 const TEMPLATES = {
-  cpp17: (io) => `#include <bits/stdc++.h>
+  cpp17: (io) => {
+    const slug = io ? io.trim().toUpperCase() : '';
+    return `#include <bits/stdc++.h>
 using namespace std;
 
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-${io ? `    freopen("${io}.INP", "r", stdin);\n    freopen("${io}.OUT", "w", stdout);\n` : ''}
+${slug ? `    freopen("${slug}.INP", "r", stdin);\n    freopen("${slug}.OUT", "w", stdout);\n` : ''}
     long long a, b;
     cin >> a >> b;
     cout << a + b << "\\n";
     return 0;
 }
-`,
-  python3: (io) => io
-    ? `with open("${io}.INP") as f:\n    data = f.read().split()\n\nresult = sum(map(int, data))\n\nwith open("${io}.OUT", "w") as f:\n    f.write(str(result) + "\\n")\n`
-    : `import sys\ninput = sys.stdin.readline\n\na, b = map(int, input().split())\nprint(a + b)\n`,
+`;
+  },
+  python3: (io) => {
+    const slug = io ? io.trim().toUpperCase() : '';
+    return slug
+      ? `with open("${slug}.INP") as f:\n    data = f.read().split()\n\nresult = sum(map(int, data))\n\nwith open("${slug}.OUT", "w") as f:\n    f.write(str(result) + "\\n")\n`
+      : `import sys\ninput = sys.stdin.readline\n\na, b = map(int, input().split())\nprint(a + b)\n`;
+  },
 };
 
 const draftKey = (pid, lang) => `oj_draft_${pid}_${lang}`;
@@ -147,7 +153,7 @@ export default function ProblemDetailPage() {
           <span>⏱ {problem.time_limit_ms} ms</span>
           <span>💾 {problem.memory_limit_mb} MB</span>
           <span>📄 {problem.io_filename
-            ? <span className="font-mono text-amber-300">{problem.io_filename}.INP / {problem.io_filename}.OUT</span>
+            ? <span className="font-mono text-amber-300">{problem.io_filename.toUpperCase()}.INP / {problem.io_filename.toUpperCase()}.OUT</span>
             : 'stdin / stdout'}</span>
           <Tags tags={problem.tags} />
         </div>

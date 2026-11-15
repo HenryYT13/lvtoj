@@ -145,7 +145,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
           probMap[probName] = {
             code: probName,
             title: `Bài ${probName}`,
-            io_filename: baseName.toLowerCase(),
+            io_filename: baseName.toUpperCase(),
             tests: {},
           };
         }
@@ -321,7 +321,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-sky-400">{p.code}</span>
                         <span className="text-slate-400 text-[11px] font-mono">
-                          (I/O: {p.io_filename}.inp / {p.io_filename}.out)
+                          (I/O: {p.io_filename ? `${p.io_filename.toUpperCase()}.INP / ${p.io_filename.toUpperCase()}.OUT` : 'stdin / stdout'})
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -371,7 +371,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-sky-400">{p.code}</span>
                         <span className="text-slate-400 text-[11px] font-mono">
-                          (I/O: {p.io_filename}.inp / {p.io_filename}.out)
+                          (I/O: {p.io_filename ? `${p.io_filename.toUpperCase()}.INP / ${p.io_filename.toUpperCase()}.OUT` : 'stdin / stdout'})
                         </span>
                       </div>
                       <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-emerald-400 font-mono">
@@ -415,7 +415,7 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
 }
 
 function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTests }) {
-  const [count, setCount] = useState(5);
+  const [count, setCount] = useState(40);
   const [customPrompt, setCustomPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -431,7 +431,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
     }
     setBusy(true);
     setError(null);
-    let reqCount = Number(count) || 5;
+    let reqCount = Number(count) || 40;
     if (customPrompt && customPrompt.trim()) {
       const match =
         customPrompt.match(/(?:gen|tạo|sinh|lấy|làm|cho|yêu cầu)\s*(\d+)\s*test/i) ||
@@ -804,7 +804,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       }));
 
       const rawIo = prob.io_filename || prob.code || '';
-      const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toLowerCase();
+      const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
       const cleanCode = (prob.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
 
       await api('/problems/bulk-create', {
@@ -850,7 +850,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     try {
       const problemsPayload = result.problems.map((p) => {
         const rawIo = p.io_filename || p.code || '';
-        const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toLowerCase();
+        const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
         const cleanCode = (p.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
         return {
           code: cleanCode,
@@ -1101,7 +1101,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
                     <span className="text-slate-200 font-medium">{activeProb.title}</span>
                     <span className="text-slate-400 font-mono text-[11px]">
-                      (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdin'}.inp / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toLowerCase() || 'stdout'}.out)
+                      (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'STDIN'}.INP / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'STDOUT'}.OUT)
                     </span>
                     <span className="rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-medium">
                       🏷️ {examCategory}
@@ -1468,7 +1468,7 @@ function ProblemEditor() {
     setTests((ts) => [...ts, ...newTests]);
 
     if (!form.io_filename && detectedIo) {
-      setForm((prev) => ({ ...prev, io_filename: detectedIo.toLowerCase() }));
+      setForm((prev) => ({ ...prev, io_filename: detectedIo.toUpperCase() }));
     }
 
     setMsg(`Đã thêm ${newTests.length} test case từ thư mục (I/O file: ${detectedIo || 'chuẩn'}) — bấm Lưu để cập nhật.`);
@@ -1480,7 +1480,7 @@ function ProblemEditor() {
     setError(null);
     setMsg('');
     try {
-      const body = { ...form, io_filename: form.io_filename ? form.io_filename.trim() : null };
+      const body = { ...form, io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null };
       delete body.id;
       delete body.created_at;
       delete body.samples;
@@ -1580,7 +1580,7 @@ function ProblemEditor() {
           <input className="input font-mono" type="number" min={16} max={2048} value={form.memory_limit_mb} onChange={set('memory_limit_mb')} />
         </Field>
         <Field label="Tên file I/O" hint="(trống = stdin/stdout)">
-          <input className="input font-mono" placeholder="e.g. num, BAI1" value={form.io_filename} onChange={set('io_filename')} />
+          <input className="input font-mono" placeholder="e.g. CAPSO, BAI1" value={form.io_filename} onChange={set('io_filename')} />
         </Field>
         <Field label="Dạng bài / Tags" hint="(cách nhau bởi dấu phẩy)">
           <input className="input" value={form.tags} onChange={set('tags')} placeholder="math, greedy, file-io" />
