@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -58,7 +58,6 @@ export default function AdminPage() {
 // 1. ADMIN PROBLEMS
 // ==========================================
 function ThemisImportModal({ open, onClose, onSuccess }) {
-  if (!open) return null;
   const [tab, setTab] = useState('server'); // 'server' | 'client'
   const [serverPath, setServerPath] = useState('/Users/vinhkhuong/Desktop/Đề ôn/Đề HSG/Bắc Ninh/2025-2026/Test');
   const [category, setCategory] = useState('Đề thi HSG Bắc Ninh 2025 - 2026');
@@ -68,6 +67,8 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState('');
+
+  if (!open) return null;
 
   const scanServer = async () => {
     if (!serverPath.trim()) return;
@@ -709,7 +710,6 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
 }
 
 function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
-  if (!open) return null;
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -747,6 +747,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       setExamOrganizer(result.exam_info.organizer || 'Toàn quốc');
     }
   }, [result]);
+
+  if (!open) return null;
 
   const startPipeline = async (targetFile) => {
     const fileToUse = targetFile || file;
