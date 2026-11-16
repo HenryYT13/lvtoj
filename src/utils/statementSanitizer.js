@@ -7,9 +7,21 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   let res = md;
 
   // 0. Unescape literal escaped newlines and tabs from JSON/LLM output
-  if (res.includes('\\n')) {
+  let iter = 0;
+  while (res.includes('\\n') && iter < 5) {
     res = res.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+    iter++;
   }
+
+  // 0b. Strip score notation from H3 heading line: "### Bài 1 (4 điểm): Cặp số" -> "### Bài 1: Cặp số"
+  res = res.replace(/^(###[^\n]+)$/gm, (heading) => {
+    let s = heading.replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ)\s*\)\s*/gi, ' ');
+    s = s.replace(/\s+([.:])/g, '$1');
+    s = s.replace(/\s*-\s*/g, ' - ');
+    s = s.replace(/\s{2,}/g, ' ');
+    s = s.replace(/^(###\s*(?:Bài|Câu|BÀI|CÂU|Problem|Task)\s*\d+)\s+([A-Za-zÀ-ỹ0-9])/i, '$1: $2');
+    return s.trim();
+  });
 
   // 1. Resolve target I/O filename
   let targetIo = (ioFilename || '').trim().toUpperCase();

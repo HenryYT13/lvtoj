@@ -710,11 +710,12 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
 }
 
 function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
-  const [file, setFile] = useState(null);
+  const [exams, setExams] = useState([]);
+  const [activeExamIdx, setActiveExamIdx] = useState(0);
+  const [activeProbIdx, setActiveProbIdx] = useState(0);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [result, setResult] = useState(null);
-  const [activeIdx, setActiveIdx] = useState(0);
   const [preview, setPreview] = useState(true);
   const [copied, setCopied] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -733,123 +734,171 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const [showKeyInput, setShowKeyInput] = useState(false);
   const fileInputRef = useRef(null);
 
-  // Exam info state (auto-detected from PDF by AI)
-  const [examTitle, setExamTitle] = useState('');
-  const [examCategory, setExamCategory] = useState('HSG THPT');
-  const [examYear, setExamYear] = useState(2025);
-  const [examOrganizer, setExamOrganizer] = useState('Toàn quốc');
-
-  useEffect(() => {
-    if (result?.exam_info) {
-      setExamTitle(result.exam_info.title || '');
-      setExamCategory(result.exam_info.category || 'HSG THPT');
-      setExamYear(Number(result.exam_info.year) || 2025);
-      setExamOrganizer(result.exam_info.organizer || 'Toàn quốc');
-    }
-  }, [result]);
-
   if (!open) return null;
 
-  const startPipeline = async (targetFile) => {
-    const fileToUse = targetFile || file;
-    if (!fileToUse) return;
-    setFile(fileToUse);
+  const activeExam = exams[activeExamIdx] || null;
+  const activeProb = activeExam?.problems?.[activeProbIdx] || null;
+
+  const startBatchPipeline = async (filesToProcess) => {
+    if (!filesToProcess || filesToProcess.length === 0) return;
     setBusy(true);
     setError(null);
-    setResult(null);
-    setPipelineStep('📄 Bước 1/2: Đang đọc và tách đề thi PDF bằng AI (Groq)...');
-    setPipelineProgress(15);
+    setPipelineProgress(0);
 
-    try {
-      const formData = new FormData();
-      formData.append('file', fileToUse);
-      if (customApiKey.trim()) {
-        formData.append('api_key', customApiKey.trim());
-      }
-      const res = await api('/problems/pdf2md', {
-        method: 'POST',
-        body: formData,
-      });
+    const newExams = [];
+    const totalFiles = filesToProcess.length;
 
-      if (!res?.problems || res.problems.length === 0) {
-        throw new Error('Không nhận diện được bài tập nào từ file PDF.');
-      }
+    for (let fIdx = 0; fIdx < totalFiles; fIdx++) {
+      const curFile = filesToProcess[fIdx];
+      const fileProgressBase = (fIdx / totalFiles) * 100;
+      const fileProgressSpan = (1 / totalFiles) * 100;
 
-      const totalProbs = res.problems.length;
-      const problemsWithTests = [];
+      setPipelineStep(`📄 [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang đọc và tách đề thi PDF bằng AI...`);
+      setPipelineProgress(Math.round(fileProgressBase + fileProgressSpan * 0.15));
 
-      for (let i = 0; i < totalProbs; i++) {
-        const p = res.problems[i];
-        let rawMd = p.markdown || '';
-        if (rawMd.includes('\\n')) {
-          rawMd = rawMd.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
-        }
-        const cleanMd = sanitizeStatement(rawMd, p.io_filename || p.code);
-        p.markdown = cleanMd;
-        const probCode = (p.code || `Bài ${i + 1}`).toUpperCase();
-        setPipelineStep(`⚡ Bước 2/2: Đang tự động sinh 40 test case cho bài [${probCode}] (${i + 1}/${totalProbs})...`);
-        const pct = Math.round(20 + (i / totalProbs) * 75);
-        setPipelineProgress(pct);
-
-        let tests = [];
-        try {
-          const testPayload = {
-            statement_md: p.markdown,
-            count: 40,
-          };
-          if (customApiKey.trim()) {
-            testPayload.api_key = customApiKey.trim();
-          }
-          const testData = await api('/problems/generate-tests', {
-            method: 'POST',
-            body: testPayload,
-          });
-          tests = (testData.tests || []).slice(0, 40);
-        } catch (testErr) {
-          console.warn(`Lỗi khi sinh test cho bài ${probCode}:`, testErr);
+      try {
+        const formData = new FormData();
+        formData.append('file', curFile);
+        if (customApiKey.trim()) {
+          formData.append('api_key', customApiKey.trim());
         }
 
-        problemsWithTests.push({
-          ...p,
-          tests: tests,
+        const res = await api('/problems/pdf2md', {
+          method: 'POST',
+          body: formData,
         });
+
+        if (!res?.problems || res.problems.length === 0) {
+          throw new Error(`Tệp ${curFile.name}: Không nhận diện được bài tập nào từ PDF.`);
+        }
+
+        const totalProbs = res.problems.length;
+        const problemsWithTests = [];
+
+        for (let pIdx = 0; pIdx < totalProbs; pIdx++) {
+          const p = res.problems[pIdx];
+          let rawMd = p.markdown || '';
+          let iter_u = 0;
+          while (rawMd.includes('\\n') && iter_u < 5) {
+            rawMd = rawMd.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+            iter_u++;
+          }
+          const cleanMd = sanitizeStatement(rawMd, p.io_filename || p.code);
+          p.markdown = cleanMd;
+
+          // Strip score from title if present
+          if (p.title) {
+            p.title = p.title
+              .replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ)\s*\)\s*/gi, ' ')
+              .replace(/\s+([.:])/g, '$1')
+              .replace(/\s*-\s*/g, ' - ')
+              .replace(/\s{2,}/g, ' ')
+              .replace(/^(?:Bài|Câu|BÀI|CÂU|Problem|Task)\s*\d+\s+([A-Za-zÀ-ỹ0-9])/i, '$1: $2')
+              .trim();
+          }
+
+          const probCode = (p.code || `Bài ${pIdx + 1}`).toUpperCase();
+          setPipelineStep(
+            `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang tự động sinh 40 test cho bài [${probCode}] (${pIdx + 1}/${totalProbs})...`
+          );
+          const pFraction = pIdx / totalProbs;
+          setPipelineProgress(Math.round(fileProgressBase + fileProgressSpan * (0.2 + pFraction * 0.75)));
+
+          let tests = [];
+          try {
+            const testPayload = {
+              statement_md: p.markdown,
+              count: 40,
+            };
+            if (customApiKey.trim()) {
+              testPayload.api_key = customApiKey.trim();
+            }
+            const testData = await api('/problems/generate-tests', {
+              method: 'POST',
+              body: testPayload,
+            });
+            tests = (testData.tests || []).slice(0, 40);
+          } catch (testErr) {
+            console.warn(`Lỗi khi sinh test cho bài ${probCode}:`, testErr);
+          }
+
+          problemsWithTests.push({
+            ...p,
+            tests: tests,
+          });
+        }
+
+        const examObj = {
+          id: `exam-${Date.now()}-${fIdx}-${Math.random().toString(36).substr(2, 5)}`,
+          file: curFile,
+          filename: curFile.name,
+          exam_info: {
+            title: res.exam_info?.title || curFile.name.replace(/\.[^/.]+$/, ''),
+            category: res.exam_info?.category || 'HSG THPT',
+            year: Number(res.exam_info?.year) || 2025,
+            organizer: res.exam_info?.organizer || 'Toàn quốc',
+            scope: res.exam_info?.scope || 'Toàn quốc',
+          },
+          problems: problemsWithTests,
+          isSaved: false,
+        };
+        newExams.push(examObj);
+      } catch (fileErr) {
+        console.error(`Lỗi khi xử lý file ${curFile.name}:`, fileErr);
+        setError(fileErr);
       }
-
-      setPipelineProgress(100);
-      setPipelineStep('✓ Đã tách đề và sinh xong 40 test cho tất cả các bài! Đang hiển thị kết quả...');
-      await new Promise((r) => setTimeout(r, 600));
-
-      setResult({
-        ...res,
-        problems: problemsWithTests,
-      });
-      setActiveIdx(0);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-      setPipelineStep('');
     }
+
+    setPipelineProgress(100);
+    setPipelineStep(`✓ Hoàn thành! Đã tách xong ${newExams.length} đề thi và tự động sinh 40 test cho từng bài.`);
+    await new Promise((r) => setTimeout(r, 600));
+
+    if (newExams.length > 0) {
+      setExams((prev) => {
+        const next = [...prev, ...newExams];
+        return next;
+      });
+      setActiveExamIdx(exams.length);
+      setActiveProbIdx(0);
+    }
+    setBusy(false);
+    setPipelineStep('');
   };
 
   const onFileChange = (e) => {
-    const selected = e.target.files?.[0];
-    if (selected) {
+    const selected = Array.from(e.target.files || []).filter(
+      (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf'
+    );
+    if (selected.length > 0) {
       e.target.value = '';
-      startPipeline(selected);
+      startBatchPipeline(selected);
     }
   };
 
-  const processPdf = () => {
-    if (file) startPipeline(file);
+  const updateActiveExamInfo = (field, val) => {
+    setExams((prev) => {
+      const copy = [...prev];
+      if (!copy[activeExamIdx]) return prev;
+      copy[activeExamIdx] = {
+        ...copy[activeExamIdx],
+        exam_info: {
+          ...copy[activeExamIdx].exam_info,
+          [field]: val,
+        },
+      };
+      return copy;
+    });
   };
 
   const updateMarkdown = (val) => {
-    setResult((r) => {
-      const copy = { ...r };
-      const probs = [...copy.problems];
-      probs[activeIdx] = { ...probs[activeIdx], markdown: val };
-      return { ...copy, problems: probs };
+    setExams((prev) => {
+      const copy = [...prev];
+      if (!copy[activeExamIdx]) return prev;
+      const probs = [...copy[activeExamIdx].problems];
+      if (!probs[activeProbIdx]) return prev;
+      probs[activeProbIdx] = { ...probs[activeProbIdx], markdown: val };
+      copy[activeExamIdx] = { ...copy[activeExamIdx], problems: probs };
+      return copy;
     });
   };
 
@@ -863,10 +912,20 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     URL.revokeObjectURL(url);
   };
 
-  const downloadAll = () => {
-    if (!result?.problems) return;
-    result.problems.forEach((p, i) => {
-      setTimeout(() => downloadSingle(p), i * 250);
+  const downloadAllActiveExam = () => {
+    if (!activeExam?.problems) return;
+    activeExam.problems.forEach((p, i) => {
+      setTimeout(() => downloadSingle(p), i * 200);
+    });
+  };
+
+  const downloadAllExams = () => {
+    let delay = 0;
+    exams.forEach((ex) => {
+      (ex.problems || []).forEach((p) => {
+        setTimeout(() => downloadSingle(p), delay);
+        delay += 200;
+      });
     });
   };
 
@@ -877,20 +936,26 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   };
 
   const handleApplyPdfAiTests = (newTests, mode) => {
-    setResult((r) => {
-      const copy = { ...r };
-      const probs = [...copy.problems];
-      const cur = probs[activeIdx];
+    setExams((prev) => {
+      const copy = [...prev];
+      if (!copy[activeExamIdx]) return prev;
+      const probs = [...copy[activeExamIdx].problems];
+      if (!probs[activeProbIdx]) return prev;
+      const cur = probs[activeProbIdx];
       const existing = cur.tests || [];
       const updated = mode === 'replace' ? newTests : [...existing, ...newTests];
-      probs[activeIdx] = { ...cur, tests: updated };
-      return { ...copy, problems: probs };
+      probs[activeProbIdx] = { ...cur, tests: updated };
+      copy[activeExamIdx] = { ...copy[activeExamIdx], problems: probs };
+      return copy;
     });
-    setSavedMsg(`Đã tạo thành công ${newTests.length} test case cho bài ${activeProb?.code}! Nhấn "🚀 Nạp vào LVTOJ" để lưu kèm bộ test.`);
+    setSavedMsg(
+      `Đã tạo thành công ${newTests.length} test case cho bài ${activeProb?.code}! Nhấn "🚀 Nạp đề thi vào Thư viện" để lưu kèm bộ test.`
+    );
     setTimeout(() => setSavedMsg(''), 4000);
   };
 
   const saveToProblem = async (prob) => {
+    if (!prob || !activeExam) return;
     setBusy(true);
     setError(null);
     try {
@@ -905,6 +970,11 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
       const cleanCode = (prob.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
 
+      const exInfo = activeExam.exam_info || {};
+      const exCategory = exInfo.category || prob.category || 'HSG THPT';
+      const exYear = exInfo.year || prob.year || 2025;
+      const exOrg = exInfo.organizer || 'Toàn quốc';
+
       await api('/problems/bulk-create', {
         method: 'POST',
         body: {
@@ -913,9 +983,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               code: cleanCode,
               title: prob.title,
               statement_md: sanitizeStatement(prob.markdown, cleanIo),
-              category: examCategory || prob.category || 'HSG THPT',
-              year: examYear || prob.year || 2025,
-              tags: `${examYear || 2025}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
+              category: exCategory,
+              year: exYear,
+              tags: `${exYear}, ${exOrg}, ${exCategory}`,
               difficulty: prob.difficulty || 'easy',
               points: prob.points || 100.0,
               is_public: true,
@@ -941,12 +1011,21 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     }
   };
 
-  const saveAllToExam = async () => {
-    if (!result?.problems?.length) return;
+  const saveExamToLibrary = async (examToSave, targetIdx) => {
+    const idx = targetIdx !== undefined ? targetIdx : activeExamIdx;
+    const ex = examToSave || exams[idx];
+    if (!ex?.problems?.length) return;
+
     setBusy(true);
     setError(null);
     try {
-      const problemsPayload = result.problems.map((p) => {
+      const { exam_info, problems } = ex;
+      const exCategory = exam_info?.category || 'HSG THPT';
+      const exYear = exam_info?.year || 2025;
+      const exOrg = exam_info?.organizer || 'Toàn quốc';
+      const exTitle = exam_info?.title || `${exCategory} ${exOrg} ${exYear}`;
+
+      const problemsPayload = problems.map((p) => {
         const rawIo = p.io_filename || p.code || '';
         const cleanIo = rawIo.replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
         const cleanCode = (p.code || 'BAI').replace(/[^A-Za-z0-9_-]/g, '').trim().toUpperCase();
@@ -954,20 +1033,20 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           code: cleanCode,
           title: p.title,
           statement_md: sanitizeStatement(p.markdown, cleanIo),
-          category: examCategory || 'HSG THPT',
-          year: examYear || 2025,
-          tags: `${examYear || 2025}, ${examOrganizer || ''}, ${examCategory || 'HSG'}`,
+          category: exCategory,
+          year: exYear,
+          tags: `${exYear}, ${exOrg}, ${exCategory}`,
           difficulty: p.difficulty || 'easy',
           points: p.points || 100.0,
           is_public: true,
           io_filename: cleanIo || undefined,
           time_limit_ms: 1000,
           memory_limit_mb: 1024,
-          test_cases: (p.tests || []).map((t, idx) => ({
+          test_cases: (p.tests || []).map((t, tIdx) => ({
             input_data: t.input_data,
             expected_output: t.expected_output,
             is_sample: !!t.is_sample,
-            order_index: idx,
+            order_index: tIdx,
           })),
         };
       });
@@ -977,38 +1056,46 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         body: { problems: problemsPayload },
       });
 
-      // Also create/link in Thư viện đề thi (Exam)
-      const slug = (examTitle || 'de-thi')
+      const slug = exTitle
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-      const examCode = `${slug}-${examYear || 2025}`;
+      const examCode = `${slug}-${exYear}`;
 
       try {
         await api('/exams', {
           method: 'POST',
           body: {
             code: examCode,
-            title: examTitle || `${examCategory} ${examOrganizer} ${examYear}`,
-            category: examCategory || 'HSG THPT',
-            scope: examOrganizer || 'Toàn quốc',
-            organizer: examOrganizer || '',
-            year: examYear || 2025,
+            title: exTitle,
+            category: exCategory,
+            scope: exOrg,
+            organizer: exOrg,
+            year: exYear,
             is_public: true,
-            description: `Đề thi ${examCategory} năm ${examYear} - ${examOrganizer}`,
-            problems: (createdProbs || []).map((cp, idx) => ({
+            description: `Đề thi ${exCategory} năm ${exYear} - ${exOrg}`,
+            problems: (createdProbs || []).map((cp, cpIdx) => ({
               problem_id: cp.id,
-              points: result.problems[idx]?.points || 100.0,
-              order_index: idx,
+              points: problems[cpIdx]?.points || 100.0,
+              order_index: cpIdx,
             })),
           },
         });
-        setSavedMsg(`🎉 Đã nạp thành công ${createdProbs.length} bài và tạo Đề thi "${examTitle}" trong Thư viện đề thi!`);
+        setSavedMsg(`🎉 Đã nạp thành công ${createdProbs.length} bài và lưu Đề thi "${exTitle}" vào Thư viện đề thi!`);
       } catch (examErr) {
         setSavedMsg(`Đã nạp ${createdProbs.length} bài thành công vào LVTOJ (Đề thi: ${examErr.message || 'Đã cập nhật'})`);
       }
+
+      setExams((prev) => {
+        const copy = [...prev];
+        if (copy[idx]) {
+          copy[idx] = { ...copy[idx], isSaved: true };
+        }
+        return copy;
+      });
+
       setTimeout(() => setSavedMsg(''), 5000);
       onSuccess?.();
     } catch (e) {
@@ -1018,19 +1105,42 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     }
   };
 
-  const activeProb = result?.problems?.[activeIdx];
+  const saveAllExamsToLibrary = async () => {
+    if (!exams.length) return;
+    setBusy(true);
+    setError(null);
+    let count = 0;
+    try {
+      for (let i = 0; i < exams.length; i++) {
+        const ex = exams[i];
+        if (ex.isSaved) continue;
+        setPipelineStep(`📚 Đang nạp đề ${i + 1}/${exams.length}: "${ex.exam_info?.title}" vào LVTOJ...`);
+        await saveExamToLibrary(ex, i);
+        count++;
+      }
+      setSavedMsg(`🎉 Đã nạp thành công toàn bộ ${count || exams.length} đề thi vào Thư viện đề thi!`);
+      setTimeout(() => setSavedMsg(''), 5000);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+      setPipelineStep('');
+    }
+  };
+
+  const totalProblemCount = exams.reduce((sum, e) => sum + (e.problems?.length || 0), 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="card w-full max-w-4xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+      <div className="card w-full max-w-5xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[94vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <span>📄</span> Tách đề thi PDF ➔ File Markdown + LaTeX
+              <span>📄</span> Tách đề thi PDF ➔ Tự động sinh test & Nạp bộ đề thi
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Quẳng file PDF đề thi vào đây để tự động tách từng bài thành các file <code>&lt;Tên bài&gt;.md</code> có công thức KaTeX và bảng ví dụ.
+              Hỗ trợ kéo thả <strong>nhiều file PDF</strong> cùng lúc. Hệ thống tự động tách từng bài, chuẩn hóa LaTeX, sinh 40 test và cho phép kiểm tra trước khi nạp vào Thư viện đề thi.
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
@@ -1039,10 +1149,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         </div>
 
         <ErrorBox error={error} />
-        {savedMsg && <p className="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 p-2 rounded">{savedMsg}</p>}
+        {savedMsg && (
+          <p className="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 p-2 rounded">
+            {savedMsg}
+          </p>
+        )}
 
-        {/* Upload Zone */}
-        {!result ? (
+        {/* Upload Zone (shown when empty or processing) */}
+        {exams.length === 0 ? (
           <div className="space-y-4 py-4">
             {busy ? (
               <div className="bg-slate-950/80 border border-sky-500/40 rounded-lg p-8 space-y-4 text-center shadow-lg">
@@ -1052,7 +1166,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                 <div className="space-y-1.5">
                   <p className="text-sm font-bold text-slate-100">{pipelineStep || 'Đang xử lý đề thi...'}</p>
                   <p className="text-xs text-slate-400">
-                    Hệ thống đang tự động trích xuất Markdown và sinh sẵn 40 bộ test case cho từng bài bằng AI trước khi hiển thị.
+                    Hệ thống đang tự động đọc file, trích xuất Markdown và sinh sẵn 40 bộ test case cho từng bài bằng AI.
                   </p>
                 </div>
                 <div className="w-full bg-slate-800 rounded-full h-3 overflow-hidden max-w-md mx-auto">
@@ -1067,43 +1181,50 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               <>
                 <div
                   className="rounded-lg border-2 border-dashed border-slate-700 p-8 text-center bg-slate-950/60 hover:border-sky-500/60 transition cursor-pointer"
-                  onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                   onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (e.dataTransfer.files?.[0]) {
-                      startPipeline(e.dataTransfer.files[0]);
+                    const dropped = Array.from(e.dataTransfer.files || []).filter(
+                      (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf'
+                    );
+                    if (dropped.length > 0) {
+                      startBatchPipeline(dropped);
                     }
                   }}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <div className="space-y-3">
-                    <span className="text-3xl block">📥</span>
+                    <span className="text-4xl block">📥</span>
                     <div>
                       <span className="text-sm font-semibold text-slate-200 block">
-                        {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
+                        Kéo thả một hoặc NHIỀU tệp PDF đề thi vào đây
                       </span>
                       <span className="text-xs text-slate-500 block mt-1">
-                        Tự động trích xuất Markdown + sinh sẵn 40 bộ test cho mỗi bài rồi mới hiển thị
+                        Hệ thống sẽ tự động tách từng đề, chuẩn hóa công thức toán và sinh 40 test case cho từng bài
                       </span>
                     </div>
 
-                    <div className="pt-1">
+                    <div className="pt-2">
                       <button
                         type="button"
-                        className="btn-secondary text-xs px-3.5 py-1.5 font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 inline-flex items-center gap-1.5 shadow"
+                        className="btn-secondary text-xs px-4 py-2 font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 inline-flex items-center gap-2 shadow"
                         onClick={(e) => {
                           e.stopPropagation();
                           fileInputRef.current?.click();
                         }}
                       >
-                        📂 Chọn tệp PDF từ máy tính
+                        📂 Chọn các tệp PDF từ máy tính (chọn nhiều file)
                       </button>
                     </div>
 
                     <input
                       ref={fileInputRef}
                       type="file"
+                      multiple
                       accept=".pdf,application/pdf"
                       className="hidden"
                       onChange={onFileChange}
@@ -1152,115 +1273,149 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   )}
                 </div>
 
-                <p className="text-xs text-slate-500 text-center">
-                  Quy trình 100% tự động: <strong>Tách đề Markdown & LaTeX</strong> ➔ <strong>Tự động sinh 40 test case cho từng bài</strong> ➔ <strong>Đưa ra xem và nạp vào đề thi</strong>.
-                </p>
-
                 <div className="flex justify-end gap-2 pt-2">
                   <button className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
                     Đóng
                   </button>
-                  {file && (
-                    <button
-                      className="btn-primary text-xs flex items-center gap-2"
-                      onClick={processPdf}
-                      disabled={busy}
-                    >
-                      <span>⚡ Bắt đầu tách đề & sinh 40 test</span>
-                    </button>
-                  )}
                 </div>
               </>
             )}
           </div>
         ) : (
-          /* Result Explorer */
+          /* Result Explorer & Inspector */
           <div className="flex-1 flex flex-col min-h-0 space-y-3">
-            {/* Exam & Contest Info Bar (AI Auto-detected) */}
-            <div className="bg-slate-950/70 p-3 rounded-lg border border-slate-800 space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-sky-400 flex items-center gap-1.5">
-                  <span>🏆</span> Thông tin Đề thi & Đợt thi (AI tự động trích xuất từ PDF)
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  Đợt thi và Năm thi sẽ được tự động gán vào danh mục bài tập
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Tên đề thi:</label>
-                  <input
-                    type="text"
-                    className="input text-xs w-full py-1 font-medium"
-                    value={examTitle}
-                    onChange={(e) => setExamTitle(e.target.value)}
-                    placeholder="VD: Tuyển sinh 10 chuyên Tin Bắc Ninh 2026"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Đợt thi (Danh mục):</label>
-                  <select
-                    className="input text-xs w-full py-1 font-semibold text-amber-300"
-                    value={examCategory}
-                    onChange={(e) => setExamCategory(e.target.value)}
-                  >
-                    {EXAM_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Năm thi:</label>
-                  <select
-                    className="input text-xs w-full py-1 font-mono font-bold text-emerald-300"
-                    value={examYear}
-                    onChange={(e) => setExamYear(Number(e.target.value))}
-                  >
-                    {EXAM_YEARS.map((yr) => (
-                      <option key={yr} value={yr}>
-                        Năm {yr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Nơi tổ chức / Tỉnh:</label>
-                  <select
-                    className="input text-xs w-full py-1 font-medium"
-                    value={examOrganizer}
-                    onChange={(e) => setExamOrganizer(e.target.value)}
-                  >
-                    {['Toàn quốc', ...VIETNAM_PROVINCES_63].map((prov) => (
-                      <option key={prov} value={prov}>
-                        {prov}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
+            {/* Hidden file input for adding more files */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,application/pdf"
+              className="hidden"
+              onChange={onFileChange}
+            />
 
-            {/* Top Toolbar */}
+            {/* Multiple Exam Tabs (when 2+ exams) */}
+            {exams.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-800">
+                <span className="text-xs font-bold text-slate-400 shrink-0">Danh sách đề thi ({exams.length}):</span>
+                {exams.map((ex, exIdx) => (
+                  <button
+                    key={ex.id || exIdx}
+                    type="button"
+                    onClick={() => {
+                      setActiveExamIdx(exIdx);
+                      setActiveProbIdx(0);
+                    }}
+                    className={`px-3 py-1.5 text-xs rounded-md font-semibold transition shrink-0 flex items-center gap-1.5 ${
+                      activeExamIdx === exIdx
+                        ? 'bg-sky-600 text-white shadow-md'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    <span>📑 Đề {exIdx + 1}: {ex.exam_info?.title || ex.filename}</span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-black/40 font-mono">
+                      {ex.problems?.length || 0} bài
+                    </span>
+                    {ex.isSaved && (
+                      <span className="text-emerald-300 font-bold ml-0.5" title="Đã lưu vào Thư viện đề">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Active Exam Metadata Form (editable) */}
+            {activeExam && (
+              <div className="bg-slate-950/70 p-3 rounded-lg border border-slate-800 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sky-400 flex items-center gap-1.5">
+                    <span>🏆</span> Thông tin Đề thi {exams.length > 1 ? `#${activeExamIdx + 1}` : ''} (AI tự động trích xuất từ {activeExam.filename})
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Đợt thi và Năm thi sẽ được tự động gắn vào các bài tập
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Tên đề thi:</label>
+                    <input
+                      type="text"
+                      className="input text-xs w-full py-1 font-medium"
+                      value={activeExam.exam_info?.title || ''}
+                      onChange={(e) => updateActiveExamInfo('title', e.target.value)}
+                      placeholder="VD: Tuyển sinh 10 chuyên Tin Bắc Ninh 2025"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Đợt thi (Danh mục):</label>
+                    <select
+                      className="input text-xs w-full py-1 font-semibold text-amber-300"
+                      value={activeExam.exam_info?.category || 'HSG THPT'}
+                      onChange={(e) => updateActiveExamInfo('category', e.target.value)}
+                    >
+                      {EXAM_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Năm thi:</label>
+                    <select
+                      className="input text-xs w-full py-1 font-mono font-bold text-emerald-300"
+                      value={activeExam.exam_info?.year || 2025}
+                      onChange={(e) => updateActiveExamInfo('year', Number(e.target.value))}
+                    >
+                      {EXAM_YEARS.map((yr) => (
+                        <option key={yr} value={yr}>
+                          Năm {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Nơi tổ chức / Tỉnh:</label>
+                    <select
+                      className="input text-xs w-full py-1 font-medium"
+                      value={activeExam.exam_info?.organizer || 'Toàn quốc'}
+                      onChange={(e) => updateActiveExamInfo('organizer', e.target.value)}
+                    >
+                      {['Toàn quốc', ...VIETNAM_PROVINCES_63].map((prov) => (
+                        <option key={prov} value={prov}>
+                          {prov}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Actions & Problem Tabs Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                {result.problems.map((p, idx) => (
+                {activeExam?.problems?.map((p, idx) => (
                   <button
-                    key={p.code}
+                    key={p.code || idx}
+                    type="button"
                     className={`px-3 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1.5 ${
-                      activeIdx === idx
+                      activeProbIdx === idx
                         ? 'bg-sky-500 text-slate-950 shadow'
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
-                    onClick={() => setActiveIdx(idx)}
+                    onClick={() => setActiveProbIdx(idx)}
                   >
                     <span>{p.filename || `${p.code}.md`}</span>
                     <span className="text-[10px] opacity-75 font-normal">({p.code})</span>
                     {p.tests?.length > 0 && (
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                        activeIdx === idx ? 'bg-slate-900 text-emerald-300' : 'bg-emerald-500/20 text-emerald-300'
-                      }`}>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                          activeProbIdx === idx ? 'bg-slate-900 text-emerald-300' : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
                         ✓ {p.tests.length}T
                       </span>
                     )}
@@ -1270,29 +1425,56 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  className="btn-secondary text-xs px-2 py-1"
-                  onClick={() => setResult(null)}
-                >
-                  ↩ Chọn file khác
-                </button>
-                <button
-                  className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
-                  onClick={downloadAll}
-                >
-                  💾 Tải tất cả .md
-                </button>
-                <button
-                  className="btn-primary text-xs px-2.5 py-1 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 flex items-center gap-1 font-semibold shadow"
-                  onClick={saveAllToExam}
+                  type="button"
+                  className="btn-secondary text-xs px-2 py-1 text-slate-300 hover:text-white"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Thêm các tệp PDF khác vào danh sách"
                   disabled={busy}
-                  title="Nạp tất cả bài vào hệ thống và tự động tạo Đề thi trong Thư viện đề thi"
                 >
-                  <span>📚 Nạp tất cả & Lưu vào Thư viện đề thi</span>
+                  ➕ Thêm file PDF
                 </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
+                  onClick={downloadAllActiveExam}
+                >
+                  💾 Tải các .md đề này
+                </button>
+                {exams.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
+                    onClick={downloadAllExams}
+                  >
+                    📦 Tải tất cả .md ({totalProblemCount} bài)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn-primary text-xs px-2.5 py-1 flex items-center gap-1 font-semibold shadow ${
+                    activeExam?.isSaved ? 'bg-emerald-700 border-emerald-500' : ''
+                  }`}
+                  onClick={() => saveExamToLibrary(activeExam, activeExamIdx)}
+                  disabled={busy}
+                  title="Nạp các bài của đề này vào hệ thống và tạo Đề thi trong Thư viện đề thi"
+                >
+                  <span>{activeExam?.isSaved ? '✓ Đã nạp đề này' : '🚀 Nạp đề này vào Thư viện'}</span>
+                </button>
+                {exams.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn-primary text-xs px-2.5 py-1 bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 flex items-center gap-1 font-semibold shadow"
+                    onClick={saveAllExamsToLibrary}
+                    disabled={busy}
+                    title="Nạp tất cả các đề và tất cả các bài vào hệ thống"
+                  >
+                    <span>📚 Nạp TẤT CẢ ({exams.length} đề) vào Thư viện</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Active Problem Content */}
+            {/* Active Problem View */}
             {activeProb && (
               <div className="flex-1 flex flex-col min-h-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded border border-slate-800 text-xs">
@@ -1300,17 +1482,27 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
                     <span className="text-slate-200 font-medium">{activeProb.title}</span>
                     <span className="text-slate-400 font-mono text-[11px]">
-                      (I/O: {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'STDIN'}.INP / {(activeProb.io_filename || activeProb.code || '').replace(/\.(inp|out|in)$/i, '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'STDOUT'}.OUT)
+                      (I/O:{' '}
+                      {(activeProb.io_filename || activeProb.code || '')
+                        .replace(/\.(inp|out|in)$/i, '')
+                        .replace(/[^A-Za-z0-9_-]/g, '')
+                        .toUpperCase() || 'STDIN'}
+                      .INP /{' '}
+                      {(activeProb.io_filename || activeProb.code || '')
+                        .replace(/\.(inp|out|in)$/i, '')
+                        .replace(/[^A-Za-z0-9_-]/g, '')
+                        .toUpperCase() || 'STDOUT'}
+                      .OUT)
                     </span>
                     <span className="rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-medium">
-                      🏷️ {examCategory}
+                      🏷️ {activeExam?.exam_info?.category || 'HSG THPT'}
                     </span>
                     <span className="rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono font-bold">
-                      📅 {examYear}
+                      📅 {activeExam?.exam_info?.year || 2025}
                     </span>
-                    {examOrganizer && examOrganizer !== 'Toàn quốc' && (
+                    {activeExam?.exam_info?.organizer && activeExam.exam_info.organizer !== 'Toàn quốc' && (
                       <span className="rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 text-[11px]">
-                        📍 {examOrganizer}
+                        📍 {activeExam.exam_info.organizer}
                       </span>
                     )}
                     <span
@@ -1359,16 +1551,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     >
                       ✨ Chuẩn hóa LaTeX
                     </button>
-                    <button
-                      className="btn-secondary text-xs px-2 py-1"
-                      onClick={() => copyMarkdown(activeProb)}
-                    >
+                    <button className="btn-secondary text-xs px-2 py-1" onClick={() => copyMarkdown(activeProb)}>
                       {copied ? '✓ Đã chép!' : '📋 Chép MD'}
                     </button>
-                    <button
-                      className="btn-secondary text-xs px-2 py-1"
-                      onClick={() => downloadSingle(activeProb)}
-                    >
+                    <button className="btn-secondary text-xs px-2 py-1" onClick={() => downloadSingle(activeProb)}>
                       💾 Tải {activeProb.code}.md
                     </button>
                     <button
@@ -1383,11 +1569,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     >
                       <span>⚡ {activeProb.tests?.length ? `Đã có ${activeProb.tests.length} tests` : 'Tạo test (0)'}</span>
                     </button>
-                    <button
-                      className="btn-primary text-xs px-2.5 py-1"
-                      onClick={() => saveToProblem(activeProb)}
-                      disabled={busy}
-                    >
+                    <button className="btn-primary text-xs px-2.5 py-1" onClick={() => saveToProblem(activeProb)} disabled={busy}>
                       🚀 Nạp vào LVTOJ
                     </button>
                   </div>
@@ -1399,7 +1581,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   ) : (
                     <textarea
                       className="w-full h-full min-h-[320px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"
-                      value={activeProb.markdown}
+                      value={activeProb.markdown || ''}
                       onChange={(e) => updateMarkdown(e.target.value)}
                     />
                   )}
