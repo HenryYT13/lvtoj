@@ -25,10 +25,8 @@ export function sanitizeStatement(md = '', ioFilename = '') {
       name = name.replace(/\s+([.:])/g, '$1').trim();
       name = name.replace(/^[-–—:\.]\s*/, '').trim();
       statementLines[0] = `### Bài ${num}: ${name}`;
-    } else if (!firstLine.startsWith('###') && firstLine) {
-      statementLines[0] = `### ${firstLine}`;
+      res = statementLines.join('\n');
     }
-    res = statementLines.join('\n');
   }
 
   res = res.replace(/^(###[^\n]+)$/gm, (heading) => {
@@ -39,6 +37,9 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     s = s.replace(/^(###\s*(?:Bài|Câu|BÀI|CÂU|Problem|Task)\s*\d+)\s+([A-Za-zÀ-ỹ0-9])/i, '$1: $2');
     return s.trim();
   });
+
+  // 0c. Protect HTML <br> tags so math regexes never corrupt them into <$br>1$ or <br >
+  res = res.replace(/<br\s*\/?>/gi, '___HTML_BR___');
 
   // 1. Resolve target I/O filename
   let targetIo = (ioFilename || '').trim().toUpperCase();
@@ -90,20 +91,29 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   // 7. Arithmetic between variables: ai + aj -> $a_i + a_j$
   res = res.replace(/\b([a-z])([ijk])\s*([+\-*/])\s*([a-z])([ijk])\b/g, '$$$1_$2 $3 $4_$5$$');
 
-  // 8. In math contexts: (1 <= ai <= 10^6, 1 <= i <= n)
-  res = res.replace(/\(([a-zA-Z0-9_\^\{\}\s,\\\+\-\*\/<>=]+)\)/g, (match, inner) => {
-    if (/<[=\s]|>[=\s]|\\le|\\ge|=/.test(inner)) {
-      let s = inner.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
-      s = s.replace(/10\^(\d+)/g, '10^{$1}');
-      s = s.replace(/\$+/g, '');
-      return `($${s.trim()}$)`;
+  // 7b. Format common variable mentions in problem statements
+  res = res.replace(/\bchứa\s+(?:hai\s+số\s+nguyên|số\s+nguyên)\s+([a-zA-Z])\s*,\s*([a-zA-Z])\b/gi, 'chứa hai số nguyên $$$1, $2$');
+  res = res.replace(/\bchứa\s+([nmkNMKhH])\s+số\s+nguyên\b/gi, 'chứa $$$1$ số nguyên');
+  res = res.replace(/\bdãy\s+([a-zA-Z])\s+gồm\s+([nmkNMKhH])\s+số\s+nguyên\b/gi, 'dãy $$$1$ gồm $$$2$ số nguyên');
+
+  // 8. In math contexts: (1 <= ai <= 10^6; 1 <= k <= 10^9), (|ai| <= 10^9)
+  res = res.replace(/\(([a-zA-Z0-9_\^\{\}\s,\\\+\-\*\/<>=;|\.×–-]+)\)/g, (match, inner) => {
+    if (/<[=\s]|>[=\s]|\\le|\\ge|=|\b[nmkijkxyab]\b|\\times|×|\*|10\^|\|/.test(inner)) {
+      let clauses = inner.split(';').map((c) => {
+        let s = c.trim().replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ').replace(/×|\*/g, '\\times ');
+        s = s.replace(/10\^(\d+)/g, '10^{$1}');
+        s = s.replace(/\b([a-zA-Z])([ijk])\b/g, '$1_$2');
+        s = s.replace(/\$+/g, '');
+        return `$${s.trim()}$`;
+      });
+      return `(${clauses.join('; ')})`;
     }
     return match;
   });
 
   // 9. Relational chains: 1 < n <= 10^6, 10^3 < n <= 10^6
   res = res.replace(
-    /(?<!\$)\b((?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+)\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+)(?:\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z]+))*)\b(?!\$)/g,
+    /(?<!\$)\b((?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+)\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+)(?:\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+))*)\b(?!\$)/g,
     (match) => {
       let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
       s = s.replace(/10\^(\d+)/g, '10^{$1}');
@@ -141,6 +151,9 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     }
   }
   res = lines.join('\n');
+
+  // 10b. Restore protected HTML <br> tags
+  res = res.replace(/___HTML_BR___/g, '<br>');
 
   // 11. Clean double dollars
   res = res.replace(/\${2,}/g, '$');

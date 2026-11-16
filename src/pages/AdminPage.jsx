@@ -733,6 +733,13 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   });
   const [showKeyInput, setShowKeyInput] = useState(false);
   const fileInputRef = useRef(null);
+  const previewRef = useRef(null);
+
+  useEffect(() => {
+    if (previewRef.current) {
+      previewRef.current.scrollTop = 0;
+    }
+  }, [activeProbIdx, activeExamIdx]);
 
   if (!open) return null;
 
@@ -1138,10 +1145,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const totalProblemCount = exams.reduce((sum, e) => sum + (e.problems?.length || 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="card w-full max-w-5xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[94vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 backdrop-blur-sm overflow-hidden">
+      <div className="card w-full max-w-5xl border border-slate-700 bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3 h-[92vh] max-h-[94vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
           <div>
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
               <span>📄</span> Tách đề thi PDF ➔ Tự động sinh test & Nạp bộ đề thi
@@ -1582,12 +1589,15 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   </div>
                 </div>
 
-                <div className="flex-1 min-h-[350px] max-h-[500px] overflow-y-auto rounded border border-slate-800 bg-slate-950 p-4 text-xs">
+                <div
+                  ref={previewRef}
+                  className="flex-1 min-h-[160px] overflow-y-auto rounded border border-slate-800 bg-slate-950 p-4 text-xs [&>*:first-child]:mt-0"
+                >
                   {preview ? (
                     <Markdown>{(activeProb.markdown || '').replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n')}</Markdown>
                   ) : (
                     <textarea
-                      className="w-full h-full min-h-[320px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"
+                      className="w-full h-full min-h-[160px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"
                       value={activeProb.markdown || ''}
                       onChange={(e) => updateMarkdown(e.target.value)}
                     />
