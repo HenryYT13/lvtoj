@@ -1258,18 +1258,23 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       <span>{showKeyInput ? 'Ẩn cài đặt AI API Key riêng' : 'Cài đặt AI API Key riêng (DeepSeek hoặc Groq)'}</span>
                       <span className="text-[10px] text-slate-500">{showKeyInput ? '▲' : '▼'}</span>
                     </button>
-                    {customApiKey && (
-                      <span className="text-[10px] text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40 font-mono">
-                        {customApiKey.startsWith('sk-') ? 'DeepSeek Key riêng' : 'Groq Key riêng'}
-                      </span>
-                    )}
+                    {customApiKey && (() => {
+                      const keys = customApiKey.split(',').map((k) => k.trim()).filter(Boolean);
+                      const isDs = keys[0]?.startsWith('sk-');
+                      return (
+                        <span className="text-[10px] text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40 font-mono">
+                          {isDs ? 'DeepSeek Key riêng' : 'Groq Key riêng'}
+                          {keys.length > 1 ? ` (${keys.length} keys xoay vòng)` : ''}
+                        </span>
+                      );
+                    })()}
                   </div>
                   {showKeyInput && (
                     <div className="space-y-1.5 pt-1">
                       <input
                         type="password"
                         className="input text-xs w-full py-1.5 font-mono"
-                        placeholder="Nhập API key (DeepSeek: sk-ant-... hoặc Groq: gsk_...)"
+                        placeholder="Nhập 1 hoặc nhiều API key cách nhau bởi dấu phẩy (gsk_key1, gsk_key2, ...)"
                         value={customApiKey}
                         onChange={(e) => {
                           const v = e.target.value;
@@ -1281,7 +1286,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                         }}
                       />
                       <p className="text-[11px] text-slate-500">
-                        Khóa cá nhân được lưu trên trình duyệt của bạn (hỗ trợ DeepSeek Flash 1.000.000 context không bị giới hạn và Groq).
+                        💡 Hỗ trợ nhập nhiều key cách nhau bằng dấu phẩy (<code className="text-slate-400 font-mono">gsk_key1, gsk_key2, ...</code>). Hệ thống sẽ tự động xoay tua sang key tiếp theo khi một key chạm giới hạn tốc độ (Rate Limit 429).
                       </p>
                     </div>
                   )}

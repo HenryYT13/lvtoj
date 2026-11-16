@@ -111,10 +111,17 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     return match;
   });
 
+  // Helper to ensure we never wrap inside an existing $...$
+  const isInsideMath = (str, offset) => {
+    const prefix = str.slice(0, offset);
+    return (prefix.match(/\$/g) || []).length % 2 === 1;
+  };
+
   // 9. Relational chains: 1 < n <= 10^6, 10^3 < n <= 10^6
   res = res.replace(
     /(?<!\$)\b((?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+)\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+)(?:\s*(?:<=|>=|(?<!<)<(?!br)|(?<!>)>(?!br)|\\le|\\ge)\s*(?:10\^\{\d+\}|10\^\d+|\d+|[a-zA-Z]_[a-zA-Z0-9]+|(?!(?:br|span|div)\b)[a-zA-Z]+))*)\b(?!\$)/g,
-    (match) => {
+    (match, p1, offset, str) => {
+      if (isInsideMath(str, offset)) return match;
       let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
       s = s.replace(/10\^(\d+)/g, '10^{$1}');
       return `$${s}$`;
@@ -124,7 +131,8 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   // 9b. Chains with comma-separated variables: 1 \le r, a, b \le 10^3
   res = res.replace(
     /(?<!\$)\b(\d+|[a-zA-Z]_[a-zA-Z0-9]+|[a-zA-Z])\s*(?:\\le|\\ge|<|>|<=|>=)\s*([a-zA-Z](?:\s*,\s*[a-zA-Z])+)\s*(?:\\le|\\ge|<|>|<=|>=)\s*(\d+(?:\^\{?\d+\}?)?|[a-zA-Z])(?!\$)/g,
-    (match) => {
+    (match, p1, p2, p3, offset, str) => {
+      if (isInsideMath(str, offset)) return match;
       let s = match.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
       s = s.replace(/10\^(\d+)/g, '10^{$1}');
       return `$${s}$`;
