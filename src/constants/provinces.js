@@ -77,6 +77,7 @@ export const EXAM_CATEGORIES = [
   'Trại hè Phương Nam',
   'Tin học trẻ',
   'Chọn Đội tuyển',
+  'Đề luyện Đội tuyển',
   'Thi thử HSGQG',
   'HSG Quốc gia',
   'Olympic SV',
