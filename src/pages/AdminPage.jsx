@@ -1241,12 +1241,12 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       onClick={() => setShowKeyInput(!showKeyInput)}
                     >
                       <span>🔑</span>
-                      <span>{showKeyInput ? 'Ẩn cài đặt Groq API Key cá nhân' : 'Dùng Groq API Key riêng (khi server bị 429 Rate Limit)'}</span>
+                      <span>{showKeyInput ? 'Ẩn cài đặt AI API Key riêng' : 'Cài đặt AI API Key riêng (DeepSeek hoặc Groq)'}</span>
                       <span className="text-[10px] text-slate-500">{showKeyInput ? '▲' : '▼'}</span>
                     </button>
                     {customApiKey && (
                       <span className="text-[10px] text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40 font-mono">
-                        Đang dùng key riêng
+                        {customApiKey.startsWith('sk-') ? 'DeepSeek Key riêng' : 'Groq Key riêng'}
                       </span>
                     )}
                   </div>
@@ -1255,7 +1255,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       <input
                         type="password"
                         className="input text-xs w-full py-1.5 font-mono"
-                        placeholder="Nhập API key bắt đầu bằng gsk_..."
+                        placeholder="Nhập API key (DeepSeek: sk-ant-... hoặc Groq: gsk_...)"
                         value={customApiKey}
                         onChange={(e) => {
                           const v = e.target.value;
@@ -1267,7 +1267,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                         }}
                       />
                       <p className="text-[11px] text-slate-500">
-                        Khóa cá nhân được lưu trên trình duyệt của bạn và dùng trực tiếp khi gọi AI tách đề & sinh test case.
+                        Khóa cá nhân được lưu trên trình duyệt của bạn (hỗ trợ DeepSeek Flash 1.000.000 context không bị giới hạn và Groq).
                       </p>
                     </div>
                   )}
