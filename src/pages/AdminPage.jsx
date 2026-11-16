@@ -773,10 +773,13 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         }
 
         const totalProbs = res.problems.length;
-        const problemsWithTests = [];
+        setPipelineStep(
+          `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang tự động sinh 40 test case song song cho ${totalProbs} bài...`
+        );
+        setPipelineProgress(Math.round(fileProgressBase + fileProgressSpan * 0.25));
 
-        for (let pIdx = 0; pIdx < totalProbs; pIdx++) {
-          const p = res.problems[pIdx];
+        let completedTestsCount = 0;
+        const testPromises = res.problems.map(async (p, pIdx) => {
           let rawMd = p.markdown || '';
           let iter_u = 0;
           while (rawMd.includes('\\n') && iter_u < 5) {
@@ -798,16 +801,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           }
 
           const probCode = (p.code || `Bài ${pIdx + 1}`).toUpperCase();
-          setPipelineStep(
-            `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang tự động sinh 40 test cho bài [${probCode}] (${pIdx + 1}/${totalProbs})...`
-          );
-          const pFraction = pIdx / totalProbs;
-          setPipelineProgress(Math.round(fileProgressBase + fileProgressSpan * (0.2 + pFraction * 0.75)));
-
           let tests = [];
           try {
             const testPayload = {
-              statement_md: p.markdown,
+              statement_md: cleanMd,
               count: 40,
             };
             if (customApiKey.trim()) {
@@ -822,11 +819,21 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             console.warn(`Lỗi khi sinh test cho bài ${probCode}:`, testErr);
           }
 
-          problemsWithTests.push({
+          completedTestsCount++;
+          setPipelineStep(
+            `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đã sinh xong test cho ${completedTestsCount}/${totalProbs} bài (${probCode}: ${tests.length} tests)...`
+          );
+          setPipelineProgress(
+            Math.round(fileProgressBase + fileProgressSpan * (0.25 + 0.7 * (completedTestsCount / totalProbs)))
+          );
+
+          return {
             ...p,
             tests: tests,
-          });
-        }
+          };
+        });
+
+        const problemsWithTests = await Promise.all(testPromises);
 
         const examObj = {
           id: `exam-${Date.now()}-${fIdx}-${Math.random().toString(36).substr(2, 5)}`,

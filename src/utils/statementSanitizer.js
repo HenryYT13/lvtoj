@@ -13,7 +13,24 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     iter++;
   }
 
-  // 0b. Strip score notation from H3 heading line: "### Bài 1 (4 điểm): Cặp số" -> "### Bài 1: Cặp số"
+  // 0b. Strip score notation and standardize H3 title line
+  const statementLines = res.split('\n');
+  if (statementLines.length > 0) {
+    const firstLine = statementLines[0].trim();
+    const m_h = firstLine.match(/^(?:###\s*)?(?:Bài|Câu|BÀI|CÂU|Problem|Task)\s*0?(\d+)[^:\n\.]*[\.:\)]\s*([^\n]+)/i);
+    if (m_h) {
+      const num = m_h[1];
+      let name = m_h[2].trim();
+      name = name.replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ)\s*\)\s*/gi, ' ').trim();
+      name = name.replace(/\s+([.:])/g, '$1').trim();
+      name = name.replace(/^[-–—:\.]\s*/, '').trim();
+      statementLines[0] = `### Bài ${num}: ${name}`;
+    } else if (!firstLine.startsWith('###') && firstLine) {
+      statementLines[0] = `### ${firstLine}`;
+    }
+    res = statementLines.join('\n');
+  }
+
   res = res.replace(/^(###[^\n]+)$/gm, (heading) => {
     let s = heading.replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ)\s*\)\s*/gi, ' ');
     s = s.replace(/\s+([.:])/g, '$1');
@@ -52,11 +69,11 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   res = res.replace(/(?<!`)\b([A-Za-z0-9_-]+)\.(INP|OUT|inp|out)\b(?!`)/gi, (_, name, ext) => `\`${name.toUpperCase()}.${ext.toUpperCase()}\``);
 
   // 4. Standardize H4 headings
-  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Yêu cầu|YÊU CẦU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Yêu cầu\n');
-  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Dữ liệu vào|Dữ liệu|DỮ LIỆU VÀO|DỮ LIỆU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Dữ liệu vào\n');
-  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Kết quả ra|Kết quả|KẾT QUẢ RA|KẾT QUẢ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Kết quả\n');
-  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Ví dụ|VÍ DỤ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Ví dụ\n');
-  res = res.replace(/^(\s*(?:####\s*|\*\*)?(Giới hạn|Ràng buộc|GIỚI HẠN|RÀNG BUỘC|Subtasks?|SUBTASKS?)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Giới hạn\n');
+  res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Yêu cầu|YÊU CẦU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Yêu cầu\n');
+  res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Dữ liệu vào|Dữ liệu|DỮ LIỆU VÀO|DỮ LIỆU)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Dữ liệu vào\n');
+  res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Kết quả ra|Kết quả|KẾT QUẢ RA|KẾT QUẢ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Kết quả\n');
+  res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Ví dụ|VÍ DỤ)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Ví dụ\n');
+  res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Giới hạn|Ràng buộc|GIỚI HẠN|RÀNG BUỘC|Subtasks?|SUBTASKS?)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Giới hạn\n');
   res = res.replace(/(####\s*Ví dụ\s*\n+)(?:(?:Ví dụ|VÍ DỤ)\s*[:：]?\s*\n+)+/gi, '$1');
 
   // 5. Split merged bullet lines: "Dòng 1: ... • Dòng 2: ..."
