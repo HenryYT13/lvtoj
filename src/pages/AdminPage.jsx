@@ -722,6 +722,17 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const [pipelineStep, setPipelineStep] = useState('');
   const [pipelineProgress, setPipelineProgress] = useState(0);
 
+  // Custom Groq API key option (saved locally)
+  const [customApiKey, setCustomApiKey] = useState(() => {
+    try {
+      return localStorage.getItem('oj_user_groq_key') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const fileInputRef = useRef(null);
+
   // Exam info state (auto-detected from PDF by AI)
   const [examTitle, setExamTitle] = useState('');
   const [examCategory, setExamCategory] = useState('HSG THPT');
@@ -750,6 +761,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     try {
       const formData = new FormData();
       formData.append('file', fileToUse);
+      if (customApiKey.trim()) {
+        formData.append('api_key', customApiKey.trim());
+      }
       const res = await api('/problems/pdf2md', {
         method: 'POST',
         body: formData,
@@ -777,12 +791,16 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
         let tests = [];
         try {
+          const testPayload = {
+            statement_md: p.markdown,
+            count: 40,
+          };
+          if (customApiKey.trim()) {
+            testPayload.api_key = customApiKey.trim();
+          }
           const testData = await api('/problems/generate-tests', {
             method: 'POST',
-            body: {
-              statement_md: p.markdown,
-              count: 40,
-            },
+            body: testPayload,
           });
           tests = (testData.tests || []).slice(0, 40);
         } catch (testErr) {
@@ -813,8 +831,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   };
 
   const onFileChange = (e) => {
-    if (e.target.files?.[0]) {
-      startPipeline(e.target.files[0]);
+    const selected = e.target.files?.[0];
+    if (selected) {
+      e.target.value = '';
+      startPipeline(selected);
     }
   };
 
@@ -1053,22 +1073,81 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       startPipeline(e.dataTransfer.files[0]);
                     }
                   }}
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  <label className="cursor-pointer block space-y-2">
+                  <div className="space-y-3">
                     <span className="text-3xl block">📥</span>
-                    <span className="text-sm font-semibold text-slate-200 block">
-                      {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
-                    </span>
-                    <span className="text-xs text-slate-500 block">
-                      Tự động trích xuất Markdown + sinh sẵn 40 bộ test cho mỗi bài rồi mới hiển thị
-                    </span>
+                    <div>
+                      <span className="text-sm font-semibold text-slate-200 block">
+                        {file ? file.name : 'Kéo thả hoặc nhấp để chọn tệp PDF đề thi'}
+                      </span>
+                      <span className="text-xs text-slate-500 block mt-1">
+                        Tự động trích xuất Markdown + sinh sẵn 40 bộ test cho mỗi bài rồi mới hiển thị
+                      </span>
+                    </div>
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        className="btn-secondary text-xs px-3.5 py-1.5 font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 inline-flex items-center gap-1.5 shadow"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          fileInputRef.current?.click();
+                        }}
+                      >
+                        📂 Chọn tệp PDF từ máy tính
+                      </button>
+                    </div>
+
                     <input
+                      ref={fileInputRef}
                       type="file"
                       accept=".pdf,application/pdf"
                       className="hidden"
                       onChange={onFileChange}
                     />
-                  </label>
+                  </div>
+                </div>
+
+                {/* Optional Custom Groq API Key Config */}
+                <div className="bg-slate-950/80 p-3 rounded-lg border border-slate-800 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      className="text-slate-400 hover:text-slate-200 flex items-center gap-1.5 text-xs font-semibold"
+                      onClick={() => setShowKeyInput(!showKeyInput)}
+                    >
+                      <span>🔑</span>
+                      <span>{showKeyInput ? 'Ẩn cài đặt Groq API Key cá nhân' : 'Dùng Groq API Key riêng (khi server bị 429 Rate Limit)'}</span>
+                      <span className="text-[10px] text-slate-500">{showKeyInput ? '▲' : '▼'}</span>
+                    </button>
+                    {customApiKey && (
+                      <span className="text-[10px] text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40 font-mono">
+                        Đang dùng key riêng
+                      </span>
+                    )}
+                  </div>
+                  {showKeyInput && (
+                    <div className="space-y-1.5 pt-1">
+                      <input
+                        type="password"
+                        className="input text-xs w-full py-1.5 font-mono"
+                        placeholder="Nhập API key bắt đầu bằng gsk_..."
+                        value={customApiKey}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCustomApiKey(v);
+                          try {
+                            if (v.trim()) localStorage.setItem('oj_user_groq_key', v.trim());
+                            else localStorage.removeItem('oj_user_groq_key');
+                          } catch {}
+                        }}
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        Khóa cá nhân được lưu trên trình duyệt của bạn và dùng trực tiếp khi gọi AI tách đề & sinh test case.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-500 text-center">
