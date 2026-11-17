@@ -3100,14 +3100,13 @@ function AdminUsers() {
   };
 
   const handleScanViolations = async () => {
-    if (!confirm('Dùng Groq AI để quét toàn bộ tên đăng nhập của thành viên và tự động khóa (ban) những tài khoản vi phạm?')) return;
+    if (!confirm('Kiểm tra danh sách tên tài khoản để phát hiện từ ngữ chưa phù hợp? (Hệ thống CHỈ báo cáo danh sách cho Admin xem, KHÔNG tự động khóa tài khoản).')) return;
     try {
       setScanning(true);
       setError(null);
       setScanResult(null);
       const res = await api('/users/scan-violations', { method: 'POST' });
       setScanResult(res);
-      load();
     } catch (e) {
       setError(e);
     } finally {
@@ -3118,22 +3117,22 @@ function AdminUsers() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p className="text-xs text-slate-400">Quản lý danh sách thành viên, trạng thái vi phạm và phân quyền hệ thống.</p>
+        <p className="text-xs text-slate-400">Quản lý danh sách thành viên và phân quyền hệ thống.</p>
         <button
           type="button"
           onClick={handleScanViolations}
           disabled={scanning}
-          className="btn-secondary text-xs px-3 py-1.5 border-rose-500/40 text-rose-300 hover:bg-rose-950/40 font-semibold flex items-center gap-1.5 shadow"
+          className="btn-secondary text-xs px-3 py-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1.5 shadow"
         >
           {scanning ? (
             <>
               <Spinner className="w-3.5 h-3.5" />
-              <span>AI đang quét vi phạm...</span>
+              <span>Đang kiểm tra tài khoản...</span>
             </>
           ) : (
             <>
-              <span>🤖</span>
-              <span>Groq AI quét & khóa tài khoản vi phạm</span>
+              <span>🔍</span>
+              <span>Rà soát tên tài khoản nghi vấn</span>
             </>
           )}
         </button>
@@ -3144,11 +3143,11 @@ function AdminUsers() {
       {scanResult && (
         <div className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-xs space-y-1">
           <p className="font-semibold text-sky-400">
-            ✓ Đã hoàn thành quét AI: Đã kiểm tra {scanResult.scanned_count} tài khoản, phát hiện và khóa {scanResult.banned_count} tài khoản vi phạm.
+            ✓ Hoàn tất kiểm tra: Đã rà soát {scanResult.scanned_count} tài khoản, ghi nhận {scanResult.flagged_count} tài khoản cần lưu ý.
           </p>
-          {scanResult.results?.filter((r) => r.banned).map((r) => (
-            <p key={r.id} className="text-rose-400 text-[11px]">
-              • @{r.username}: Đã khóa ({r.reason})
+          {scanResult.results?.filter((r) => r.flagged).map((r) => (
+            <p key={r.id} className="text-amber-400 text-[11px]">
+              • @{r.username}: Cần lưu ý ({r.reason})
             </p>
           ))}
         </div>

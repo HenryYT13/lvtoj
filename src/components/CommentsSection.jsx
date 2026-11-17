@@ -11,7 +11,6 @@ export default function CommentsSection({ problemId }) {
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [bannedNotice, setBannedNotice] = useState(null);
 
   const loadComments = async () => {
     try {
@@ -39,7 +38,6 @@ export default function CommentsSection({ problemId }) {
     try {
       setSubmitting(true);
       setError(null);
-      setBannedNotice(null);
       const newComment = await api(`/problems/${problemId}/comments`, {
         method: 'POST',
         body: { content: content.trim() },
@@ -47,11 +45,7 @@ export default function CommentsSection({ problemId }) {
       setContent('');
       setComments((prev) => [newComment, ...prev]);
     } catch (err) {
-      if (err.status === 403 && (err.message.includes('banned') || err.message.includes('khóa'))) {
-        setBannedNotice(err.message);
-      } else {
-        setError(err.message || 'Lỗi khi gửi bình luận');
-      }
+      setError(err.message || 'Lỗi khi gửi bình luận');
     } finally {
       setSubmitting(false);
     }
@@ -78,28 +72,18 @@ export default function CommentsSection({ problemId }) {
         </span>
       </div>
 
-      {/* Warning Box */}
-      <div className="bg-amber-950/20 border border-amber-800/40 rounded-lg p-3 text-xs text-amber-300/90 flex items-start gap-2.5">
-        <span className="text-base shrink-0 mt-0.5">⚠️</span>
-        <div className="space-y-1">
-          <p className="font-semibold text-amber-200">Quy tắc ứng xử học đường trên LVTOJ:</p>
-          <p className="text-amber-300/80 leading-relaxed text-[11px]">
-            Hệ thống dùng AI kiểm duyệt mọi bình luận. Tuyệt đối không chửi tục, lăng mạ, bôi nhọ, nói xấu hoặc spam link.
-            <strong className="text-rose-400"> Mọi tài khoản vi phạm sẽ bị KHÓA (BAN) vĩnh viễn ngay lập tức.</strong>
+      {/* Guidelines Box */}
+      <div className="bg-sky-950/20 border border-sky-800/40 rounded-lg p-3 text-xs text-sky-300/90 flex items-start gap-2.5">
+        <span className="text-base shrink-0 mt-0.5">💡</span>
+        <div className="space-y-0.5">
+          <p className="font-semibold text-sky-200">Góc trao đổi học tập:</p>
+          <p className="text-sky-300/80 leading-relaxed text-[11px]">
+            Học sinh thoải mái hỏi đáp và thảo luận gợi ý thuật toán. Vui lòng giữ gìn văn hóa học đường lịch sự, không dùng từ ngữ thô tục hoặc spam link.
           </p>
         </div>
       </div>
 
       <ErrorBox error={error} />
-
-      {bannedNotice && (
-        <div className="p-3 bg-rose-950/60 border border-rose-800 text-rose-300 rounded-lg text-xs space-y-1">
-          <p className="font-bold flex items-center gap-1.5">
-            <span>🚫</span> TÀI KHOẢN ĐÃ BỊ KHÓA
-          </p>
-          <p>{bannedNotice}</p>
-        </div>
-      )}
 
       {/* Input Box */}
       {user ? (
