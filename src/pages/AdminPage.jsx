@@ -879,10 +879,18 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     setPipelineStep('');
   };
 
-  const onFileChange = (e) => {
-    const selected = Array.from(e.target.files || []).filter(
-      (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf'
+  const isContestFile = (f) => {
+    const name = (f.name || '').toLowerCase();
+    return (
+      name.endsWith('.pdf') ||
+      name.endsWith('.docx') ||
+      f.type === 'application/pdf' ||
+      f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     );
+  };
+
+  const onFileChange = (e) => {
+    const selected = Array.from(e.target.files || []).filter(isContestFile);
     if (selected.length > 0) {
       e.target.value = '';
       startBatchPipeline(selected);
@@ -1151,10 +1159,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
           <div>
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <span>📄</span> Tách đề thi PDF ➔ Tự động sinh test & Nạp bộ đề thi
+              <span>📄</span> Tách đề thi PDF / DOCX ➔ Tự động sinh test & Nạp bộ đề thi
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Hỗ trợ kéo thả <strong>nhiều file PDF</strong> cùng lúc. Hệ thống tự động tách từng bài, chuẩn hóa LaTeX, sinh 40 test và cho phép kiểm tra trước khi nạp vào Thư viện đề thi.
+              Hỗ trợ kéo thả <strong>nhiều file PDF hoặc Word (.docx)</strong> cùng lúc. Hệ thống tự động tách từng bài, chuẩn hóa LaTeX, sinh 40 test và cho phép kiểm tra trước khi nạp vào Thư viện đề thi.
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
@@ -1202,9 +1210,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    const dropped = Array.from(e.dataTransfer.files || []).filter(
-                      (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf'
-                    );
+                    const dropped = Array.from(e.dataTransfer.files || []).filter(isContestFile);
                     if (dropped.length > 0) {
                       startBatchPipeline(dropped);
                     }
@@ -1215,7 +1221,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <span className="text-4xl block">📥</span>
                     <div>
                       <span className="text-sm font-semibold text-slate-200 block">
-                        Kéo thả một hoặc NHIỀU tệp PDF đề thi vào đây
+                        Kéo thả một hoặc NHIỀU tệp PDF / Word (.docx) đề thi vào đây
                       </span>
                       <span className="text-xs text-slate-500 block mt-1">
                         Hệ thống sẽ tự động tách từng đề, chuẩn hóa công thức toán và sinh 40 test case cho từng bài
@@ -1231,7 +1237,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                           fileInputRef.current?.click();
                         }}
                       >
-                        📂 Chọn các tệp PDF từ máy tính (chọn nhiều file)
+                        📂 Chọn các tệp PDF / DOCX từ máy tính (chọn nhiều file)
                       </button>
                     </div>
 
@@ -1239,7 +1245,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                       ref={fileInputRef}
                       type="file"
                       multiple
-                      accept=".pdf,application/pdf"
+                      accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       className="hidden"
                       onChange={onFileChange}
                     />
@@ -1308,7 +1314,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".pdf,application/pdf"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               className="hidden"
               onChange={onFileChange}
             />
@@ -1447,10 +1453,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   type="button"
                   className="btn-secondary text-xs px-2 py-1 text-slate-300 hover:text-white"
                   onClick={() => fileInputRef.current?.click()}
-                  title="Thêm các tệp PDF khác vào danh sách"
+                  title="Thêm các tệp PDF hoặc Word (.docx) khác vào danh sách"
                   disabled={busy}
                 >
-                  ➕ Thêm file PDF
+                  ➕ Thêm file PDF / DOCX
                 </button>
                 <button
                   type="button"

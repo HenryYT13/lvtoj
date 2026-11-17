@@ -84,8 +84,12 @@ export function sanitizeStatement(md = '', ioFilename = '') {
 
   // 6. Common sequences: a1, a2, ..., an -> $a_1, a_2, \dots, a_n$
   res = res.replace(
-    /\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\1)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\1)_?\s*([nmkNMKL-Z])\s*\$?/i,
-    (_, v, idx) => `$${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}$`
+    /(^|[\s(])\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\2)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\2)_?\s*([nmkNMKL-Z])\s*\$?([)\s.,]|$)/gi,
+    (match, lead, v, idx, trail) => {
+      let t = trail;
+      if (t.startsWith('(')) t = ' ' + t;
+      return `${lead}$${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}$${t}`;
+    }
   );
 
   // 7. Arithmetic between variables: ai + aj -> $a_i + a_j$
