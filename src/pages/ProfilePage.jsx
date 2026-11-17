@@ -1,0 +1,218 @@
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { DifficultyLabel, ErrorBox, Markdown, Spinner, fmtTime } from '../components/ui';
+
+export default function ProfilePage() {
+  const { username } = useParams();
+  const { user: me, loading: authLoading, refreshUser } = useAuth();
+  const targetUsername = username || me?.username;
+
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState('');
+
+  useEffect(() => {
+    if (!targetUsername) return;
+    setError(null);
+    setProfile(null);
+    api(`/users/profile/${encodeURIComponent(targetUsername)}`)
+      .then((d) => {
+        setProfile(d);
+        setDraft(d.about_me || '');
+      })
+      .catch(setError);
+  }, [targetUsername]);
+
+  if (!username && !authLoading && !me) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!targetUsername) {
+    return <div className="p-10 text-center"><Spinner /></div>;
+  }
+
+  const isOwn = me && profile && me.username === profile.username;
+  const acRate = profile && profile.total_submissions > 0
+    ? ((profile.ac_submissions / profile.total_submissions) * 100).toFixed(1)
+    : '0.0';
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveMsg('');
+    setError(null);
+    try {
+      await api('/users/me/about', { method: 'PATCH', body: { about_me: draft } });
+      setProfile((prev) => ({ ...prev, about_me: draft }));
+      await refreshUser?.();
+      setEditing(false);
+      setSaveMsg('Đã lưu About Me!');
+      setTimeout(() => setSaveMsg(''), 3000);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 space-y-5 animate-fade-in-up">
+      <ErrorBox error={error} />
+
+      {!profile && !error && (
+        <div className="py-14 text-center"><Spinner className="h-6 w-6" /></div>
+      )}
+
+      {profile && (
+        <>
+          {/* DMOJ-style User Header Card */}
+          <div className="card p-6 bg-gradient-to-br from-slate-900/90 to-slate-950 border-slate-800 flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 text-2xl font-black text-emerald-300 shadow-lg">
+              {profile.username.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-bold text-slate-100">{profile.username}</h1>
+                {profile.role === 'admin' && (
+                  <span className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-xs font-mono font-semibold text-amber-300">
+                    ⭐ Admin
+                  </span>
+                )}
+                {profile.team_role === 'H/S đội tuyển LVT' && (
+                  <span className="rounded bg-indigo-500/20 border border-indigo-500/40 px-2 py-0.5 text-xs font-semibold text-indigo-300">
+                    🏆 H/S đội tuyển LVT
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 font-mono">
+                Tham gia: {fmtTime(profile.created_at)}
+              </p>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
+                <div className="text-lg font-bold text-emerald-400 font-mono">{profile.solved_count}</div>
+                <div className="text-[11px] text-slate-400">Bài đã giải</div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
+                <div className="text-lg font-bold text-sky-400 font-mono">{profile.total_submissions}</div>
+                <div className="text-[11px] text-slate-400">Lượt nộp</div>
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
+                <div className="text-lg font-bold text-amber-300 font-mono">{acRate}%</div>
+                <div className="text-[11px] text-slate-400">Tỉ lệ AC</div>
+              </div>
+            </div>
+          </div>
+
+          {/* About Me Card (DMOJ style + KaTeX) */}
+          <div className="card border-slate-800 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-100">About Me</h2>
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-emerald-400 border border-slate-700">
+                  Markdown + KaTeX
+                </span>
+                {saveMsg && <span className="text-xs text-emerald-400 animate-pop-in">✓ {saveMsg}</span>}
+              </div>
+              {isOwn && !editing && (
+                <button className="btn-secondary text-xs" onClick={() => setEditing(true)}>
+                  ✏️ Chỉnh sửa About Me
+                </button>
+              )}
+            </div>
+
+            <div className="p-5">
+              {editing ? (
+                <div className="space-y-4 animate-scale-in">
+                  <div className="rounded-md bg-slate-950/60 border border-slate-800 px-3 py-2 text-xs text-slate-400 flex flex-wrap gap-3">
+                    <span>Hỗ trợ <strong>Markdown</strong> &amp; công thức toán <strong>KaTeX</strong>:</span>
+                    <code>$a^2 + b^2 = c^2$</code>
+                    <code>{'$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$'}</code>
+                  </div>
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-400">Nội dung (Markdown + LaTeX/KaTeX)</label>
+                      <textarea
+                        className="input min-h-[260px] font-mono text-xs leading-relaxed"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        placeholder={'Xin chào! Mình là học sinh chuyên Tin.\n\nCông thức yêu thích: $O(n \\log n)$\n\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$'}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-slate-400">Xem trước (Live Preview)</label>
+                      <div className="min-h-[260px] rounded-md border border-slate-800 bg-slate-950/70 p-4 overflow-auto">
+                        {draft.trim() ? (
+                          <Markdown>{draft}</Markdown>
+                        ) : (
+                          <p className="text-xs text-slate-500 italic">Chưa có nội dung...</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      className="btn-secondary text-xs"
+                      disabled={saving}
+                      onClick={() => {
+                        setDraft(profile.about_me || '');
+                        setEditing(false);
+                      }}
+                    >
+                      Huỷ
+                    </button>
+                    <button className="btn-primary text-xs" disabled={saving} onClick={handleSave}>
+                      {saving ? 'Đang lưu...' : '💾 Lưu About Me'}
+                    </button>
+                  </div>
+                </div>
+              ) : profile.about_me?.trim() ? (
+                <Markdown>{profile.about_me}</Markdown>
+              ) : (
+                <p className="text-sm text-slate-500 italic">
+                  {isOwn
+                    ? 'Bạn chưa viết giới thiệu bản thân. Bấm "Chỉnh sửa About Me" để thêm (hỗ trợ Markdown & KaTeX).'
+                    : 'Người dùng này chưa cập nhật mục About Me.'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Solved Problems (DMOJ style) */}
+          <div className="card border-slate-800 overflow-hidden">
+            <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-100">
+                Bài tập đã giải ({profile.solved_count})
+              </h2>
+            </div>
+            <div className="p-5">
+              {profile.solved_problems?.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {profile.solved_problems.map((p) => (
+                    <Link
+                      key={p.id}
+                      to={`/problems/${p.code}`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-xs hover:border-emerald-500/50 hover:bg-slate-800/70 transition"
+                      title={p.title}
+                    >
+                      <span className="font-mono font-bold text-emerald-400">{p.code}</span>
+                      <span className="text-slate-300 max-w-[160px] truncate">{p.title}</span>
+                      <DifficultyLabel value={p.difficulty} />
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500 italic">Chưa giải bài tập nào.</p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -228,13 +228,14 @@ export default function SubmissionsPage() {
 
                 {/* User */}
                 <td>
-                  <span
-                    className={`font-semibold text-xs ${
+                  <Link
+                    to={`/user/${s.username}`}
+                    className={`font-semibold text-xs hover:underline ${
                       user?.id === s.user_id ? 'text-emerald-400' : 'text-slate-200'
                     }`}
                   >
                     {s.username}
-                  </span>
+                  </Link>
                 </td>
 
                 {/* Problem */}
@@ -277,7 +278,7 @@ export default function SubmissionsPage() {
                 </td>
 
                 {/* Action: View Source Code */}
-                <td className="text-center whitespace-nowrap">
+                <td className="text-center whitespace-nowrap space-x-1.5">
                   <button
                     type="button"
                     onClick={() => setViewingSubId(s.id)}
@@ -287,6 +288,20 @@ export default function SubmissionsPage() {
                     <span>👁</span>
                     <span>Xem code</span>
                   </button>
+                  {user?.role === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                        await api(`/submissions/${s.id}`, { method: 'DELETE' });
+                        setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
+                      }}
+                      className="btn-danger text-xs px-2 py-1"
+                      title="Xoá bài nộp"
+                    >
+                      🗑 Xoá
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -307,6 +322,7 @@ export default function SubmissionsPage() {
       <SubmissionModal
         submissionId={viewingSubId}
         onClose={() => setViewingSubId(null)}
+        onDeleted={(sid) => setSubs((prev) => (prev || []).filter((item) => item.id !== sid))}
       />
     </div>
   );

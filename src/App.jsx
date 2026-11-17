@@ -13,6 +13,8 @@ import SubmissionDetailPage from './pages/SubmissionDetailPage';
 import LeaderboardPage from './pages/LeaderboardPage';
 import AdminPage from './pages/AdminPage';
 import AuthPage from './pages/AuthPage';
+import DtLvtPage from './pages/DtLvtPage';
+import ProfilePage from './pages/ProfilePage';
 
 function AdminRoute({ children }) {
   const { user, loading } = useAuth();
@@ -22,10 +24,10 @@ function AdminRoute({ children }) {
 
 export default function App() {
   return (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-200">
+    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-200">
       <Navbar />
-      <main className="min-h-0 flex-1 overflow-y-auto flex flex-col justify-between">
-        <div className="flex-1 flex flex-col min-h-0">
+      <main className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col">
           <Routes>
             <Route path="/" element={<Navigate to="/problems" replace />} />
             <Route path="/problems" element={<ProblemsPage />} />
@@ -34,9 +36,12 @@ export default function App() {
             <Route path="/exams/:id" element={<ExamDetailPage />} />
             <Route path="/contests" element={<ContestsPage />} />
             <Route path="/contests/:id" element={<ContestDetailPage />} />
+            <Route path="/dt-lvt" element={<DtLvtPage />} />
             <Route path="/submissions" element={<SubmissionsPage />} />
             <Route path="/submissions/:id" element={<SubmissionDetailPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/user/:username" element={<ProfilePage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route
               path="/admin/*"
               element={

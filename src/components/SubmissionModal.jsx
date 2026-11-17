@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from './ui';
 
-export default function SubmissionModal({ submissionId, onClose }) {
+export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
+  const { user } = useAuth();
   const [s, setS] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!submissionId) return;
@@ -30,13 +33,27 @@ export default function SubmissionModal({ submissionId, onClose }) {
     }
   };
 
+  const handleDelete = async () => {
+    if (!s || !confirm(`Xoá bài nộp #${s.id}?`)) return;
+    setDeleting(true);
+    try {
+      await api(`/submissions/${s.id}`, { method: 'DELETE' });
+      onDeleted?.(s.id);
+      onClose();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="card w-full max-w-4xl max-h-[92vh] flex flex-col border border-slate-700 bg-slate-900 shadow-2xl rounded-xl overflow-hidden"
+        className="card w-full max-w-4xl max-h-[92vh] flex flex-col border border-slate-700 bg-slate-900 shadow-2xl rounded-xl overflow-hidden animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -83,6 +100,17 @@ export default function SubmissionModal({ submissionId, onClose }) {
                 >
                   <span>Toàn màn hình ↗</span>
                 </Link>
+                {user?.role === 'admin' && (
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleDelete}
+                    className="btn-danger text-xs px-2.5 py-1.5"
+                    title="Xoá bài nộp này"
+                  >
+                    {deleting ? '...' : '🗑 Xoá bài nộp'}
+                  </button>
+                )}
               </>
             )}
             <button

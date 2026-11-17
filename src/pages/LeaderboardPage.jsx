@@ -33,7 +33,7 @@ export default function LeaderboardPage() {
                 {rows?.map((r) => (
                   <tr key={r.user_id} className={user?.id === r.user_id ? 'bg-emerald-500/5' : ''}>
                     <td className={`font-mono font-bold ${MEDAL[r.rank] || 'text-slate-500'}`}>{r.rank}</td>
-                    <td><Link className="font-medium hover:text-emerald-400" to={`/submissions?user=${r.user_id}`}>{r.username}</Link></td>
+                    <td><Link className="font-medium hover:text-emerald-400" to={`/user/${r.username}`}>{r.username}</Link></td>
                     <td className="text-right font-semibold text-emerald-400">{r.solved}</td>
                     <td className="text-right font-mono">{r.score.toFixed(1)}</td>
                     <td className="text-right text-slate-400">{r.submissions}</td>

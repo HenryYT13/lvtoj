@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 
 export default function SubmissionDetailPage() {
   const { id } = useParams();
+  const nav = useNavigate();
+  const { user } = useAuth();
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -41,12 +44,26 @@ export default function SubmissionDetailPage() {
         <Link to="/submissions" className="text-xs text-sky-400 hover:underline font-semibold">
           ← Quay lại danh sách bài nộp
         </Link>
-        <button
-          onClick={handleCopy}
-          className="btn-secondary text-xs px-2.5 py-1 flex items-center gap-1.5"
-        >
-          <span>{copied ? '✓ Đã sao chép' : '📋 Sao chép code'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleCopy}
+            className="btn-secondary text-xs px-2.5 py-1 flex items-center gap-1.5"
+          >
+            <span>{copied ? '✓ Đã sao chép' : '📋 Sao chép code'}</span>
+          </button>
+          {user?.role === 'admin' && (
+            <button
+              onClick={async () => {
+                if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                await api(`/submissions/${s.id}`, { method: 'DELETE' });
+                nav('/submissions');
+              }}
+              className="btn-danger text-xs px-2.5 py-1"
+            >
+              🗑 Xoá bài nộp
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-sm bg-slate-900/90 p-3 rounded-lg border border-slate-800">

@@ -57,6 +57,25 @@ export default function Navbar() {
           <NavLink to="/leaderboard" className={linkCls}>
             Bảng xếp hạng
           </NavLink>
+          {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
+            <NavLink
+              to="/dt-lvt"
+              className={({ isActive }) =>
+                `px-3 py-1.5 rounded-md text-sm font-medium transition ${
+                  isActive
+                    ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40'
+                    : 'text-indigo-300/90 hover:text-white hover:bg-indigo-950/60'
+                }`
+              }
+            >
+              ĐT LVT
+            </NavLink>
+          )}
+          {user && (
+            <NavLink to={`/user/${user.username}`} className={linkCls}>
+              About Me
+            </NavLink>
+          )}
           {user?.role === 'admin' && (
             <NavLink to="/admin" className={linkCls}>
               Quản trị
@@ -69,8 +88,9 @@ export default function Navbar() {
           {user ? (
             <div className="flex items-center gap-3">
               <Link
-                to="/submissions?mine=1"
+                to={`/user/${user.username}`}
                 className="flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition"
+                title="Xem trang cá nhân & About Me"
               >
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-400 border border-emerald-500/30">
                   {user.username.slice(0, 2).toUpperCase()}
@@ -79,6 +99,11 @@ export default function Navbar() {
                 {user.role === 'admin' && (
                   <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-mono text-amber-300 border border-amber-500/30">
                     admin
+                  </span>
+                )}
+                {user.team_role === 'H/S đội tuyển LVT' && (
+                  <span className="hidden sm:inline rounded bg-indigo-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 border border-indigo-500/30">
+                    ĐT LVT
                   </span>
                 )}
               </Link>

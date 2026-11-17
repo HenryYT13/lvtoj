@@ -18,11 +18,21 @@ export function AuthProvider({ children }) {
   };
   const register = async (username, password) => {
     const r = await api('/auth/register', { method: 'POST', body: { username, password } });
-    setToken(r.access_token); setUser(r.user); return r.user;
+    if (r.access_token) {
+      setToken(r.access_token);
+      setUser(r.user);
+    }
+    return r;
   };
   const logout = () => { setToken(null); setUser(null); };
+  const refreshUser = async () => {
+    if (!getToken()) return null;
+    const u = await api('/auth/me');
+    setUser(u);
+    return u;
+  };
 
-  return <AuthCtx.Provider value={{ user, loading, login, register, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, register, logout, refreshUser }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);

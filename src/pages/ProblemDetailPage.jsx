@@ -4,7 +4,7 @@ import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import CommentsSection from '../components/CommentsSection';
-import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge } from '../components/ui';
+import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
 import { LANGUAGES, TIME_MULTIPLIER, judge, subscribeStatus, warmUp } from '../judge/judge';
 
 const TEMPLATES = {
@@ -130,9 +130,15 @@ export default function ProblemDetailPage() {
   const busy = phase !== null;
   const ts = toolStatus[lang];
   const effLimit = Math.round(problem.time_limit_ms * (TIME_MULTIPLIER[lang] || 1));
+  const isTempLocked = Boolean(
+    user &&
+    user.role !== 'admin' &&
+    user.locked_until &&
+    new Date(user.locked_until.endsWith('Z') ? user.locked_until : user.locked_until + 'Z') > new Date()
+  );
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex lg:h-[calc(100vh-3.5rem)] flex-col animate-fade-in-up">
       {contestId && (
         <div className="bg-emerald-950/60 border-b border-emerald-800/60 px-4 py-2 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2 text-emerald-300">
@@ -195,16 +201,37 @@ export default function ProblemDetailPage() {
             {ts === 'error' && <span className="text-rose-400">● toolchain failed: {toolStatus.message}</span>}
           </span>
           <div className="ml-auto flex gap-2">
-            <button className="btn-secondary" disabled={busy || !samples.length} onClick={() => runJudge('sample')}>
+            <button
+              className="btn-secondary"
+              disabled={busy || isTempLocked || !samples.length}
+              title={isTempLocked ? 'Tài khoản đang bị khoá tạm thời' : ''}
+              onClick={() => runJudge('sample')}
+            >
               {busy && mode === 'sample' ? <Spinner /> : '▶'} Run Sample
             </button>
             {user
-              ? <button className="btn-primary" disabled={busy} onClick={() => runJudge('submit')}>
+              ? <button
+                  className="btn-primary"
+                  disabled={busy || isTempLocked}
+                  title={isTempLocked ? 'Tài khoản đang bị khoá tạm thời' : ''}
+                  onClick={() => runJudge('submit')}
+                >
                   {busy && mode === 'submit' ? <Spinner /> : '⇪'} Submit
                 </button>
               : <Link to="/login" className="btn-primary">Login to submit</Link>}
           </div>
         </div>
+
+        {isTempLocked && (
+          <div className="border-b border-amber-700/60 bg-amber-950/50 px-4 py-2 text-xs text-amber-300 flex items-center gap-2">
+            <span>🔒</span>
+            <span>
+              Tài khoản của bạn đang bị <strong>khoá tạm thời</strong> đến{' '}
+              <span className="font-mono font-bold">{fmtTime(user.locked_until)}</span>.
+              Bạn vẫn có thể xem đề nhưng không thể thử test example hay nộp bài.
+            </span>
+          </div>
+        )}
 
         <div className="min-h-[300px] flex-1">
           <Editor
@@ -226,7 +253,7 @@ export default function ProblemDetailPage() {
             </div>
           )}
           {summary && (
-            <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="mb-3 flex flex-wrap items-center gap-3 animate-pop-in">
               <VerdictBadge verdict={summary.verdict} className="text-sm" />
               <span className="text-slate-300">{mode === 'submit' ? 'Submission' : 'Sample run'}: {summary.passed}/{summary.total} passed</span>
               <span className="text-slate-500">max {summary.timeMs} ms</span>

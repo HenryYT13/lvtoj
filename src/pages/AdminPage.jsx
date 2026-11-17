@@ -1781,6 +1781,7 @@ const EMPTY_PROBLEM = {
   category: 'Lập trình cơ bản C++',
   points: 100.0,
   is_public: true,
+  allowed_role: '',
   time_limit_ms: 1000,
   memory_limit_mb: 1024,
   io_filename: '',
@@ -2002,6 +2003,17 @@ function ProblemEditor() {
           </div>
         </Field>
 
+        <Field label="Giới hạn Role">
+          <select
+            className="input"
+            value={form.allowed_role || ''}
+            onChange={(e) => setForm({ ...form, allowed_role: e.target.value || '' })}
+          >
+            <option value="">Mọi người (Không khoá)</option>
+            <option value="H/S đội tuyển LVT">🔒 H/S đội tuyển LVT</option>
+          </select>
+        </Field>
+
         <Field label="Giới hạn thời gian (ms)">
           <input className="input font-mono" type="number" min={100} max={20000} value={form.time_limit_ms} onChange={set('time_limit_ms')} />
         </Field>
@@ -2189,7 +2201,7 @@ function AdminContests() {
   const [contests, setContests] = useState(null);
   const [error, setError] = useState(null);
 
-  const load = () => api('/contests').then(setContests).catch(setError);
+  const load = () => api('/contests?include_all=1').then(setContests).catch(setError);
   useEffect(() => {
     load();
   }, []);
@@ -2296,6 +2308,7 @@ function ContestEditor() {
     end_time: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
     password: '',
     is_public: true,
+    allowed_role: '',
   });
 
   const [contestDetail, setContestDetail] = useState(null);
@@ -2319,6 +2332,7 @@ function ContestEditor() {
           end_time: c.end_time.slice(0, 16),
           password: '',
           is_public: c.is_public,
+          allowed_role: c.allowed_role || '',
         });
       })
       .catch(setError);
@@ -2464,6 +2478,17 @@ function ContestEditor() {
           </label>
         </Field>
 
+        <Field label="Giới hạn Role">
+          <select
+            className="input"
+            value={form.allowed_role || ''}
+            onChange={(e) => setForm({ ...form, allowed_role: e.target.value || '' })}
+          >
+            <option value="">Mọi người (Không khoá)</option>
+            <option value="H/S đội tuyển LVT">🔒 H/S đội tuyển LVT</option>
+          </select>
+        </Field>
+
         <div className="md:col-span-4">
           <Field label="Mô tả / Thể lệ kỳ thi (Markdown)">
             <textarea
@@ -2580,7 +2605,7 @@ function AdminExams() {
   const [search, setSearch] = useState('');
 
   const load = () => {
-    api('/exams?page_size=100')
+    api('/exams?page_size=100&include_all=1')
       .then((res) => setExams(res.items || []))
       .catch(setError);
   };
@@ -2733,6 +2758,7 @@ function ExamEditor() {
     exam_date: '',
     description: '',
     is_public: true,
+    allowed_role: '',
   });
 
   const [examDetail, setExamDetail] = useState(null);
@@ -2759,6 +2785,7 @@ function ExamEditor() {
           exam_date: ex.exam_date || '',
           description: ex.description || '',
           is_public: ex.is_public,
+          allowed_role: ex.allowed_role || '',
         });
         setExamProblems(
           (ex.problems || []).map((p, idx) => ({
@@ -2963,6 +2990,17 @@ function ExamEditor() {
           </label>
         </Field>
 
+        <Field label="Giới hạn Role vào đề thi">
+          <select
+            className="input"
+            value={form.allowed_role || ''}
+            onChange={(e) => setForm({ ...form, allowed_role: e.target.value || '' })}
+          >
+            <option value="">Mọi người (Không khoá)</option>
+            <option value="H/S đội tuyển LVT">🔒 H/S đội tuyển LVT</option>
+          </select>
+        </Field>
+
         <div className="md:col-span-4">
           <Field label="Mô tả / Ghi chú về đề thi (Tùy chọn)">
             <textarea
@@ -3099,10 +3137,17 @@ function AdminUsers() {
     }
   };
 
+  const pendingCount = users?.filter((u) => !u.is_approved).length || 0;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p className="text-xs text-slate-400">Quản lý danh sách thành viên và phân quyền hệ thống.</p>
+        <p className="text-xs text-slate-400">Quản lý danh sách thành viên, duyệt tài khoản, phân loại role và khoá tạm thời.</p>
+        {pendingCount > 0 && (
+          <span className="rounded-md bg-amber-500/20 border border-amber-500/40 px-3 py-1 text-xs font-semibold text-amber-300 animate-pulse">
+            ⏳ Có {pendingCount} tài khoản đang chờ duyệt
+          </span>
+        )}
       </div>
 
       <ErrorBox error={error} />
@@ -3113,7 +3158,8 @@ function AdminUsers() {
             <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
               <th>ID</th>
               <th>Tên người dùng</th>
-              <th>Vai trò</th>
+              <th>Quyền</th>
+              <th>Role</th>
               <th>Trạng thái</th>
               <th>Ngày tham gia</th>
               <th className="text-right">Hành động</th>
@@ -3122,18 +3168,25 @@ function AdminUsers() {
           <tbody>
             {!users && (
               <tr>
-                <td colSpan={6} className="py-6 text-center">
+                <td colSpan={7} className="py-6 text-center">
                   <Spinner />
                 </td>
               </tr>
             )}
             {users?.map((u) => {
               const isBanned = u.role === 'banned' || u.is_banned;
+              const isPending = !u.is_approved;
+              const isTempLocked = Boolean(
+                u.locked_until &&
+                new Date(u.locked_until.endsWith('Z') ? u.locked_until : u.locked_until + 'Z') > new Date()
+              );
               return (
-                <tr key={u.id} className={`border-b border-slate-800/60 hover:bg-slate-800/40 ${isBanned ? 'bg-rose-950/20' : ''}`}>
+                <tr key={u.id} className={`border-b border-slate-800/60 hover:bg-slate-800/40 ${isBanned ? 'bg-rose-950/20' : isPending ? 'bg-amber-950/15' : ''}`}>
                   <td className="font-mono text-slate-500 text-xs">#{u.id}</td>
                   <td className="font-semibold text-slate-200">
-                    <span className={isBanned ? 'line-through text-rose-400' : ''}>{u.username}</span>
+                    <Link to={`/user/${u.username}`} className={`hover:underline ${isBanned ? 'line-through text-rose-400' : ''}`}>
+                      {u.username}
+                    </Link>
                   </td>
                   <td>
                     <select
@@ -3150,22 +3203,80 @@ function AdminUsers() {
                     </select>
                   </td>
                   <td>
-                    {isBanned ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold font-mono">
-                        🚫 BANNED
-                      </span>
-                    ) : u.role === 'admin' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold font-mono">
-                        ⭐ ADMIN
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold font-mono">
-                        ✓ ACTIVE
-                      </span>
-                    )}
+                    <select
+                      className="input w-auto text-xs py-1"
+                      value={u.team_role || 'Khác'}
+                      onChange={(e) =>
+                        act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { team_role: e.target.value } }))
+                      }
+                    >
+                      <option value="Khác">Khác</option>
+                      <option value="H/S đội tuyển LVT">H/S đội tuyển LVT</option>
+                    </select>
+                  </td>
+                  <td className="space-y-1">
+                    <div className="flex flex-wrap gap-1">
+                      {isPending && (
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold font-mono">
+                          ⏳ CHỜ DUYỆT
+                        </span>
+                      )}
+                      {isBanned ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold font-mono">
+                          🚫 BANNED
+                        </span>
+                      ) : u.role === 'admin' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold font-mono">
+                          ⭐ ADMIN
+                        </span>
+                      ) : !isPending ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold font-mono">
+                          ✓ ACTIVE
+                        </span>
+                      ) : null}
+                      {isTempLocked && (
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-orange-500/20 text-orange-300 border border-orange-500/40 font-semibold font-mono" title={`Khoá đến ${fmtTime(u.locked_until)}`}>
+                          🔒 TẠM KHOÁ ({fmtTime(u.locked_until)})
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="text-xs text-slate-400 font-mono">{fmtTime(u.created_at)}</td>
-                  <td className="space-x-1.5 text-right">
+                  <td className="space-x-1.5 text-right whitespace-nowrap">
+                    {isPending && (
+                      <button
+                        className="btn-primary text-xs px-2.5 py-1"
+                        onClick={() => act(() => api(`/users/${u.id}/approve`, { method: 'POST' }))}
+                        title="Duyệt tài khoản này"
+                      >
+                        ✓ Duyệt
+                      </button>
+                    )}
+                    {u.id !== me.id && (
+                      isTempLocked ? (
+                        <button
+                          className="btn-secondary text-xs px-2 py-1 border-orange-500/40 text-orange-300 hover:bg-orange-950/40"
+                          onClick={() => act(() => api(`/users/${u.id}/temp-lock`, { method: 'POST', body: { hours: 0 } }))}
+                          title="Mở khoá tạm thời ngay"
+                        >
+                          🔓 Mở tạm
+                        </button>
+                      ) : (
+                        <button
+                          className="btn-secondary text-xs px-2 py-1 border-orange-500/40 text-orange-300 hover:bg-orange-950/40"
+                          onClick={() => {
+                            const h = prompt(`Nhập số giờ khoá tạm thời cho ${u.username} (ví dụ: 2 hoặc 0.5):`, '1');
+                            if (h === null) return;
+                            const hours = parseFloat(h);
+                            if (isNaN(hours) || hours <= 0) return alert('Số giờ phải > 0');
+                            act(() => api(`/users/${u.id}/temp-lock`, { method: 'POST', body: { hours } }));
+                          }}
+                          title="Khoá tạm thời (chỉ xem đề, không test/nộp bài)"
+                        >
+                          ⏱ Khoá tạm
+                        </button>
+                      )
+                    )}
                     {u.id !== me.id && (
                       isBanned ? (
                         <button
@@ -3223,7 +3334,7 @@ function AdminSubmissions() {
   const [search, setSearch] = useState('');
   const [verdictFilter, setVerdictFilter] = useState('ALL');
 
-  const load = () => api('/submissions').then(setSubs).catch(setError);
+  const load = () => api('/submissions?include_all=1').then(setSubs).catch(setError);
   useEffect(() => {
     load();
     const timer = setInterval(load, 5000);
@@ -3349,7 +3460,7 @@ function AdminSubmissions() {
                 <td className="text-right font-mono text-xs text-slate-400">
                   {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}
                 </td>
-                <td className="text-center whitespace-nowrap">
+                <td className="text-center whitespace-nowrap space-x-1.5">
                   <button
                     type="button"
                     onClick={() => setViewingSubId(s.id)}
@@ -3358,6 +3469,18 @@ function AdminSubmissions() {
                   >
                     <span>👁</span>
                     <span>Xem mã nguồn</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                      await api(`/submissions/${s.id}`, { method: 'DELETE' });
+                      setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
+                    }}
+                    className="btn-danger text-xs px-2.5 py-1"
+                    title="Xoá bài nộp"
+                  >
+                    🗑 Xoá
                   </button>
                 </td>
               </tr>
@@ -3377,6 +3500,7 @@ function AdminSubmissions() {
       <SubmissionModal
         submissionId={viewingSubId}
         onClose={() => setViewingSubId(null)}
+        onDeleted={(sid) => setSubs((prev) => (prev || []).filter((item) => item.id !== sid))}
       />
     </div>
   );
