@@ -77,18 +77,26 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   res = res.replace(/^(\s*(?:#{2,4}\s*|\*\*)?(Giới hạn|Ràng buộc|GIỚI HẠN|RÀNG BUỘC|Subtasks?|SUBTASKS?)(?:\*\*)?(?:\s*[:：]|\s*))$/gm, '\n\n#### Giới hạn\n');
   res = res.replace(/(####\s*Ví dụ\s*\n+)(?:(?:Ví dụ|VÍ DỤ)\s*[:：]?\s*\n+)+/gi, '$1');
 
+  if (!res.includes('#### Dữ liệu vào')) {
+    res = res.replace(/(?:^|\n)(Đọc từ file\s+[`A-Za-z0-9_.-]+)/g, '\n\n#### Dữ liệu vào\n$1');
+  }
+
   // 5. Split merged bullet lines: "Dòng 1: ... • Dòng 2: ..."
   res = res.replace(/([.;])\s*[•*+-]\s*(Dòng\s+\d+|Test\s+\d+|Subtask\s+\d+|Thẻ\s+\d+)/g, '$1\n- $2');
   res = res.replace(/(?<=\))\s*[•*+-]\s*(Dòng\s+\d+|Test\s+\d+|Subtask\s+\d+|Thẻ\s+\d+)/g, '\n- $1');
   res = res.replace(/^\s*[•*+]\s+/gm, '- ');
 
-  // 6. Common sequences: a1, a2, ..., an -> $a_1, a_2, \dots, a_n$
+  // 6. Common sequences: a1, a2, ..., an -> $a_1, a_2, \dots, a_n$ or a1, ..., an -> $a_1, \dots, a_n$
   res = res.replace(
-    /(^|[\s(])\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*,\s*\$?\s*(?:\2)_?\s*2\s*\$?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\2)_?\s*([nmkNMKL-Z])\s*\$?([)\s.,]|$)/gi,
+    /(^|[\s(])\$?\s*([a-zA-Z])_?\s*1\s*\$?\s*(?:,\s*\$?\s*(?:\2)_?\s*2\s*\$?)?\s*,\s*(?:\\dots|…|(?:\.\s*){3,})\s*,\s*\$?\s*(?:\2)_?\s*([nmkNMKL-Z])\s*\$?([)\s.,]|$)/gi,
     (match, lead, v, idx, trail) => {
+      const hasTwo = /_?\s*2/.test(match);
+      const mid = hasTwo
+        ? `${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}`
+        : `${v.toLowerCase()}_1, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}`;
       let t = trail;
       if (t.startsWith('(')) t = ' ' + t;
-      return `${lead}$${v.toLowerCase()}_1, ${v.toLowerCase()}_2, \\dots, ${v.toLowerCase()}_${idx.toLowerCase()}$${t}`;
+      return `${lead}$${mid}$${t}`;
     }
   );
 
