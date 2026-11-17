@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge } from '../components/ui';
 import { LANGUAGES, TIME_MULTIPLIER, judge, subscribeStatus, warmUp } from '../judge/judge';
 
@@ -172,6 +173,10 @@ export default function ProblemDetailPage() {
             ))}
           </div>
         ))}
+
+        <div className="mt-8 pt-6 border-t border-slate-800">
+          <CommentsSection problemId={problem.id} />
+        </div>
       </section>
 
       <div onMouseDown={split.onMouseDown} className="hidden w-1 cursor-col-resize bg-slate-800 hover:bg-emerald-600 lg:block" />

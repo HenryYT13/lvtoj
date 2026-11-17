@@ -3080,6 +3080,8 @@ function AdminUsers() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanResult, setScanResult] = useState(null);
 
   const load = () => api('/users').then(setUsers).catch(setError);
   useEffect(() => {
@@ -3088,6 +3090,7 @@ function AdminUsers() {
 
   const act = async (fn) => {
     setError(null);
+    setScanResult(null);
     try {
       await fn();
       load();
@@ -3096,10 +3099,61 @@ function AdminUsers() {
     }
   };
 
+  const handleScanViolations = async () => {
+    if (!confirm('Dùng Groq AI để quét toàn bộ tên đăng nhập của thành viên và tự động khóa (ban) những tài khoản vi phạm?')) return;
+    try {
+      setScanning(true);
+      setError(null);
+      setScanResult(null);
+      const res = await api('/users/scan-violations', { method: 'POST' });
+      setScanResult(res);
+      load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setScanning(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <p className="text-xs text-slate-400">Quản lý danh sách thành viên và phân quyền hệ thống.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <p className="text-xs text-slate-400">Quản lý danh sách thành viên, trạng thái vi phạm và phân quyền hệ thống.</p>
+        <button
+          type="button"
+          onClick={handleScanViolations}
+          disabled={scanning}
+          className="btn-secondary text-xs px-3 py-1.5 border-rose-500/40 text-rose-300 hover:bg-rose-950/40 font-semibold flex items-center gap-1.5 shadow"
+        >
+          {scanning ? (
+            <>
+              <Spinner className="w-3.5 h-3.5" />
+              <span>AI đang quét vi phạm...</span>
+            </>
+          ) : (
+            <>
+              <span>🤖</span>
+              <span>Groq AI quét & khóa tài khoản vi phạm</span>
+            </>
+          )}
+        </button>
+      </div>
+
       <ErrorBox error={error} />
+
+      {scanResult && (
+        <div className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-xs space-y-1">
+          <p className="font-semibold text-sky-400">
+            ✓ Đã hoàn thành quét AI: Đã kiểm tra {scanResult.scanned_count} tài khoản, phát hiện và khóa {scanResult.banned_count} tài khoản vi phạm.
+          </p>
+          {scanResult.results?.filter((r) => r.banned).map((r) => (
+            <p key={r.id} className="text-rose-400 text-[11px]">
+              • @{r.username}: Đã khóa ({r.reason})
+            </p>
+          ))}
+        </div>
+      )}
+
       <div className="card overflow-x-auto border border-slate-800">
         <table className="table-oj">
           <thead>
@@ -3107,6 +3161,7 @@ function AdminUsers() {
               <th>ID</th>
               <th>Tên người dùng</th>
               <th>Vai trò</th>
+              <th>Trạng thái</th>
               <th>Ngày tham gia</th>
               <th className="text-right">Hành động</th>
             </tr>
@@ -3114,50 +3169,90 @@ function AdminUsers() {
           <tbody>
             {!users && (
               <tr>
-                <td colSpan={5} className="py-6 text-center">
+                <td colSpan={6} className="py-6 text-center">
                   <Spinner />
                 </td>
               </tr>
             )}
-            {users?.map((u) => (
-              <tr key={u.id} className="border-b border-slate-800/60 hover:bg-slate-800/40">
-                <td className="font-mono text-slate-500 text-xs">#{u.id}</td>
-                <td className="font-semibold text-slate-200">{u.username}</td>
-                <td>
-                  <select
-                    className="input w-auto text-xs py-1"
-                    value={u.role}
-                    disabled={u.id === me.id}
-                    onChange={(e) =>
-                      act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { role: e.target.value } }))
-                    }
-                  >
-                    <option value="student">student</option>
-                    <option value="admin">admin</option>
-                  </select>
-                </td>
-                <td className="text-xs text-slate-400 font-mono">{fmtTime(u.created_at)}</td>
-                <td className="space-x-2 text-right">
-                  <button
-                    className="btn-secondary text-xs px-2.5 py-1"
-                    onClick={() => {
-                      const p = prompt(`Mật khẩu mới cho ${u.username} (ít nhất 6 ký tự):`);
-                      if (p) act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { password: p } }));
-                    }}
-                  >
-                    Đổi mật khẩu
-                  </button>
-                  {u.id !== me.id && (
-                    <button
-                      className="btn-danger text-xs px-2.5 py-1"
-                      onClick={() => confirm(`Xóa người dùng ${u.username}?`) && act(() => api(`/users/${u.id}`, { method: 'DELETE' }))}
+            {users?.map((u) => {
+              const isBanned = u.role === 'banned' || u.is_banned;
+              return (
+                <tr key={u.id} className={`border-b border-slate-800/60 hover:bg-slate-800/40 ${isBanned ? 'bg-rose-950/20' : ''}`}>
+                  <td className="font-mono text-slate-500 text-xs">#{u.id}</td>
+                  <td className="font-semibold text-slate-200">
+                    <span className={isBanned ? 'line-through text-rose-400' : ''}>{u.username}</span>
+                  </td>
+                  <td>
+                    <select
+                      className="input w-auto text-xs py-1"
+                      value={u.role}
+                      disabled={u.id === me.id}
+                      onChange={(e) =>
+                        act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { role: e.target.value } }))
+                      }
                     >
-                      Xóa
+                      <option value="student">student</option>
+                      <option value="admin">admin</option>
+                      <option value="banned">banned</option>
+                    </select>
+                  </td>
+                  <td>
+                    {isBanned ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold font-mono">
+                        🚫 BANNED
+                      </span>
+                    ) : u.role === 'admin' ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold font-mono">
+                        ⭐ ADMIN
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold font-mono">
+                        ✓ ACTIVE
+                      </span>
+                    )}
+                  </td>
+                  <td className="text-xs text-slate-400 font-mono">{fmtTime(u.created_at)}</td>
+                  <td className="space-x-1.5 text-right">
+                    {u.id !== me.id && (
+                      isBanned ? (
+                        <button
+                          className="btn-secondary text-xs px-2.5 py-1 border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40 font-semibold"
+                          onClick={() => act(() => api(`/users/${u.id}/unban`, { method: 'POST' }))}
+                          title="Mở khóa tài khoản"
+                        >
+                          Mở khóa
+                        </button>
+                      ) : (
+                        <button
+                          className="btn-secondary text-xs px-2.5 py-1 border-rose-500/40 text-rose-300 hover:bg-rose-950/40 font-semibold"
+                          onClick={() => confirm(`Khóa (ban) tài khoản ${u.username}?`) && act(() => api(`/users/${u.id}/ban`, { method: 'POST' }))}
+                          title="Khóa tài khoản"
+                        >
+                          Khóa
+                        </button>
+                      )
+                    )}
+                    <button
+                      className="btn-secondary text-xs px-2.5 py-1"
+                      onClick={() => {
+                        const p = prompt(`Mật khẩu mới cho ${u.username} (ít nhất 6 ký tự):`);
+                        if (p) act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { password: p } }));
+                      }}
+                    >
+                      Đổi pass
                     </button>
-                  )}
-                </td>
-              </tr>
-            ))}
+                    {u.id !== me.id && (
+                      <button
+                        className="btn-danger text-xs px-2.5 py-1"
+                        onClick={() => confirm(`Xóa người dùng ${u.username}?`) && act(() => api(`/users/${u.id}`, { method: 'DELETE' }))}
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
