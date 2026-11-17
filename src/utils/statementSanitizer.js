@@ -6,10 +6,10 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   if (!md) return '';
   let res = md;
 
-  // 0. Unescape literal escaped newlines and tabs from JSON/LLM output
+  // 0. Unescape literal escaped newlines from JSON/LLM output without corrupting LaTeX commands (\neq, \times, \text, etc.)
   let iter = 0;
-  while (res.includes('\\n') && iter < 5) {
-    res = res.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  while (/\\n(?![a-zA-Z])/.test(res) && iter < 5) {
+    res = res.replace(/\\r\\n/g, '\n').replace(/\\n(?![a-zA-Z])/g, '\n');
     iter++;
   }
 
