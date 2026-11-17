@@ -441,7 +441,12 @@ export default function ContestDetailPage() {
               <p className="mt-2 text-xs text-slate-500">Đang tính toán bảng điểm...</p>
             </div>
           )}
-          {standings && (
+          {standings && !Array.isArray(standings) && standings.enabled === false && (
+            <div className="p-8 text-center text-sm text-slate-300">
+              {standings.message || 'Bảng xếp hạng tạm tắt vì kết quả chưa được chấm trên máy chủ.'}
+            </div>
+          )}
+          {Array.isArray(standings) && (
             <table className="table-oj">
               <thead>
                 <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">

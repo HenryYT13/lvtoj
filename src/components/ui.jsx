@@ -17,10 +17,21 @@ const VERDICT_STYLE = {
 const VERDICT_TITLE = { AC: 'Accepted', WA: 'Wrong Answer', TLE: 'Time Limit Exceeded', RTE: 'Runtime Error', CE: 'Compilation Error', MLE: 'Memory Limit Exceeded', RUNNING: 'Running', PENDING: 'Pending' };
 
 export function VerdictBadge({ verdict, className = '' }) {
+  const showSelfReported = verdict && verdict !== 'RUNNING' && verdict !== 'PENDING';
   return (
-    <span title={VERDICT_TITLE[verdict] || verdict}
-      className={`inline-block min-w-[3rem] rounded border px-1.5 py-0.5 text-center font-mono text-xs font-bold ${VERDICT_STYLE[verdict] || VERDICT_STYLE.PENDING} ${className}`}>
-      {verdict === 'RUNNING' ? '…' : verdict}
+    <span className="inline-flex items-center gap-1">
+      <span title={VERDICT_TITLE[verdict] || verdict}
+        className={`inline-block min-w-[3rem] rounded border px-1.5 py-0.5 text-center font-mono text-xs font-bold ${VERDICT_STYLE[verdict] || VERDICT_STYLE.PENDING} ${className}`}>
+        {verdict === 'RUNNING' ? '…' : verdict}
+      </span>
+      {showSelfReported && (
+        <span
+          title="Kết quả do trình duyệt tự báo, chưa được kiểm chứng trên máy chủ."
+          className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.5 text-[10px] font-normal text-slate-400 cursor-help"
+        >
+          Tự báo
+        </span>
+      )}
     </span>
   );
 }

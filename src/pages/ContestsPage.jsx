@@ -71,7 +71,7 @@ export default function ContestsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Kỳ thi trực tuyến</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Tham gia các kỳ thi xếp hạng và luyện tập theo thể thức ICPC / IOI.
+            Tham gia các kỳ thi luyện tập theo thể thức ICPC / IOI.
           </p>
         </div>
         {user?.role === 'admin' && (
