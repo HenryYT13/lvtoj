@@ -3099,13 +3099,16 @@ function AdminUsers() {
     }
   };
 
-  const handleScanViolations = async () => {
-    if (!confirm('Kiểm tra danh sách tên tài khoản để phát hiện từ ngữ chưa phù hợp? (Hệ thống CHỈ báo cáo danh sách cho Admin xem, KHÔNG tự động khóa tài khoản).')) return;
+  const [testUsername, setTestUsername] = useState('');
+  const [testResult, setTestResult] = useState(null);
+  const [testingSingle, setTestingSingle] = useState(false);
+
+  const handleScanGroq = async () => {
     try {
       setScanning(true);
       setError(null);
       setScanResult(null);
-      const res = await api('/users/scan-violations', { method: 'POST' });
+      const res = await api('/users/scan-usernames-groq', { method: 'POST' });
       setScanResult(res);
     } catch (e) {
       setError(e);
@@ -3114,42 +3117,111 @@ function AdminUsers() {
     }
   };
 
+  const handleCheckSingle = async (e) => {
+    e.preventDefault();
+    if (!testUsername.trim()) return;
+    try {
+      setTestingSingle(true);
+      setTestResult(null);
+      const res = await api('/users/check-username-groq', {
+        method: 'POST',
+        body: { username: testUsername.trim() },
+      });
+      setTestResult(res);
+    } catch (e) {
+      alert(e.message || 'Lỗi khi kiểm tra username');
+    } finally {
+      setTestingSingle(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <p className="text-xs text-slate-400">Quản lý danh sách thành viên và phân quyền hệ thống.</p>
-        <button
-          type="button"
-          onClick={handleScanViolations}
-          disabled={scanning}
-          className="btn-secondary text-xs px-3 py-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1.5 shadow"
-        >
-          {scanning ? (
-            <>
-              <Spinner className="w-3.5 h-3.5" />
-              <span>Đang kiểm tra tài khoản...</span>
-            </>
-          ) : (
-            <>
-              <span>🔍</span>
-              <span>Rà soát tên tài khoản nghi vấn</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleScanGroq}
+            disabled={scanning}
+            className="btn-secondary text-xs px-3 py-1.5 border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40 font-semibold flex items-center gap-1.5 shadow"
+            title="Quét toàn bộ danh sách username bằng mô hình Groq AI (Không tự động khóa, chỉ lập danh sách)"
+          >
+            {scanning ? (
+              <>
+                <Spinner className="w-3.5 h-3.5" />
+                <span>Groq AI đang phân tích...</span>
+              </>
+            ) : (
+              <>
+                <span>⚡</span>
+                <span>Quét username bằng Groq AI</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Single Username Test Tool */}
+      <div className="p-3 bg-slate-900/60 border border-slate-800 rounded-lg space-y-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+            <span>🔍</span> Thử nghiệm kiểm tra 1 username bất kỳ bằng Groq AI:
+          </span>
+          <form onSubmit={handleCheckSingle} className="flex items-center gap-1.5 w-full sm:w-auto">
+            <input
+              type="text"
+              placeholder="Nhập username cần thử..."
+              className="input text-xs py-1 px-2.5 w-full sm:w-48 font-mono"
+              value={testUsername}
+              onChange={(e) => setTestUsername(e.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={testingSingle || !testUsername.trim()}
+              className="btn-secondary text-xs px-2.5 py-1 text-sky-300 border-sky-500/40 font-semibold shrink-0"
+            >
+              {testingSingle ? 'Đang kiểm tra...' : 'Kiểm tra'}
+            </button>
+          </form>
+        </div>
+        {testResult && (
+          <div className={`p-2 rounded text-xs flex items-center justify-between ${testResult.pass ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-800/40' : 'bg-rose-950/40 text-rose-300 border border-rose-800/40'}`}>
+            <span>
+              <strong>@{testResult.username}</strong>: {testResult.pass ? '✓ Hợp lệ' : `⚠️ Không phù hợp (${testResult.reason})`}
+            </span>
+            <span className="text-[10px] opacity-75 font-mono">Đánh giá bởi Groq LPU</span>
+          </div>
+        )}
       </div>
 
       <ErrorBox error={error} />
 
       {scanResult && (
-        <div className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-xs space-y-1">
-          <p className="font-semibold text-sky-400">
-            ✓ Hoàn tất kiểm tra: Đã rà soát {scanResult.scanned_count} tài khoản, ghi nhận {scanResult.flagged_count} tài khoản cần lưu ý.
-          </p>
-          {scanResult.results?.filter((r) => r.flagged).map((r) => (
-            <p key={r.id} className="text-amber-400 text-[11px]">
-              • @{r.username}: Cần lưu ý ({r.reason})
+        <div className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-xs space-y-1.5">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold text-sky-400">
+              ✓ Hoàn tất quét Groq AI: Đã kiểm tra {scanResult.scanned_count} tài khoản, ghi nhận {scanResult.flagged_count} tài khoản cần lưu ý.
             </p>
-          ))}
+            <button onClick={() => setScanResult(null)} className="text-slate-500 hover:text-white text-xs">✕ Đóng</button>
+          </div>
+          {scanResult.results?.filter((r) => r.is_flagged || r.flagged).length === 0 ? (
+            <p className="text-emerald-400 text-xs">Tất cả {scanResult.scanned_count} tài khoản đều có tên hợp lệ!</p>
+          ) : (
+            scanResult.results?.filter((r) => r.is_flagged || r.flagged).map((r) => (
+              <div key={r.id} className="flex items-center justify-between bg-slate-950 p-2 rounded border border-slate-800">
+                <span className="text-amber-300 text-xs">
+                  • <strong>@{r.username}</strong>: {r.reason}
+                </span>
+                <button
+                  className="btn-danger text-[11px] px-2 py-0.5"
+                  onClick={() => confirm(`Khóa tài khoản ${r.username}?`) && act(() => api(`/users/${r.id}/ban`, { method: 'POST' }))}
+                >
+                  Khóa thủ công
+                </button>
+              </div>
+            ))
+          )}
         </div>
       )}
 
