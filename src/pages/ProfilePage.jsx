@@ -16,6 +16,13 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
 
+  // Display name & username change
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [newUsernameDraft, setNewUsernameDraft] = useState('');
+  const [savingInfo, setSavingInfo] = useState(false);
+  const [infoMsg, setInfoMsg] = useState('');
+
   useEffect(() => {
     if (!targetUsername) return;
     setError(null);
@@ -24,6 +31,8 @@ export default function ProfilePage() {
       .then((d) => {
         setProfile(d);
         setDraft(d.about_me || '');
+        setDisplayNameDraft(d.display_name || '');
+        setNewUsernameDraft(d.username || '');
       })
       .catch(setError);
   }, [targetUsername]);
@@ -58,6 +67,38 @@ export default function ProfilePage() {
     }
   };
 
+  const handleSaveInfo = async (e) => {
+    e.preventDefault();
+    setSavingInfo(true);
+    setInfoMsg('');
+    setError(null);
+    try {
+      const payload = { display_name: displayNameDraft };
+      if (newUsernameDraft.trim() && newUsernameDraft.trim() !== profile.username) {
+        payload.new_username = newUsernameDraft.trim();
+      }
+      const updated = await api('/users/me/profile', { method: 'PATCH', body: payload });
+      setProfile((prev) => ({
+        ...prev,
+        username: updated.username,
+        display_name: updated.display_name,
+        pending_username: updated.pending_username,
+      }));
+      await refreshUser?.();
+      setEditingInfo(false);
+      setInfoMsg(
+        updated.pending_username
+          ? `Đã lưu tên hiển thị! Yêu cầu đổi username thành "@${updated.pending_username}" đang chờ Admin duyệt.`
+          : 'Đã cập nhật thông tin tài khoản!'
+      );
+      setTimeout(() => setInfoMsg(''), 5000);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 space-y-5 animate-fade-in-up">
       <ErrorBox error={error} />
@@ -71,11 +112,16 @@ export default function ProfilePage() {
           {/* DMOJ-style User Header Card */}
           <div className="card p-6 bg-gradient-to-br from-slate-900/90 to-slate-950 border-slate-800 flex flex-col sm:flex-row sm:items-center gap-5">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 text-2xl font-black text-emerald-300 shadow-lg">
-              {profile.username.slice(0, 2).toUpperCase()}
+              {(profile.display_name || profile.username).slice(0, 2).toUpperCase()}
             </div>
             <div className="flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-bold text-slate-100">{profile.username}</h1>
+                <h1 className="text-2xl font-bold text-slate-100">
+                  {profile.display_name || profile.username}
+                </h1>
+                {profile.display_name && (
+                  <span className="text-sm font-mono text-slate-400">@{profile.username}</span>
+                )}
                 {profile.role === 'admin' && (
                   <span className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-xs font-mono font-semibold text-amber-300">
                     ⭐ Admin
@@ -90,6 +136,23 @@ export default function ProfilePage() {
               <p className="text-xs text-slate-400 font-mono">
                 Tham gia: {fmtTime(profile.created_at)}
               </p>
+              {isOwn && profile.pending_username && (
+                <p className="text-xs text-amber-300 font-medium">
+                  ⏳ Đang chờ Admin duyệt đổi username thành: <span className="font-mono font-bold">@{profile.pending_username}</span>
+                </p>
+              )}
+              {isOwn && (
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2.5 py-1"
+                    onClick={() => setEditingInfo((v) => !v)}
+                  >
+                    {editingInfo ? 'Đóng' : '✏️ Đổi tên / Username'}
+                  </button>
+                  {infoMsg && <span className="text-xs text-emerald-400 animate-pop-in">✓ {infoMsg}</span>}
+                </div>
+              )}
             </div>
 
             {/* Stats */}
@@ -108,6 +171,45 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
+
+          {isOwn && editingInfo && (
+            <form onSubmit={handleSaveInfo} className="card p-5 border-slate-800 space-y-4 animate-scale-in">
+              <h2 className="text-sm font-bold text-slate-100">Đổi tên hiển thị &amp; Username</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">Tên hiển thị (đổi ngay lập tức)</label>
+                  <input
+                    className="input"
+                    value={displayNameDraft}
+                    onChange={(e) => setDisplayNameDraft(e.target.value)}
+                    placeholder="Ví dụ: Nguyễn Văn A"
+                    maxLength={64}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">
+                    Username (cần Admin duyệt nếu thay đổi)
+                  </label>
+                  <input
+                    className="input font-mono"
+                    value={newUsernameDraft}
+                    onChange={(e) => setNewUsernameDraft(e.target.value)}
+                    pattern="^[A-Za-z0-9_.-]+$"
+                    minLength={3}
+                    maxLength={32}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-secondary text-xs" onClick={() => setEditingInfo(false)}>
+                  Huỷ
+                </button>
+                <button type="submit" className="btn-primary text-xs" disabled={savingInfo}>
+                  {savingInfo ? 'Đang lưu...' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          )}
 
           {/* About Me Card (DMOJ style + KaTeX) */}
           <div className="card border-slate-800 overflow-hidden">

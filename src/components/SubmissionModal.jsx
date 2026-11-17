@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from './ui';
 
 export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
   const { user } = useAuth();
+  const { theme } = useTheme();
   const [s, setS] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -175,7 +177,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
               </div>
               <Editor
                 height="480px"
-                theme="vs-dark"
+                theme={theme === 'white' ? 'light' : 'vs-dark'}
                 language={s.language === 'cpp17' ? 'cpp' : 'python'}
                 value={s.source_code}
                 options={{

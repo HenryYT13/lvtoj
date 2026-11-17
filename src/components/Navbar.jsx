@@ -1,134 +1,381 @@
-import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../api';
 import { useAuth } from '../auth';
+import { useTheme } from '../theme';
+import { ErrorBox } from './ui';
 
 const linkCls = ({ isActive }) =>
   `px-3 py-1.5 rounded-md text-sm font-medium transition ${
     isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
   }`;
 
+function ChangePasswordModal({ open, onClose }) {
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [okMsg, setOkMsg] = useState('');
+
+  if (!open) return null;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setOkMsg('');
+    if (newPwd.length < 6) {
+      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      setError('Xác nhận mật khẩu mới không khớp.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api('/auth/change-password', {
+        method: 'POST',
+        body: { current_password: curPwd, new_password: newPwd },
+      });
+      setOkMsg('Đổi mật khẩu thành công!');
+      setCurPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+      setTimeout(() => {
+        setOkMsg('');
+        onClose();
+      }, 1200);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={onClose}>
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="card w-full max-w-sm border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-4 animate-scale-in"
+      >
+        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h3 className="text-base font-bold text-slate-100">🔑 Đổi mật khẩu</h3>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
+        </div>
+        <ErrorBox error={error} />
+        {okMsg && (
+          <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+            ✓ {okMsg}
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">Mật khẩu hiện tại</label>
+          <input
+            type="password"
+            className="input"
+            value={curPwd}
+            onChange={(e) => setCurPwd(e.target.value)}
+            required
+            autoFocus
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+          <input
+            type="password"
+            className="input"
+            value={newPwd}
+            onChange={(e) => setNewPwd(e.target.value)}
+            required
+            minLength={6}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">Nhập lại mật khẩu mới</label>
+          <input
+            type="password"
+            className="input"
+            value={confirmPwd}
+            onChange={(e) => setConfirmPwd(e.target.value)}
+            required
+            minLength={6}
+          />
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
+            Huỷ
+          </button>
+          <button type="submit" className="btn-primary text-xs" disabled={busy}>
+            {busy ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const nav = useNavigate();
   const location = useLocation();
 
-  const isMySubmissions = location.pathname === '/submissions' && location.search.includes('mine=1');
-  const isAllSubmissions = location.pathname === '/submissions' && !location.search.includes('mine=1');
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+
+  const practiceRef = useRef(null);
+  const userRef = useRef(null);
+
+  useEffect(() => {
+    setPracticeOpen(false);
+    setUserOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (practiceRef.current && !practiceRef.current.contains(e.target)) setPracticeOpen(false);
+      if (userRef.current && !userRef.current.contains(e.target)) setUserOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const isPracticeActive =
+    location.pathname.startsWith('/problems') ||
+    location.pathname.startsWith('/exams') ||
+    location.pathname.startsWith('/contests');
+
+  const displayLabel = user?.display_name || user?.username || '';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-4">
-        {/* Brand */}
-        <Link to="/" className="mr-5 flex items-center gap-2 font-mono text-lg font-bold">
-          <span className="flex items-center gap-1 rounded bg-gradient-to-r from-emerald-500 to-teal-400 px-2 py-0.5 text-xs font-black uppercase text-slate-950 tracking-wider">
-            Online <span className="bg-slate-950 text-emerald-400 px-1 rounded">Judge</span>
-          </span>
-          <span className="hidden font-sans font-bold text-slate-100 sm:inline text-base">LVT Judge</span>
-        </Link>
-
-        {/* Navigation items (DMOJ style) */}
-        <nav className="flex items-center gap-1 overflow-x-auto text-sm">
-          <NavLink to="/problems" className={linkCls}>
-            Danh sách bài
-          </NavLink>
-          <NavLink to="/exams" className={linkCls}>
-            Thư viện đề thi
-          </NavLink>
-          <NavLink to="/contests" className={linkCls}>
-            Kỳ thi
-          </NavLink>
-          <Link
-            to="/submissions"
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition ${
-              isAllSubmissions ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Các bài nộp
+    <>
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-4">
+          {/* Brand */}
+          <Link to="/" className="mr-4 flex items-center gap-2 font-mono text-lg font-bold shrink-0">
+            <span className="flex items-center gap-1 rounded bg-gradient-to-r from-emerald-500 to-teal-400 px-2 py-0.5 text-xs font-black uppercase text-slate-950 tracking-wider">
+              Online <span className="bg-slate-950 text-emerald-400 px-1 rounded">Judge</span>
+            </span>
+            <span className="hidden font-sans font-bold text-slate-100 sm:inline text-base">LVT Judge</span>
           </Link>
-          {user && (
-            <Link
-              to="/submissions?mine=1"
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition ${
-                isMySubmissions ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              Bài nộp của tôi
-            </Link>
-          )}
-          <NavLink to="/leaderboard" className={linkCls}>
-            Bảng xếp hạng
-          </NavLink>
-          {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
-            <NavLink
-              to="/dt-lvt"
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-md text-sm font-medium transition ${
-                  isActive
-                    ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40'
-                    : 'text-indigo-300/90 hover:text-white hover:bg-indigo-950/60'
-                }`
-              }
-            >
-              ĐT LVT
-            </NavLink>
-          )}
-          {user && (
-            <NavLink to={`/user/${user.username}`} className={linkCls}>
-              About Me
-            </NavLink>
-          )}
-          {user?.role === 'admin' && (
-            <NavLink to="/admin" className={linkCls}>
-              Quản trị
-            </NavLink>
-          )}
-        </nav>
 
-        {/* User profile / Auth */}
-        <div className="ml-auto flex items-center gap-2 text-sm">
-          {user ? (
-            <div className="flex items-center gap-3">
-              <Link
-                to={`/user/${user.username}`}
-                className="flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition"
-                title="Xem trang cá nhân & About Me"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-400 border border-emerald-500/30">
-                  {user.username.slice(0, 2).toUpperCase()}
-                </div>
-                <span className="font-semibold">{user.username}</span>
-                {user.role === 'admin' && (
-                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-mono text-amber-300 border border-amber-500/30">
-                    admin
-                  </span>
-                )}
-                {user.team_role === 'H/S đội tuyển LVT' && (
-                  <span className="hidden sm:inline rounded bg-indigo-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 border border-indigo-500/30">
-                    ĐT LVT
-                  </span>
-                )}
-              </Link>
+          {/* Navigation items */}
+          <nav className="flex items-center gap-1 text-sm">
+            {/* Bài & Thi Dropdown */}
+            <div className="relative" ref={practiceRef}>
               <button
-                className="btn-secondary text-xs px-2.5 py-1"
-                onClick={() => {
-                  logout();
-                  nav('/problems');
-                }}
+                type="button"
+                onClick={() => setPracticeOpen((v) => !v)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition ${
+                  isPracticeActive
+                    ? 'bg-slate-800 text-emerald-400 font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                }`}
               >
-                Đăng xuất
+                <span>Bài &amp; Thi</span>
+                <span className={`text-[10px] transition-transform duration-150 ${practiceOpen ? 'rotate-180' : ''}`}>▼</span>
               </button>
+
+              {practiceOpen && (
+                <div className="absolute left-0 mt-1.5 w-52 rounded-lg border border-slate-800 bg-slate-900 p-1.5 shadow-xl z-40 animate-scale-in">
+                  <NavLink
+                    to="/problems"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition ${
+                        isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                      }`
+                    }
+                  >
+                    <span>📘</span>
+                    <span>Danh sách bài</span>
+                  </NavLink>
+                  <NavLink
+                    to="/exams"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition ${
+                        isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                      }`
+                    }
+                  >
+                    <span>📚</span>
+                    <span>Thư viện đề thi</span>
+                  </NavLink>
+                  <NavLink
+                    to="/contests"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition ${
+                        isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                      }`
+                    }
+                  >
+                    <span>🏁</span>
+                    <span>Kỳ thi</span>
+                  </NavLink>
+                </div>
+              )}
             </div>
-          ) : (
-            <>
-              <Link to="/login" className="btn-secondary">
-                Đăng nhập
-              </Link>
-              <Link to="/register" className="btn-primary">
-                Đăng ký
-              </Link>
-            </>
-          )}
+
+            <NavLink to="/submissions" className={linkCls}>
+              Các bài nộp
+            </NavLink>
+
+            <NavLink to="/leaderboard" className={linkCls}>
+              Bảng xếp hạng
+            </NavLink>
+
+            {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
+              <NavLink
+                to="/dt-lvt"
+                className={({ isActive }) =>
+                  `px-3 py-1.5 rounded-md text-sm font-medium transition ${
+                    isActive
+                      ? 'bg-indigo-600/30 text-indigo-300 font-semibold border border-indigo-500/40'
+                      : 'text-indigo-300/90 hover:text-white hover:bg-indigo-950/60'
+                  }`
+                }
+              >
+                ĐT LVT
+              </NavLink>
+            )}
+          </nav>
+
+          {/* User profile dropdown / Auth */}
+          <div className="ml-auto flex items-center gap-2 text-sm">
+            {user ? (
+              <div className="relative" ref={userRef}>
+                <button
+                  type="button"
+                  onClick={() => setUserOpen((v) => !v)}
+                  className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1 text-slate-200 hover:border-slate-700 hover:bg-slate-800/70 transition"
+                >
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-400 border border-emerald-500/30">
+                    {displayLabel.slice(0, 2).toUpperCase()}
+                  </div>
+                  <span className="font-semibold max-w-[140px] truncate">{displayLabel}</span>
+                  {user.role === 'admin' && (
+                    <span className="hidden sm:inline rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-mono text-amber-300 border border-amber-500/30">
+                      admin
+                    </span>
+                  )}
+                  {user.team_role === 'H/S đội tuyển LVT' && (
+                    <span className="hidden md:inline rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300 border border-indigo-500/30">
+                      ĐT LVT
+                    </span>
+                  )}
+                  <span className={`text-[10px] text-slate-400 transition-transform duration-150 ${userOpen ? 'rotate-180' : ''}`}>▼</span>
+                </button>
+
+                {userOpen && (
+                  <div className="absolute right-0 mt-1.5 w-60 rounded-xl border border-slate-800 bg-slate-900 p-1.5 shadow-2xl z-40 animate-scale-in space-y-1">
+                    <div className="px-3 py-2 border-b border-slate-800">
+                      <div className="text-xs font-bold text-slate-100 truncate">{displayLabel}</div>
+                      <div className="text-[11px] font-mono text-slate-400">@{user.username}</div>
+                    </div>
+
+                    <Link
+                      to={`/user/${user.username}`}
+                      className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
+                    >
+                      <span>👤</span>
+                      <span>About me (Hồ sơ)</span>
+                    </Link>
+
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-amber-300 hover:bg-slate-800/70 transition"
+                      >
+                        <span>🛡️</span>
+                        <span>Quản trị hệ thống</span>
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserOpen(false);
+                        setPwdModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
+                    >
+                      <span>🔑</span>
+                      <span>Đổi mật khẩu</span>
+                    </button>
+
+                    {/* Theme Switcher */}
+                    <div className="border-t border-slate-800 pt-1.5 px-2 pb-1">
+                      <div className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        Giao diện (Theme)
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setTheme('amoled')}
+                          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold border transition ${
+                            theme === 'amoled'
+                              ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400'
+                              : 'border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          🌑 AMOLED
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTheme('white')}
+                          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold border transition ${
+                            theme === 'white'
+                              ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-500'
+                              : 'border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          ☀️ White
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-800 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserOpen(false);
+                          logout();
+                          nav('/problems');
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition"
+                      >
+                        <span>🚪</span>
+                        <span>Đăng xuất</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTheme(theme === 'white' ? 'amoled' : 'white')}
+                  className="btn-secondary text-xs px-2.5 py-1.5"
+                  title="Đổi giao diện AMOLED Dark / White"
+                >
+                  {theme === 'white' ? '🌑' : '☀️'}
+                </button>
+                <Link to="/login" className="btn-secondary">
+                  Đăng nhập
+                </Link>
+                <Link to="/register" className="btn-primary">
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <ChangePasswordModal open={pwdModalOpen} onClose={() => setPwdModalOpen(false)} />
+    </>
   );
 }

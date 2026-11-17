@@ -3187,6 +3187,32 @@ function AdminUsers() {
                     <Link to={`/user/${u.username}`} className={`hover:underline ${isBanned ? 'line-through text-rose-400' : ''}`}>
                       {u.username}
                     </Link>
+                    {u.display_name && (
+                      <div className="text-[11px] font-normal text-slate-400">{u.display_name}</div>
+                    )}
+                    {u.pending_username && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <span className="rounded bg-sky-500/20 border border-sky-500/40 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
+                          Xin đổi → @{u.pending_username}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => act(() => api(`/users/${u.id}/approve-username`, { method: 'POST' }))}
+                          className="rounded bg-emerald-600/30 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] text-emerald-300 hover:bg-emerald-600/50"
+                          title="Duyệt đổi username"
+                        >
+                          ✓ Duyệt tên
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => act(() => api(`/users/${u.id}/reject-username`, { method: 'POST' }))}
+                          className="rounded bg-rose-600/30 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-300 hover:bg-rose-600/50"
+                          title="Từ chối đổi username"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <select
@@ -3388,6 +3414,16 @@ function AdminSubmissions() {
           </select>
           <button className="btn-secondary text-xs px-2.5 py-1" onClick={load}>
             🔄 Làm mới
+          </button>
+          <button
+            className="btn-danger text-xs px-2.5 py-1"
+            onClick={async () => {
+              if (!confirm('Bạn có chắc chắn muốn XOÁ TẤT CẢ bài nộp trong hệ thống? Hành động này không thể hoàn tác!')) return;
+              await api('/submissions', { method: 'DELETE' });
+              setSubs([]);
+            }}
+          >
+            🗑 Xoá tất cả
           </button>
         </div>
       </div>

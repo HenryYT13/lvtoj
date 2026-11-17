@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
 import { LANGUAGES, TIME_MULTIPLIER, judge, subscribeStatus, warmUp } from '../judge/judge';
@@ -56,6 +57,7 @@ export default function ProblemDetailPage() {
   const contestId = searchParams.get('contest');
 
   const { user } = useAuth();
+  const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState(null);
   const [lang, setLang] = useState(() => localStorage.getItem('oj_lang') || 'cpp17');
@@ -235,7 +237,7 @@ export default function ProblemDetailPage() {
 
         <div className="min-h-[300px] flex-1">
           <Editor
-            theme="vs-dark"
+            theme={theme === 'white' ? 'light' : 'vs-dark'}
             language={LANGUAGES.find((l) => l.id === lang)?.monaco}
             value={code}
             onChange={onCodeChange}

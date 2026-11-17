@@ -58,3 +58,112 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
 .statement table { @apply my-3 border-collapse; } .statement td, .statement th { @apply border border-slate-700 px-2 py-1; }
 .statement a { @apply text-emerald-400 underline; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+
+/* ==========================================
+   THEMES: AMOLED Dark & White Theme
+   ========================================== */
+html[data-theme="amoled"],
+html[data-theme="amoled"] body {
+  background-color: #000000;
+}
+html[data-theme="amoled"] .bg-slate-950,
+html[data-theme="amoled"] .bg-slate-950\/95 {
+  background-color: #000000 !important;
+}
+html[data-theme="amoled"] .bg-slate-900\/60,
+html[data-theme="amoled"] .bg-slate-900\/80,
+html[data-theme="amoled"] .bg-slate-900\/90,
+html[data-theme="amoled"] .card {
+  background-color: #09090b !important;
+  border-color: #1c1c22 !important;
+}
+html[data-theme="amoled"] .border-slate-800,
+html[data-theme="amoled"] .border-slate-900 {
+  border-color: #1c1c22 !important;
+}
+html[data-theme="amoled"] .input {
+  background-color: #050507 !important;
+  border-color: #27272a !important;
+}
+
+/* White Theme */
+html[data-theme="white"],
+html[data-theme="white"] body {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+html[data-theme="white"] .bg-slate-950,
+html[data-theme="white"] .bg-slate-950\/95,
+html[data-theme="white"] .bg-slate-950\/80,
+html[data-theme="white"] .bg-slate-950\/70,
+html[data-theme="white"] .bg-slate-950\/60,
+html[data-theme="white"] .bg-slate-950\/50 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+html[data-theme="white"] .bg-slate-900,
+html[data-theme="white"] .bg-slate-900\/90,
+html[data-theme="white"] .bg-slate-900\/80,
+html[data-theme="white"] .bg-slate-900\/60,
+html[data-theme="white"] .card {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-theme="white"] .bg-slate-800,
+html[data-theme="white"] .bg-slate-800\/80 {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+html[data-theme="white"] .border-slate-800,
+html[data-theme="white"] .border-slate-800\/60,
+html[data-theme="white"] .border-slate-900,
+html[data-theme="white"] .border-slate-700 {
+  border-color: #e2e8f0 !important;
+}
+html[data-theme="white"] .text-slate-100,
+html[data-theme="white"] .text-slate-200 {
+  color: #0f172a !important;
+}
+html[data-theme="white"] .text-slate-300 {
+  color: #334155 !important;
+}
+html[data-theme="white"] .text-slate-400,
+html[data-theme="white"] .text-slate-500 {
+  color: #64748b !important;
+}
+html[data-theme="white"] .btn-secondary {
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+}
+html[data-theme="white"] .btn-secondary:hover {
+  background-color: #e2e8f0 !important;
+}
+html[data-theme="white"] .input {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html[data-theme="white"] .table-oj tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+html[data-theme="white"] .statement {
+  color: #1e293b !important;
+}
+html[data-theme="white"] .statement h1,
+html[data-theme="white"] .statement h2,
+html[data-theme="white"] .statement h3 {
+  color: #0f172a !important;
+}
+html[data-theme="white"] .statement pre {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+html[data-theme="white"] .statement pre code {
+  color: #0f172a !important;
+}
+html[data-theme="white"] .statement code {
+  background-color: #f1f5f9 !important;
+  color: #047857 !important;
+}

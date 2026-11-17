@@ -3,12 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 
 export default function SubmissionDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
+  const { theme } = useTheme();
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -84,7 +86,7 @@ export default function SubmissionDetailPage() {
 
       <div className="card min-h-[450px] flex-1 overflow-hidden border border-slate-800 rounded-lg shadow-xl">
         <Editor
-          theme="vs-dark"
+          theme={theme === 'white' ? 'light' : 'vs-dark'}
           language={s.language === 'cpp17' ? 'cpp' : 'python'}
           value={s.source_code}
           options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false }}
