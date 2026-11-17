@@ -104,11 +104,37 @@ html[data-theme="white"] .bg-slate-950\/50 {
 html[data-theme="white"] .bg-slate-900,
 html[data-theme="white"] .bg-slate-900\/90,
 html[data-theme="white"] .bg-slate-900\/80,
+html[data-theme="white"] .bg-slate-900\/70,
 html[data-theme="white"] .bg-slate-900\/60,
 html[data-theme="white"] .card {
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
   color: #0f172a !important;
+}
+html[data-theme="white"] .text-sky-400,
+html[data-theme="white"] .text-sky-300 {
+  color: #0284c7 !important;
+}
+html[data-theme="white"] .text-emerald-400,
+html[data-theme="white"] .text-emerald-300 {
+  color: #059669 !important;
+}
+html[data-theme="white"] .text-amber-300,
+html[data-theme="white"] .text-amber-400 {
+  color: #d97706 !important;
+}
+html[data-theme="white"] .text-rose-400,
+html[data-theme="white"] .text-rose-300 {
+  color: #e11d48 !important;
+}
+html[data-theme="white"] .text-indigo-300,
+html[data-theme="white"] .text-indigo-400,
+html[data-theme="white"] .text-indigo-300\/90 {
+  color: #4f46e5 !important;
+}
+html[data-theme="white"] .text-fuchsia-400,
+html[data-theme="white"] .text-fuchsia-300 {
+  color: #c026d3 !important;
 }
 html[data-theme="white"] .bg-slate-800,
 html[data-theme="white"] .bg-slate-800\/80 {
