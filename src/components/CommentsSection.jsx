@@ -68,7 +68,7 @@ export default function CommentsSection({ problemId }) {
           <span>💬</span> Thảo luận & Hỏi đáp ({comments.length})
         </h3>
         <span className="text-[11px] text-sky-400/80 bg-sky-950/40 border border-sky-800/40 px-2 py-0.5 rounded-full flex items-center gap-1">
-          <span>🛡️</span> Groq AI duyệt tự động
+          <span>🛡️</span> Kiểm duyệt tự động
         </span>
       </div>
 
