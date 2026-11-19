@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner } from '../components/ui';
 
 const MEDAL = { 1: 'text-amber-300', 2: 'text-slate-300', 3: 'text-orange-400' };
 
 export default function LeaderboardPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api('/leaderboard').then(setData).catch(setError); }, []);
@@ -17,17 +19,17 @@ export default function LeaderboardPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <h1 className="mb-4 text-xl font-semibold text-slate-100">Bảng xếp hạng</h1>
+      <h1 className="mb-4 text-xl font-semibold text-slate-100">{t('lb_title')}</h1>
       <ErrorBox error={error} />
       {disabled ? (
         <div className="card p-6 text-center text-sm text-slate-300 border border-slate-800">
-          {data.message || 'Bảng xếp hạng tạm tắt vì kết quả chưa được chấm trên máy chủ.'}
+          {data.message || t('lb_disabled')}
         </div>
       ) : (
         <>
           <div className="card overflow-x-auto">
             <table className="table-oj">
-              <thead><tr><th className="w-16">Rank</th><th>User</th><th className="text-right">Solved</th><th className="text-right">Score</th><th className="text-right">Submissions</th></tr></thead>
+              <thead><tr><th className="w-16">{t('lb_rank')}</th><th>{t('lb_user')}</th><th className="text-right">{t('lb_solved')}</th><th className="text-right">{t('lb_score')}</th><th className="text-right">{t('lb_subs')}</th></tr></thead>
               <tbody>
                 {!data && !error && <tr><td colSpan={5} className="py-8 text-center"><Spinner /></td></tr>}
                 {rows?.map((r) => (
@@ -39,11 +41,11 @@ export default function LeaderboardPage() {
                     <td className="text-right text-slate-400">{r.submissions}</td>
                   </tr>
                 ))}
-                {rows && !rows.length && <tr><td colSpan={5} className="py-8 text-center text-slate-500">No submissions yet.</td></tr>}
+                {rows && !rows.length && <tr><td colSpan={5} className="py-8 text-center text-slate-500">{t('lb_empty')}</td></tr>}
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Ranked by problems solved, then by score (best partial score per problem, 100 max each).</p>
+          <p className="mt-2 text-xs text-slate-500">{t('lb_footer_note')}</p>
         </>
       )}
     </div>

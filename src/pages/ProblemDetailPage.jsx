@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
@@ -57,6 +58,7 @@ export default function ProblemDetailPage() {
   const contestId = searchParams.get('contest');
 
   const { user } = useAuth();
+  const { t } = useLang();
   const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState(null);
@@ -177,10 +179,10 @@ export default function ProblemDetailPage() {
         <div className="bg-emerald-950/60 border-b border-emerald-800/60 px-4 py-2 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2 text-emerald-300">
             <span>🏆</span>
-            <span>Bạn đang làm bài trong <strong>Kỳ thi #{contestId}</strong>. Điểm số bài nộp sẽ được tính trực tiếp vào bảng xếp hạng kỳ thi.</span>
+            <span>{t('pdet_contest_banner', { id: contestId })}</span>
           </div>
           <Link to={`/contests/${contestId}`} className="text-emerald-400 hover:underline font-semibold">
-            ← Quay lại kỳ thi
+            {t('pdet_back_contest')}
           </Link>
         </div>
       )}
@@ -200,7 +202,7 @@ export default function ProblemDetailPage() {
         </div>
         <Markdown>{problem.statement_md}</Markdown>
 
-        {samples.length > 0 && <h2 className="mt-6 mb-2 text-lg font-semibold text-slate-100">Sample tests</h2>}
+        {samples.length > 0 && <h2 className="mt-6 mb-2 text-lg font-semibold text-slate-100">{t('pdet_samples')}</h2>}
         {samples.map((s, i) => (
           <div key={s.id ?? i} className="mb-3 grid gap-2 md:grid-cols-2">
             {[['Input', s.input_data], ['Output', s.expected_output]].map(([label, text]) => (
@@ -227,43 +229,39 @@ export default function ProblemDetailPage() {
           <select className="input w-auto" value={lang} onChange={(e) => setLang(e.target.value)} disabled={busy}>
             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
-          <button className="btn-secondary" title="Reset to template" disabled={busy}
-            onClick={() => { if (confirm('Reset code to template?')) onCodeChange(TEMPLATES[lang](problem.io_filename)); }}>↺</button>
+          <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
+            onClick={() => { if (confirm(t('pdet_reset_confirm'))) onCodeChange(TEMPLATES[lang](problem.io_filename)); }}>↺</button>
           <span className="flex items-center gap-1.5 text-xs text-slate-400">
-            {ts === 'loading' && <><Spinner className="h-3 w-3" /> {toolStatus.message || 'Loading toolchain…'}</>}
-            {ts === 'ready' && <span className="text-emerald-400">● toolchain ready</span>}
-            {ts === 'error' && <span className="text-rose-400">● toolchain failed: {toolStatus.message}</span>}
+            {ts === 'loading' && <><Spinner className="h-3 w-3" /> {toolStatus.message || t('pdet_loading_toolchain')}</>}
+            {ts === 'ready' && <span className="text-emerald-400">{t('pdet_toolchain_ready')}</span>}
+            {ts === 'error' && <span className="text-rose-400">{t('pdet_toolchain_failed', { msg: toolStatus.message })}</span>}
           </span>
           <div className="ml-auto flex gap-2">
             <button
               className="btn-secondary"
               disabled={busy || isTempLocked || !samples.length}
-              title={isTempLocked ? 'Tài khoản đang bị khoá tạm thời' : ''}
+              title={isTempLocked ? t('pdet_temp_locked', { time: fmtTime(user.locked_until) }) : ''}
               onClick={() => runJudge('sample')}
             >
-              {busy && mode === 'sample' ? <Spinner /> : '▶'} Run Sample
+              {busy && mode === 'sample' ? <Spinner /> : '▶'} {t('pdet_run_sample')}
             </button>
             {user
               ? <button
                   className="btn-primary"
                   disabled={busy || isTempLocked}
-                  title={isTempLocked ? 'Tài khoản đang bị khoá tạm thời' : ''}
+                  title={isTempLocked ? t('pdet_temp_locked', { time: fmtTime(user.locked_until) }) : ''}
                   onClick={() => runJudge('submit')}
                 >
-                  {busy && mode === 'submit' ? <Spinner /> : '⇪'} Submit
+                  {busy && mode === 'submit' ? <Spinner /> : '⇪'} {t('pdet_submit')}
                 </button>
-              : <Link to="/login" className="btn-primary">Login to submit</Link>}
+              : <Link to="/login" className="btn-primary">{t('pdet_login_to_submit')}</Link>}
           </div>
         </div>
 
         {isTempLocked && (
           <div className="border-b border-amber-700/60 bg-amber-950/50 px-4 py-2 text-xs text-amber-300 flex items-center gap-2">
             <span>🔒</span>
-            <span>
-              Tài khoản của bạn đang bị <strong>khoá tạm thời</strong> đến{' '}
-              <span className="font-mono font-bold">{fmtTime(user.locked_until)}</span>.
-              Bạn vẫn có thể xem đề nhưng không thể thử test example hay nộp bài.
-            </span>
+            <span>{t('pdet_temp_locked', { time: fmtTime(user.locked_until) })}</span>
           </div>
         )}
 
@@ -283,15 +281,22 @@ export default function ProblemDetailPage() {
           <ErrorBox error={error} />
           {phase && (
             <div className="mb-2 flex items-center gap-2 text-slate-400">
-              <Spinner /> {{ loading: 'Preparing toolchain & tests…', compiling: 'Compiling…', running: 'Running tests…', saving: 'Saving submission…' }[phase]}
+              <Spinner /> {{
+                loading: t('pdet_phase_loading'),
+                compiling: t('pdet_phase_compiling'),
+                running: t('pdet_phase_running'),
+                saving: t('pdet_phase_saving'),
+              }[phase]}
             </div>
           )}
           {summary && (
             <div className="mb-3 flex flex-wrap items-center gap-3 animate-pop-in">
               <VerdictBadge verdict={summary.verdict} verdictSource={summary.verdictSource} className="text-sm" />
-              <span className="text-slate-300">{mode === 'submit' ? 'Submission' : 'Sample run'}: {summary.passed}/{summary.total} passed</span>
+              <span className="text-slate-300">
+                {mode === 'submit' ? t('pdet_submission_res') : t('pdet_sample_res')}: {t('pdet_passed', { passed: summary.passed, total: summary.total })}
+              </span>
               <span className="text-slate-500">max {summary.timeMs} ms</span>
-              {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">view submissions →</Link>}
+              {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">{t('pdet_view_subs')}</Link>}
             </div>
           )}
           {summary?.compileError && (
@@ -325,7 +330,7 @@ export default function ProblemDetailPage() {
           )}
           {!phase && !summary && !tests.length && !error && (
             <p className="text-xs text-slate-500">
-              Code runs entirely in your browser (WebAssembly). Effective time limit for {LANGUAGES.find((l) => l.id === lang)?.label}: {effLimit} ms.
+              {t('pdet_wasm_note', { lang: LANGUAGES.find((l) => l.id === lang)?.label, limit: effLimit })}
             </p>
           )}
         </div>

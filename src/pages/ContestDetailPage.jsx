@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
 
 export default function ContestDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const { t } = useLang();
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -301,7 +303,7 @@ export default function ContestDetailPage() {
           }`}
           onClick={() => setTab('problems')}
         >
-          📝 Danh sách bài tập
+          {t('con_tab_problems')}
         </button>
         <button
           className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
@@ -311,7 +313,7 @@ export default function ContestDetailPage() {
           }`}
           onClick={() => setTab('standings')}
         >
-          🏆 Bảng xếp hạng
+          {t('con_tab_standings')}
         </button>
         <button
           className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
@@ -321,7 +323,7 @@ export default function ContestDetailPage() {
           }`}
           onClick={() => setTab('submissions')}
         >
-          📋 Các bài nộp
+          {t('con_tab_submissions')}
         </button>
         {isAdmin && (
           <button
@@ -332,7 +334,7 @@ export default function ContestDetailPage() {
             }`}
             onClick={() => setTab('settings')}
           >
-            ⚙️ Cài đặt kỳ thi (Admin)
+            {t('con_tab_settings')}
           </button>
         )}
       </div>
@@ -343,9 +345,9 @@ export default function ContestDetailPage() {
           {contest.status === 'upcoming' && !isAdmin ? (
             <div className="card p-12 text-center text-slate-400 space-y-2">
               <span className="text-3xl">⏳</span>
-              <p className="font-semibold text-slate-200">Kỳ thi chưa bắt đầu</p>
+              <p className="font-semibold text-slate-200">{t('con_not_started')}</p>
               <p className="text-xs text-slate-500">
-                Đề thi sẽ tự động mở khi đến thời gian bắt đầu: {fmtTime(contest.start_time)}.
+                {t('con_not_started_desc', { time: fmtTime(contest.start_time) })}
               </p>
             </div>
           ) : (

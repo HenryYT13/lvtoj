@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner, Tags } from '../components/ui';
 
 const PAGE_SIZE = 20;
 
 export default function ProblemsPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const nav = useNavigate();
 
   const [problems, setProblems] = useState(null);
@@ -89,16 +91,12 @@ export default function ProblemsPage() {
         {/* Left Column (3 cols): Problems Table */}
         <div className="lg:col-span-3 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Danh sách bài</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">{t('prob_title')}</h1>
             <div className="flex items-center gap-2">
               <span className="rounded border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-semibold text-slate-300">
-                Tổng: <span className="text-emerald-400 font-mono">{filtered.length}</span> bài
+                {t('prob_total', { count: filtered.length })}
               </span>
             </div>
-          </div>
-
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-xs text-slate-400">
-            Kết quả bài làm do trình duyệt tự báo, dùng để luyện tập. Không dùng để tính điểm hay xếp hạng.
           </div>
 
           <ErrorBox error={error} />
@@ -164,13 +162,13 @@ export default function ProblemsPage() {
                 <thead>
                   <tr className="bg-slate-900/90 text-slate-400">
                     <th className="w-10 text-center">✔</th>
-                    <th className="w-32 font-mono">ID</th>
-                    <th>Bài</th>
-                    <th>Nhóm</th>
-                    <th className="text-right w-20">Điểm</th>
+                    <th className="w-32 font-mono">{t('prob_col_id')}</th>
+                    <th>{t('prob_col_name')}</th>
+                    <th>{t('prob_col_group')}</th>
+                    <th className="text-right w-20">{t('prob_col_points')}</th>
                     <th className="text-right w-24">% AC</th>
                     <th className="text-right w-20"># AC</th>
-                    {showTags && <th>Dạng bài</th>}
+                    {showTags && <th>{t('prob_col_tags')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -178,7 +176,7 @@ export default function ProblemsPage() {
                     <tr>
                       <td colSpan={showTags ? 8 : 7} className="py-12 text-center">
                         <Spinner className="h-6 w-6" />
-                        <p className="mt-2 text-xs text-slate-500">Đang tải danh sách bài tập...</p>
+                        <p className="mt-2 text-xs text-slate-500">{t('prob_loading')}</p>
                       </td>
                     </tr>
                   )}
@@ -266,7 +264,7 @@ export default function ProblemsPage() {
                   {problems && !filtered.length && (
                     <tr>
                       <td colSpan={showTags ? 8 : 7} className="py-10 text-center text-slate-500">
-                        Không tìm thấy bài tập nào phù hợp với bộ lọc.
+                        {t('prob_empty')}
                       </td>
                     </tr>
                   )}
@@ -281,14 +279,14 @@ export default function ProblemsPage() {
           <div className="card border border-slate-800 bg-slate-900/80 p-4 space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
               <span className="text-emerald-400">🔍</span>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">Tìm kiếm bài tập</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">{t('prob_filter_title')}</h2>
             </div>
 
             {/* Keyword search */}
             <div>
               <input
                 className="input text-xs"
-                placeholder="Tìm bài (mã, tiêu đề)..."
+                placeholder={t('prob_filter_placeholder')}
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -309,7 +307,7 @@ export default function ProblemsPage() {
                     setPage(1);
                   }}
                 />
-                <span>Ẩn các bài đã AC</span>
+                <span>{t('prob_hide_ac')}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -319,13 +317,13 @@ export default function ProblemsPage() {
                   checked={showTags}
                   onChange={(e) => setShowTags(e.target.checked)}
                 />
-                <span>Hiện dạng bài</span>
+                <span>{t('prob_show_tags')}</span>
               </label>
             </div>
 
             {/* Category dropdown */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Nhóm</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">{t('prob_group_label')}</label>
               <select
                 className="input text-xs"
                 value={selectedCat}
@@ -334,7 +332,7 @@ export default function ProblemsPage() {
                   setPage(1);
                 }}
               >
-                <option value="Tất cả">Tất cả</option>
+                <option value="Tất cả">{t('common_all')}</option>
                 {categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -345,7 +343,7 @@ export default function ProblemsPage() {
 
             {/* Tag filter */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Dạng bài</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">{t('prob_tag_label')}</label>
               <select
                 className="input text-xs"
                 value={selectedTag}
@@ -354,10 +352,10 @@ export default function ProblemsPage() {
                   setPage(1);
                 }}
               >
-                <option value="">Lọc theo dạng...</option>
-                {tags.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                <option value="">{t('prob_tag_all')}</option>
+                {tags.map((tg) => (
+                  <option key={tg} value={tg}>
+                    {tg}
                   </option>
                 ))}
               </select>
@@ -365,11 +363,11 @@ export default function ProblemsPage() {
 
             {/* Points range */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Khoảng điểm</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">{t('prob_points_range')}</label>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
-                  placeholder="Từ"
+                  placeholder={t('prob_from')}
                   className="input text-xs w-1/2 font-mono"
                   value={minPoints}
                   onChange={(e) => {
@@ -380,7 +378,7 @@ export default function ProblemsPage() {
                 <span className="text-slate-500">-</span>
                 <input
                   type="number"
-                  placeholder="Đến"
+                  placeholder={t('prob_to')}
                   className="input text-xs w-1/2 font-mono"
                   value={maxPoints}
                   onChange={(e) => {
@@ -399,14 +397,13 @@ export default function ProblemsPage() {
                   setPage(1);
                 }}
               >
-                Tìm
+                {t('prob_search_btn')}
               </button>
               <button
                 className="btn-secondary flex-1 text-xs py-1.5"
-                title="Luyện tập một bài ngẫu nhiên"
                 onClick={pickRandom}
               >
-                🎲 Ngẫu nhiên
+                {t('prob_random_btn')}
               </button>
             </div>
           </div>
@@ -415,7 +412,7 @@ export default function ProblemsPage() {
           <div className="card border border-slate-800 bg-slate-900/80 p-4 space-y-3">
             <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
               <span className="text-amber-400">🔥</span>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">Những bài tập nổi bật</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">{t('prob_featured_title')}</h2>
             </div>
             <div className="space-y-2 text-xs">
               {featuredProblems.map((p) => (
@@ -432,7 +429,7 @@ export default function ProblemsPage() {
                 </div>
               ))}
               {!featuredProblems.length && (
-                <p className="text-slate-500 text-xs">Chưa có bài tập nổi bật.</p>
+                <p className="text-slate-500 text-xs">{t('prob_featured_empty')}</p>
               )}
             </div>
           </div>

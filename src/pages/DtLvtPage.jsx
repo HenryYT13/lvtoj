@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import SubmissionModal from '../components/SubmissionModal';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 
 export default function DtLvtPage() {
   const { user, loading: authLoading } = useAuth();
+  const { t } = useLang();
   const [tab, setTab] = useState('exams'); // 'exams' | 'problems' | 'contests' | 'submissions'
   const [exams, setExams] = useState(null);
   const [problems, setProblems] = useState(null);
@@ -80,12 +82,12 @@ export default function DtLvtPage() {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center animate-fade-in-up">
         <div className="card p-8 border-indigo-500/30 bg-slate-900/80 space-y-3">
           <div className="text-4xl">🔒</div>
-          <h1 className="text-xl font-bold text-slate-100">Khu vực dành riêng cho Đội tuyển LVT</h1>
+          <h1 className="text-xl font-bold text-slate-100">{t('dt_denied_title')}</h1>
           <p className="text-sm text-slate-400">
-            Bạn cần có role <span className="font-semibold text-indigo-300">H/S đội tuyển LVT</span> hoặc quyền Admin để truy cập đề thi, bài tập và bảng bài nộp tại đây.
+            {t('dt_denied_desc')}
           </p>
           <div className="pt-2">
-            <Link to="/problems" className="btn-secondary text-xs">← Quay lại Danh sách bài</Link>
+            <Link to="/problems" className="btn-secondary text-xs">{t('dt_back_problems')}</Link>
           </div>
         </div>
       </div>
@@ -113,26 +115,26 @@ export default function DtLvtPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <span className="rounded-md bg-indigo-500/20 border border-indigo-500/40 px-2.5 py-0.5 text-xs font-bold text-indigo-300">
-              🏆 ĐT LVT
+              🏆 {t('nav_dt_lvt')}
             </span>
-            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Đội tuyển Tin học LVT</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">{t('dt_title')}</h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Khu vực đề thi, bài tập và theo dõi bài nộp nội bộ của H/S đội tuyển LVT. Chỉ Admin và chính người nộp mới xem được mã nguồn.
+            {t('dt_subtitle')}
           </p>
         </div>
         <button className="btn-secondary text-xs" onClick={loadAll}>
-          🔄 Làm mới
+          🔄 {t('common_refresh')}
         </button>
       </div>
 
       {/* Sub-tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          ['exams', `Đề thi (${exams?.length ?? 0})`],
-          ['problems', `Bài tập (${problems?.length ?? 0})`],
-          ['contests', `Kỳ thi (${contests?.length ?? 0})`],
-          ['submissions', `Tất cả bài nộp (${subs?.length ?? 0})`],
+          ['exams', t('dt_tab_exams', { count: exams?.length ?? 0 })],
+          ['problems', t('dt_tab_problems', { count: problems?.length ?? 0 })],
+          ['contests', t('dt_tab_contests', { count: contests?.length ?? 0 })],
+          ['submissions', t('dt_tab_subs', { count: subs?.length ?? 0 })],
         ].map(([k, label]) => (
           <button
             key={k}

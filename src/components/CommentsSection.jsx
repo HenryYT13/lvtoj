@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner } from './ui';
 
 export default function CommentsSection({ problemId }) {
   const { user } = useAuth();
+  const { t, lang } = useLang();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState('');
@@ -52,7 +54,7 @@ export default function CommentsSection({ problemId }) {
   };
 
   const handleDelete = async (commentId) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa bình luận này?')) return;
+    if (!window.confirm(t('cmt_delete_confirm'))) return;
     try {
       await api(`/comments/${commentId}`, { method: 'DELETE' });
       setComments((prev) => prev.filter((c) => c.id !== commentId));
@@ -65,10 +67,10 @@ export default function CommentsSection({ problemId }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between border-b border-slate-800 pb-2">
         <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-          <span>💬</span> Thảo luận & Hỏi đáp ({comments.length})
+          <span>💬</span> {t('cmt_title', { count: comments.length })}
         </h3>
         <span className="text-[11px] text-sky-400/80 bg-sky-950/40 border border-sky-800/40 px-2 py-0.5 rounded-full flex items-center gap-1">
-          <span>🛡️</span> Kiểm duyệt tự động
+          <span>🛡️</span> {t('cmt_mod_badge')}
         </span>
       </div>
 
@@ -76,9 +78,9 @@ export default function CommentsSection({ problemId }) {
       <div className="bg-sky-950/20 border border-sky-800/40 rounded-lg p-3 text-xs text-sky-300/90 flex items-start gap-2.5">
         <span className="text-base shrink-0 mt-0.5">💡</span>
         <div className="space-y-0.5">
-          <p className="font-semibold text-sky-200">Góc trao đổi học tập:</p>
+          <p className="font-semibold text-sky-200">{t('cmt_guide_title')}</p>
           <p className="text-sky-300/80 leading-relaxed text-[11px]">
-            Học sinh thoải mái hỏi đáp và thảo luận gợi ý thuật toán. Vui lòng giữ gìn văn hóa học đường lịch sự, không dùng từ ngữ thô tục hoặc spam link.
+            {t('cmt_guide_body')}
           </p>
         </div>
       </div>
@@ -89,13 +91,13 @@ export default function CommentsSection({ problemId }) {
       {user ? (
         user.role === 'banned' || user.is_banned ? (
           <div className="p-3 bg-rose-950/40 border border-rose-900 text-rose-400 rounded-lg text-xs">
-            Tài khoản của bạn đã bị khóa do vi phạm tiêu chuẩn cộng đồng. Bạn không thể bình luận.
+            {t('cmt_banned')}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-2">
             <textarea
               className="w-full rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs text-slate-200 placeholder-slate-600 focus:border-sky-500 focus:outline-none transition resize-y min-h-[75px]"
-              placeholder="Viết câu hỏi, chia sẻ ý tưởng thuật toán hoặc xin gợi ý giải bài..."
+              placeholder={t('cmt_placeholder')}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               disabled={submitting}
@@ -103,7 +105,7 @@ export default function CommentsSection({ problemId }) {
             />
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-slate-600">
-                {content.length}/2000 ký tự • Giữ văn hóa học đường trong sáng
+                {t('cmt_chars', { count: content.length })}
               </span>
               <button
                 type="submit"
@@ -113,11 +115,11 @@ export default function CommentsSection({ problemId }) {
                 {submitting ? (
                   <>
                     <Spinner className="w-3.5 h-3.5" />
-                    <span>AI đang kiểm duyệt...</span>
+                    <span>{t('cmt_submitting')}</span>
                   </>
                 ) : (
                   <>
-                    <span>Gửi bình luận</span>
+                    <span>{t('cmt_send')}</span>
                     <span>➔</span>
                   </>
                 )}
@@ -127,11 +129,11 @@ export default function CommentsSection({ problemId }) {
         )
       ) : (
         <div className="p-3 bg-slate-900/60 border border-slate-800 rounded-lg text-xs text-center text-slate-400">
-          Vui lòng{' '}
+          {t('cmt_login_prompt_1')}{' '}
           <Link to="/login" className="text-sky-400 underline font-medium">
-            đăng nhập
+            {t('cmt_login_prompt_2')}
           </Link>{' '}
-          để tham gia bình luận và thảo luận bài tập cùng các bạn.
+          {t('cmt_login_prompt_3')}
         </div>
       )}
 
@@ -139,11 +141,11 @@ export default function CommentsSection({ problemId }) {
       <div className="space-y-2.5 pt-2">
         {loading ? (
           <div className="py-6 text-center text-slate-500 text-xs flex justify-center items-center gap-2">
-            <Spinner className="w-4 h-4" /> Đang tải thảo luận...
+            <Spinner className="w-4 h-4" /> {t('cmt_loading')}
           </div>
         ) : comments.length === 0 ? (
           <p className="py-4 text-center text-xs text-slate-600">
-            Chưa có bình luận nào cho bài tập này. Hãy là người đầu tiên đặt câu hỏi hoặc gợi ý!
+            {t('cmt_empty')}
           </p>
         ) : (
           comments.map((c) => (
@@ -160,11 +162,11 @@ export default function CommentsSection({ problemId }) {
                     </span>
                   ) : (
                     <span className="text-[10px] px-1.5 py-0.2 bg-slate-800 text-slate-400 rounded font-mono">
-                      Học sinh
+                      {t('cmt_role_student')}
                     </span>
                   )}
                   <span className="text-[11px] text-slate-500">
-                    {new Date(c.created_at).toLocaleString('vi-VN', {
+                    {new Date(c.created_at).toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN', {
                       hour: '2-digit',
                       minute: '2-digit',
                       day: '2-digit',
@@ -177,9 +179,9 @@ export default function CommentsSection({ problemId }) {
                   <button
                     onClick={() => handleDelete(c.id)}
                     className="text-[11px] text-slate-500 hover:text-rose-400 transition"
-                    title="Xóa bình luận"
+                    title={t('common_delete')}
                   >
-                    🗑️ Xóa
+                    🗑️ {t('common_delete')}
                   </button>
                 )}
               </div>

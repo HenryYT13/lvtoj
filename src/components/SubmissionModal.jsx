@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from './ui';
 
 export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
   const { user } = useAuth();
+  const { t } = useLang();
   const { theme } = useTheme();
   const [s, setS] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -67,9 +69,9 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-slate-100 text-sm">
-                  Mã nguồn bài nộp #{submissionId}
+                  {t('sub_modal_title', { id: submissionId })}
                 </h3>
-                {s && <VerdictBadge verdict={s.verdict} />}
+                {s && <VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} />}
               </div>
               {s && (
                 <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
@@ -91,16 +93,16 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                   onClick={handleCopy}
                   className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1.5 border-slate-700 hover:border-slate-600"
                 >
-                  <span>{copied ? '✓ Đã chép' : '📋 Chép code'}</span>
+                  <span>{copied ? t('common_copied') : t('common_copy_code')}</span>
                 </button>
                 <Link
                   to={`/submissions/${s.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1 text-sky-400 hover:text-sky-300 border-sky-500/30"
-                  title="Mở toàn trang trong tab mới"
+                  title={t('common_fullscreen')}
                 >
-                  <span>Toàn màn hình ↗</span>
+                  <span>{t('common_fullscreen')}</span>
                 </Link>
                 {user?.role === 'admin' && (
                   <button
@@ -108,9 +110,9 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                     disabled={deleting}
                     onClick={handleDelete}
                     className="btn-danger text-xs px-2.5 py-1.5"
-                    title="Xoá bài nộp này"
+                    title={t('sub_delete_btn')}
                   >
-                    {deleting ? '...' : '🗑 Xoá bài nộp'}
+                    {deleting ? '...' : `🗑 ${t('sub_delete_btn')}`}
                   </button>
                 )}
               </>

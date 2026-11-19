@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner, fmtTime } from '../components/ui';
 
 export default function ContestsPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const nav = useNavigate();
 
   const [contests, setContests] = useState(null);
@@ -69,14 +71,14 @@ export default function ContestsPage() {
     <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Kỳ thi trực tuyến</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">{t('con_title')}</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Tham gia các kỳ thi luyện tập theo thể thức ICPC / IOI.
+            {t('con_subtitle')}
           </p>
         </div>
         {user?.role === 'admin' && (
           <Link to="/admin/contests/new" className="btn-primary text-xs">
-            + Tạo kỳ thi mới
+            {t('con_create_btn')}
           </Link>
         )}
       </div>
@@ -86,7 +88,7 @@ export default function ContestsPage() {
       {!contests && !error && (
         <div className="py-16 text-center">
           <Spinner className="h-6 w-6" />
-          <p className="mt-2 text-xs text-slate-500">Đang tải danh sách kỳ thi...</p>
+          <p className="mt-2 text-xs text-slate-500">{t('con_loading')}</p>
         </div>
       )}
 
@@ -96,7 +98,7 @@ export default function ContestsPage() {
           <div>
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-emerald-400">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              Đang diễn ra ({active.length})
+              {t('con_active', { count: active.length })}
             </h2>
             <div className="grid gap-3">
               {active.map((c) => (
@@ -109,7 +111,7 @@ export default function ContestsPage() {
               ))}
               {!active.length && (
                 <div className="card p-4 text-center text-xs text-slate-500">
-                  Hiện không có kỳ thi nào đang diễn ra.
+                  {t('con_active_empty')}
                 </div>
               )}
             </div>
@@ -119,7 +121,7 @@ export default function ContestsPage() {
           <div>
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-amber-300">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
-              Sắp diễn ra ({upcoming.length})
+              {t('con_upcoming', { count: upcoming.length })}
             </h2>
             <div className="grid gap-3">
               {upcoming.map((c) => (
@@ -132,7 +134,7 @@ export default function ContestsPage() {
               ))}
               {!upcoming.length && (
                 <div className="card p-4 text-center text-xs text-slate-500">
-                  Không có kỳ thi nào sắp diễn ra.
+                  {t('con_upcoming_empty')}
                 </div>
               )}
             </div>
@@ -141,7 +143,7 @@ export default function ContestsPage() {
           {/* Ended Contests */}
           <div>
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-400">
-              <span>Đã kết thúc ({ended.length})</span>
+              <span>{t('con_ended', { count: ended.length })}</span>
             </h2>
             <div className="grid gap-3">
               {ended.map((c) => (
@@ -154,7 +156,7 @@ export default function ContestsPage() {
               ))}
               {!ended.length && (
                 <div className="card p-4 text-center text-xs text-slate-500">
-                  Chưa có kỳ thi đã kết thúc.
+                  {t('con_ended_empty')}
                 </div>
               )}
             </div>
@@ -171,7 +173,7 @@ export default function ContestsPage() {
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-slate-100 flex items-center gap-2">
-                <span>🔒</span> Nhập mật khẩu kỳ thi
+                {t('con_pwd_title')}
               </h3>
               <button
                 type="button"
@@ -185,18 +187,18 @@ export default function ContestsPage() {
             <div>
               <p className="text-sm font-semibold text-emerald-400">{unlockTarget.title}</p>
               <p className="text-xs text-slate-400 mt-1">
-                Kỳ thi này được khóa bằng mật khẩu bởi người ra đề. Vui lòng nhập mật khẩu để mở khóa và làm bài.
+                {t('con_pwd_desc')}
               </p>
             </div>
 
             <ErrorBox error={unlockErr} />
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-400">Mật khẩu dự thi</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">{t('con_pwd_label')}</label>
               <input
                 type="password"
                 className="input font-mono"
-                placeholder="Nhập mật khẩu..."
+                placeholder={t('con_pwd_ph')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
@@ -211,10 +213,10 @@ export default function ContestsPage() {
                 onClick={() => setUnlockTarget(null)}
                 disabled={unlockBusy}
               >
-                Hủy
+                {t('common_cancel')}
               </button>
               <button type="submit" className="btn-primary" disabled={unlockBusy}>
-                {unlockBusy ? <Spinner /> : 'Mở khóa & Tham gia'}
+                {unlockBusy ? <Spinner /> : t('con_pwd_join')}
               </button>
             </div>
           </form>
@@ -225,6 +227,7 @@ export default function ContestsPage() {
 }
 
 function ContestCard({ contest, onOpen, isAdmin }) {
+  const { t } = useLang();
   const start = new Date(contest.start_time.endsWith('Z') ? contest.start_time : contest.start_time + 'Z');
   const end = new Date(contest.end_time.endsWith('Z') ? contest.end_time : contest.end_time + 'Z');
   const durationMins = Math.round((end - start) / 60000);
@@ -245,23 +248,22 @@ function ContestCard({ contest, onOpen, isAdmin }) {
           {contest.has_password && (
             <span
               className="rounded bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 border border-amber-500/30 flex items-center gap-1"
-              title="Kỳ thi có mật khẩu"
             >
-              🔒 Khóa mật khẩu
+              {t('con_has_pwd')}
             </span>
           )}
           {contest.is_joined && (
             <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/30">
-              ✓ Đã tham gia
+              {t('con_joined')}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 font-mono">
-          <span>🕒 Bắt đầu: {fmtTime(contest.start_time)}</span>
-          <span>⌛ Thời lượng: {hours > 0 ? `${hours} giờ ` : ''}{mins > 0 ? `${mins} phút` : ''}</span>
-          <span>📝 {contest.problem_count} bài tập</span>
-          <span>👥 {contest.participant_count} thí sinh</span>
+          <span>🕒 {t('con_start_at', { time: fmtTime(contest.start_time) })}</span>
+          <span>⌛ {t('con_duration', { dur: `${hours > 0 ? `${hours}h ` : ''}${mins > 0 ? `${mins}m` : ''}` })}</span>
+          <span>📝 {t('exam_prob_count', { count: contest.problem_count })}</span>
+          <span>👥 {t('con_participants', { count: contest.participant_count })}</span>
         </div>
       </div>
 
@@ -270,9 +272,8 @@ function ContestCard({ contest, onOpen, isAdmin }) {
           <Link
             to={`/contests/${contest.id}?tab=settings`}
             className="btn-secondary text-xs px-3 py-2 text-slate-300 hover:text-white"
-            title="Sửa thông tin kỳ thi (mật khẩu, thời gian, bài tập...)"
           >
-            ⚙️ Sửa
+            ⚙️ {t('common_edit')}
           </Link>
         )}
         <button
@@ -284,10 +285,10 @@ function ContestCard({ contest, onOpen, isAdmin }) {
           }
         >
           {contest.status === 'active'
-            ? 'Tham gia ngay →'
+            ? t('con_join_now')
             : contest.status === 'upcoming'
-            ? 'Xem thông tin'
-            : 'Xem kết quả'}
+            ? t('con_view_info')
+            : t('con_view_results')}
         </button>
       </div>
     </div>

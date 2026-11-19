@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import { useAuth } from './auth';
+import { useLang } from './i18n';
 import ProblemsPage from './pages/ProblemsPage';
 import ProblemDetailPage from './pages/ProblemDetailPage';
 import ExamsPage from './pages/ExamsPage';
@@ -24,6 +25,7 @@ function AdminRoute({ children }) {
 }
 
 export default function App() {
+  const { t } = useLang();
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-200">
       <Navbar />
@@ -56,7 +58,7 @@ export default function App() {
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route
               path="*"
-              element={<div className="p-10 text-center text-slate-400">404 — Không tìm thấy trang</div>}
+              element={<div className="p-10 text-center text-slate-400">{t('not_found')}</div>}
             />
           </Routes>
         </div>

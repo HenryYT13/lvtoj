@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner } from '../components/ui';
 
 export default function ExamDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const { t } = useLang();
   const nav = useNavigate();
 
   const [exam, setExam] = useState(null);
@@ -30,7 +32,7 @@ export default function ExamDetailPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-16 text-center text-slate-400">
         <Spinner />
-        <p className="mt-3 text-sm">Đang tải thông tin đề thi...</p>
+        <p className="mt-3 text-sm">{t('common_loading')}</p>
       </div>
     );
   }
@@ -39,9 +41,9 @@ export default function ExamDetailPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10 space-y-4">
         <Link to="/exams" className="text-xs text-sky-400 hover:underline">
-          ← Quay lại danh sách đề thi
+          {t('exam_back')}
         </Link>
-        <ErrorBox error={error || 'Không tìm thấy đề thi này'} />
+        <ErrorBox error={error || t('exam_not_found')} />
       </div>
     );
   }
@@ -54,7 +56,7 @@ export default function ExamDetailPage() {
           to="/exams"
           className="text-xs text-sky-400 hover:text-sky-300 hover:underline flex items-center gap-1 font-semibold"
         >
-          <span>← Quay lại danh sách đề thi</span>
+          <span>{t('exam_back')}</span>
         </Link>
       </div>
 
@@ -65,7 +67,7 @@ export default function ExamDetailPage() {
             <span>{exam.title}</span>
             {!exam.is_public && (
               <span className="rounded bg-rose-500/20 text-rose-400 px-2 py-0.5 text-xs font-mono border border-rose-500/40">
-                Riêng tư
+                {t('exam_private')}
               </span>
             )}
           </h1>
@@ -75,7 +77,7 @@ export default function ExamDetailPage() {
               to={`/admin/exams/${exam.id}`}
               className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1 font-semibold"
             >
-              <span>✏ Chỉnh sửa đề thi</span>
+              <span>{t('exam_edit_btn')}</span>
             </Link>
           )}
         </div>
@@ -117,7 +119,7 @@ export default function ExamDetailPage() {
         {/* Overall progress bar */}
         <div className="bg-slate-950/80 p-3.5 rounded border border-slate-800 flex flex-wrap items-center justify-between gap-4 mt-2">
           <div className="text-xs font-semibold text-slate-300">
-            Tổng tiến độ hoàn thành đề thi:
+            {t('exam_overall_progress')}
           </div>
 
           <div className="flex items-center gap-3">
@@ -145,10 +147,10 @@ export default function ExamDetailPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-[#122849] text-slate-200 border-b border-slate-700">
-              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider w-44">Mã bài</th>
-              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider">Tên bài</th>
+              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider w-44">{t('exam_col_code')}</th>
+              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider">{t('exam_col_prob_name')}</th>
               <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider text-right w-64">
-                Tiến độ của bạn
+                {t('exam_col_progress')}
               </th>
             </tr>
           </thead>
@@ -156,7 +158,7 @@ export default function ExamDetailPage() {
             {exam.problems.length === 0 ? (
               <tr>
                 <td colSpan={3} className="py-8 text-center text-slate-400 text-xs">
-                  Chưa có bài tập nào trong đề thi này.
+                  {t('exam_no_problems')}
                 </td>
               </tr>
             ) : (

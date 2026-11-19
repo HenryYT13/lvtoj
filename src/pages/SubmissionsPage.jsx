@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
 
@@ -9,6 +10,7 @@ const POLL_MS = 5000;
 
 export default function SubmissionsPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const [params, setParams] = useSearchParams();
   const [viewingSubId, setViewingSubId] = useState(null);
 
@@ -101,10 +103,10 @@ export default function SubmissionsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-slate-100 tracking-tight">
-            {isMine ? 'Bài nộp của tôi' : 'Các bài nộp'}
+            {isMine ? t('sub_title_mine') : t('sub_title_all')}
           </h1>
           <span className="flex items-center gap-1 rounded bg-slate-900 border border-slate-800 px-2 py-0.5 text-xs text-slate-400">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> trực tiếp
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> {t('sub_live')}
           </span>
         </div>
 
@@ -116,7 +118,7 @@ export default function SubmissionsPage() {
             }`}
             onClick={() => setMode(false)}
           >
-            Tất cả bài nộp
+            {t('sub_mode_all')}
           </button>
           <button
             className={`rounded px-3 py-1 font-medium transition ${
@@ -124,7 +126,7 @@ export default function SubmissionsPage() {
             }`}
             onClick={() => setMode(true)}
           >
-            Bài nộp của tôi
+            {t('sub_mode_mine')}
           </button>
         </div>
       </div>
@@ -133,13 +135,13 @@ export default function SubmissionsPage() {
       <div className="card p-3 border border-slate-800 bg-slate-900/60 flex flex-wrap items-center gap-3 text-xs">
         {/* Verdict Filter */}
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-400 font-semibold">Kết quả:</span>
+          <span className="text-slate-400 font-semibold">{t('sub_filter_verdict')}</span>
           <select
             className="input text-xs w-auto py-1"
             value={verdictFilter}
             onChange={(e) => setFilter('verdict', e.target.value)}
           >
-            <option value="ALL">Tất cả kết quả</option>
+            <option value="ALL">{t('sub_all_verdicts')}</option>
             <option value="AC">Accepted (AC)</option>
             <option value="WA">Wrong Answer (WA)</option>
             <option value="TLE">Time Limit Exceeded (TLE)</option>
@@ -150,13 +152,13 @@ export default function SubmissionsPage() {
 
         {/* Language Filter */}
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-400 font-semibold">Ngôn ngữ:</span>
+          <span className="text-slate-400 font-semibold">{t('sub_filter_lang')}</span>
           <select
             className="input text-xs w-auto py-1"
             value={langFilter}
             onChange={(e) => setFilter('language', e.target.value)}
           >
-            <option value="ALL">Tất cả ngôn ngữ</option>
+            <option value="ALL">{t('sub_all_langs')}</option>
             <option value="cpp17">C++17</option>
             <option value="python3">Python 3</option>
           </select>
@@ -171,7 +173,7 @@ export default function SubmissionsPage() {
               setParams(next);
             }}
           >
-            ✕ Xóa bộ lọc
+            {t('sub_clear_filters')}
           </button>
         )}
       </div>
@@ -184,14 +186,14 @@ export default function SubmissionsPage() {
           <thead>
             <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
               <th className="w-16">#</th>
-              <th>Thời gian</th>
-              <th>Thí sinh</th>
-              <th>Bài tập</th>
-              <th>Ngôn ngữ</th>
-              <th>Kết quả</th>
-              <th className="text-right">Test</th>
-              <th className="text-right">Thời gian</th>
-              <th className="text-center w-28">Thao tác</th>
+              <th>{t('sub_col_time')}</th>
+              <th>{t('sub_col_user')}</th>
+              <th>{t('sub_col_prob')}</th>
+              <th>{t('sub_col_lang')}</th>
+              <th>{t('sub_col_verdict')}</th>
+              <th className="text-right">{t('sub_col_test')}</th>
+              <th className="text-right">{t('sub_col_exec')}</th>
+              <th className="text-center w-28">{t('sub_col_actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -199,7 +201,7 @@ export default function SubmissionsPage() {
               <tr>
                 <td colSpan={9} className="py-12 text-center">
                   <Spinner className="h-5 w-5" />
-                  <p className="mt-2 text-xs text-slate-500">Đang tải danh sách bài nộp...</p>
+                  <p className="mt-2 text-xs text-slate-500">{t('sub_loading')}</p>
                 </td>
               </tr>
             )}
@@ -286,20 +288,20 @@ export default function SubmissionsPage() {
                     title="Xem mã nguồn bài nộp"
                   >
                     <span>👁</span>
-                    <span>Xem code</span>
+                    <span>{t('sub_view_code')}</span>
                   </button>
                   {user?.role === 'admin' && (
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                        if (!confirm(t('sub_delete_confirm', { id: s.id }))) return;
                         await api(`/submissions/${s.id}`, { method: 'DELETE' });
                         setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
                       }}
                       className="btn-danger text-xs px-2 py-1"
-                      title="Xoá bài nộp"
+                      title={t('common_delete')}
                     >
-                      🗑 Xoá
+                      🗑 {t('common_delete')}
                     </button>
                   )}
                 </td>
@@ -309,8 +311,8 @@ export default function SubmissionsPage() {
               <tr>
                 <td colSpan={9} className="py-10 text-center text-slate-500 text-xs">
                   {isMine
-                    ? 'Bạn chưa có bài nộp nào phù hợp.'
-                    : 'Chưa có bài nộp nào trong hệ thống.'}
+                    ? t('sub_empty_mine')
+                    : t('sub_empty_all')}
                 </td>
               </tr>
             )}

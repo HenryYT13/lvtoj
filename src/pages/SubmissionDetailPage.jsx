@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 
@@ -10,6 +11,7 @@ export default function SubmissionDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
+  const { t } = useLang();
   const { theme } = useTheme();
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
@@ -44,25 +46,25 @@ export default function SubmissionDetailPage() {
     <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 space-y-3">
       <div className="flex items-center justify-between">
         <Link to="/submissions" className="text-xs text-sky-400 hover:underline font-semibold">
-          ← Quay lại danh sách bài nộp
+          {t('sub_back_list')}
         </Link>
         <div className="flex items-center gap-2">
           <button
             onClick={handleCopy}
             className="btn-secondary text-xs px-2.5 py-1 flex items-center gap-1.5"
           >
-            <span>{copied ? '✓ Đã sao chép' : '📋 Sao chép code'}</span>
+            <span>{copied ? t('common_copied') : t('common_copy_code')}</span>
           </button>
           {user?.role === 'admin' && (
             <button
               onClick={async () => {
-                if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                if (!confirm(t('sub_delete_confirm', { id: s.id }))) return;
                 await api(`/submissions/${s.id}`, { method: 'DELETE' });
                 nav('/submissions');
               }}
               className="btn-danger text-xs px-2.5 py-1"
             >
-              🗑 Xoá bài nộp
+              🗑 {t('sub_delete_btn')}
             </button>
           )}
         </div>
@@ -70,7 +72,7 @@ export default function SubmissionDetailPage() {
 
       <div className="flex flex-wrap items-center gap-3 text-sm bg-slate-900/90 p-3 rounded-lg border border-slate-800">
         <h1 className="text-base font-bold text-slate-100">Submission #{s.id}</h1>
-        <VerdictBadge verdict={s.verdict} />
+        <VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} />
         <span className="font-semibold text-slate-300">👤 {s.username}</span>
         <Link to={`/problems/${s.problem_code || s.problem_id}`} className="text-emerald-400 hover:underline font-mono">
           [{s.problem_code}] {s.problem_title}

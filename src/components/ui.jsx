@@ -3,6 +3,7 @@ import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import { useState } from 'react';
+import { useLang } from '../i18n';
 
 const VERDICT_STYLE = {
   AC: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
@@ -17,27 +18,28 @@ const VERDICT_STYLE = {
 const VERDICT_TITLE = { AC: 'Accepted', WA: 'Wrong Answer', TLE: 'Time Limit Exceeded', RTE: 'Runtime Error', CE: 'Compilation Error', MLE: 'Memory Limit Exceeded', RUNNING: 'Running', PENDING: 'Pending' };
 
 export function VerdictBadge({ verdict, verdictSource = null, className = '' }) {
+  const { t } = useLang();
   const showSource = verdict && verdict !== 'RUNNING' && verdict !== 'PENDING';
   return (
     <span className="inline-flex items-center gap-1">
-      <span title={VERDICT_TITLE[verdict] || verdict}
+      <span title={t(`verdict_${verdict}`) || VERDICT_TITLE[verdict] || verdict}
         className={`inline-block min-w-[3rem] rounded border px-1.5 py-0.5 text-center font-mono text-xs font-bold ${VERDICT_STYLE[verdict] || VERDICT_STYLE.PENDING} ${className}`}>
         {verdict === 'RUNNING' ? '…' : verdict}
       </span>
       {showSource && verdictSource === 'server' && (
         <span
-          title="Kết quả được chấm trực tiếp trên máy chủ (Docker Sandbox)."
+          title={t('verdict_server_tip')}
           className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1 py-0.5 text-[10px] font-semibold text-emerald-400"
         >
-          Docker
+          {t('verdict_server_badge')}
         </span>
       )}
       {showSource && verdictSource && verdictSource !== 'server' && (
         <span
-          title="Kết quả do trình duyệt tự báo, chưa được kiểm chứng trên máy chủ."
+          title={t('verdict_client_tip')}
           className="rounded border border-slate-700 bg-slate-800/80 px-1 py-0.5 text-[10px] font-normal text-slate-400 cursor-help"
         >
-          Tự báo
+          {t('verdict_client_badge')}
         </span>
       )}
     </span>
@@ -45,7 +47,11 @@ export function VerdictBadge({ verdict, verdictSource = null, className = '' }) 
 }
 
 const DIFF = { easy: 'text-emerald-400', medium: 'text-amber-300', hard: 'text-rose-400' };
-export const DifficultyLabel = ({ value }) => <span className={`text-xs font-semibold capitalize ${DIFF[value] || ''}`}>{value}</span>;
+export const DifficultyLabel = ({ value }) => {
+  const { t } = useLang();
+  const label = value ? t(`diff_${value}`) : value;
+  return <span className={`text-xs font-semibold ${DIFF[value] || ''}`}>{label}</span>;
+};
 
 export const Tags = ({ tags }) => (
   <div className="flex flex-wrap gap-1">
@@ -94,11 +100,12 @@ export function Markdown({ children }) {
 }
 
 export function CopyButton({ text }) {
+  const { t } = useLang();
   const [ok, setOk] = useState(false);
   return (
     <button className="text-xs text-slate-400 hover:text-emerald-400"
       onClick={() => { navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1200); }}>
-      {ok ? '✓ Copied' : 'Copy'}
+      {ok ? t('common_copied') : t('common_copy')}
     </button>
   );
 }

@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { DifficultyLabel, ErrorBox, Markdown, Spinner, fmtTime } from '../components/ui';
 
 export default function ProfilePage() {
   const { username } = useParams();
   const { user: me, loading: authLoading, refreshUser } = useAuth();
+  const { t } = useLang();
   const targetUsername = username || me?.username;
 
   const [profile, setProfile] = useState(null);
@@ -134,11 +136,11 @@ export default function ProfilePage() {
                 )}
               </div>
               <p className="text-xs text-slate-400 font-mono">
-                Tham gia: {fmtTime(profile.created_at)}
+                {t('prof_joined', { time: fmtTime(profile.created_at) })}
               </p>
               {isOwn && profile.pending_username && (
                 <p className="text-xs text-amber-300 font-medium">
-                  ⏳ Đang chờ Admin duyệt đổi username thành: <span className="font-mono font-bold">@{profile.pending_username}</span>
+                  {t('prof_pending_uname', { name: profile.pending_username })}
                 </p>
               )}
               {isOwn && (
@@ -148,7 +150,7 @@ export default function ProfilePage() {
                     className="btn-secondary text-xs px-2.5 py-1"
                     onClick={() => setEditingInfo((v) => !v)}
                   >
-                    {editingInfo ? 'Đóng' : '✏️ Đổi tên / Username'}
+                    {editingInfo ? t('common_close') : t('prof_edit_info_btn')}
                   </button>
                   {infoMsg && <span className="text-xs text-emerald-400 animate-pop-in">✓ {infoMsg}</span>}
                 </div>
@@ -159,36 +161,36 @@ export default function ProfilePage() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
                 <div className="text-lg font-bold text-emerald-400 font-mono">{profile.solved_count}</div>
-                <div className="text-[11px] text-slate-400">Bài đã giải</div>
+                <div className="text-[11px] text-slate-400">{t('prof_stat_solved')}</div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
                 <div className="text-lg font-bold text-sky-400 font-mono">{profile.total_submissions}</div>
-                <div className="text-[11px] text-slate-400">Lượt nộp</div>
+                <div className="text-[11px] text-slate-400">{t('prof_stat_subs')}</div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
                 <div className="text-lg font-bold text-amber-300 font-mono">{acRate}%</div>
-                <div className="text-[11px] text-slate-400">Tỉ lệ AC</div>
+                <div className="text-[11px] text-slate-400">{t('prof_stat_ac_rate')}</div>
               </div>
             </div>
           </div>
 
           {isOwn && editingInfo && (
             <form onSubmit={handleSaveInfo} className="card p-5 border-slate-800 space-y-4 animate-scale-in">
-              <h2 className="text-sm font-bold text-slate-100">Đổi tên hiển thị &amp; Username</h2>
+              <h2 className="text-sm font-bold text-slate-100">{t('prof_info_title')}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-400">Tên hiển thị (đổi ngay lập tức)</label>
+                  <label className="mb-1 block text-xs text-slate-400">{t('prof_display_name')}</label>
                   <input
                     className="input"
                     value={displayNameDraft}
                     onChange={(e) => setDisplayNameDraft(e.target.value)}
-                    placeholder="Ví dụ: Nguyễn Văn A"
+                    placeholder="Nguyễn Văn A"
                     maxLength={64}
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-slate-400">
-                    Username (cần Admin duyệt nếu thay đổi)
+                    {t('prof_username_req')}
                   </label>
                   <input
                     className="input font-mono"
@@ -202,10 +204,10 @@ export default function ProfilePage() {
               </div>
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn-secondary text-xs" onClick={() => setEditingInfo(false)}>
-                  Huỷ
+                  {t('common_cancel')}
                 </button>
                 <button type="submit" className="btn-primary text-xs" disabled={savingInfo}>
-                  {savingInfo ? 'Đang lưu...' : 'Lưu thay đổi'}
+                  {savingInfo ? t('common_saving') : t('prof_save_changes')}
                 </button>
               </div>
             </form>
@@ -215,7 +217,7 @@ export default function ProfilePage() {
           <div className="card border-slate-800 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-100">About Me</h2>
+                <h2 className="text-base font-bold text-slate-100">{t('prof_about_title')}</h2>
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-emerald-400 border border-slate-700">
                   Markdown + KaTeX
                 </span>
@@ -223,7 +225,7 @@ export default function ProfilePage() {
               </div>
               {isOwn && !editing && (
                 <button className="btn-secondary text-xs" onClick={() => setEditing(true)}>
-                  ✏️ Chỉnh sửa About Me
+                  {t('prof_edit_about')}
                 </button>
               )}
             </div>
@@ -266,10 +268,10 @@ export default function ProfilePage() {
                         setEditing(false);
                       }}
                     >
-                      Huỷ
+                      {t('common_cancel')}
                     </button>
                     <button className="btn-primary text-xs" disabled={saving} onClick={handleSave}>
-                      {saving ? 'Đang lưu...' : '💾 Lưu About Me'}
+                      {saving ? t('common_saving') : t('prof_save_about')}
                     </button>
                   </div>
                 </div>
@@ -278,8 +280,8 @@ export default function ProfilePage() {
               ) : (
                 <p className="text-sm text-slate-500 italic">
                   {isOwn
-                    ? 'Bạn chưa viết giới thiệu bản thân. Bấm "Chỉnh sửa About Me" để thêm (hỗ trợ Markdown & KaTeX).'
-                    : 'Người dùng này chưa cập nhật mục About Me.'}
+                    ? t('prof_about_empty_own')
+                    : t('prof_about_empty_other')}
                 </p>
               )}
             </div>
@@ -289,7 +291,7 @@ export default function ProfilePage() {
           <div className="card border-slate-800 overflow-hidden">
             <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-100">
-                Bài tập đã giải ({profile.solved_count})
+                {t('prof_solved_title', { count: profile.solved_count })}
               </h2>
             </div>
             <div className="p-5">

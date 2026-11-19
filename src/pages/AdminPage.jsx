@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
@@ -13,24 +14,25 @@ const tabCls = ({ isActive }) =>
   }`;
 
 export default function AdminPage() {
+  const { t } = useLang();
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-4 flex items-center gap-2 border-b border-slate-800 pb-3">
-        <h1 className="mr-4 text-xl font-bold text-slate-100">Khu vực Quản trị</h1>
+        <h1 className="mr-4 text-xl font-bold text-slate-100">{t('admin_title')}</h1>
         <NavLink end to="/admin" className={tabCls}>
-          Bài tập (Problems)
+          {t('admin_tab_problems')}
         </NavLink>
         <NavLink to="/admin/exams" className={tabCls}>
-          Đề thi (Exams)
+          {t('admin_tab_exams')}
         </NavLink>
         <NavLink to="/admin/contests" className={tabCls}>
-          Kỳ thi (Contests)
+          {t('admin_tab_contests')}
         </NavLink>
         <NavLink to="/admin/submissions" className={tabCls}>
-          Bài nộp (Submissions)
+          {t('admin_tab_subs')}
         </NavLink>
         <NavLink to="/admin/users" className={tabCls}>
-          Người dùng (Users)
+          {t('admin_tab_users')}
         </NavLink>
       </div>
 

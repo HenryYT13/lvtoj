@@ -12,6 +12,7 @@ const linkCls = ({ isActive }) =>
   }`;
 
 function ChangePasswordModal({ open, onClose }) {
+  const { t } = useLang();
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
@@ -26,11 +27,11 @@ function ChangePasswordModal({ open, onClose }) {
     setError(null);
     setOkMsg('');
     if (newPwd.length < 6) {
-      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      setError(t('pwd_min_len'));
       return;
     }
     if (newPwd !== confirmPwd) {
-      setError('Xác nhận mật khẩu mới không khớp.');
+      setError(t('pwd_mismatch'));
       return;
     }
     setBusy(true);
@@ -39,7 +40,7 @@ function ChangePasswordModal({ open, onClose }) {
         method: 'POST',
         body: { current_password: curPwd, new_password: newPwd },
       });
-      setOkMsg('Đổi mật khẩu thành công!');
+      setOkMsg(t('pwd_success'));
       setCurPwd('');
       setNewPwd('');
       setConfirmPwd('');
@@ -62,7 +63,7 @@ function ChangePasswordModal({ open, onClose }) {
         className="card w-full max-w-sm border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-4 animate-scale-in"
       >
         <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h3 className="text-base font-bold text-slate-100">🔑 Đổi mật khẩu</h3>
+          <h3 className="text-base font-bold text-slate-100">{t('pwd_modal_title')}</h3>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
         </div>
         <ErrorBox error={error} />
@@ -72,7 +73,7 @@ function ChangePasswordModal({ open, onClose }) {
           </div>
         )}
         <div>
-          <label className="mb-1 block text-xs text-slate-400">Mật khẩu hiện tại</label>
+          <label className="mb-1 block text-xs text-slate-400">{t('pwd_current')}</label>
           <input
             type="password"
             className="input"
@@ -83,7 +84,7 @@ function ChangePasswordModal({ open, onClose }) {
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-slate-400">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+          <label className="mb-1 block text-xs text-slate-400">{t('pwd_new')}</label>
           <input
             type="password"
             className="input"
@@ -94,7 +95,7 @@ function ChangePasswordModal({ open, onClose }) {
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-slate-400">Nhập lại mật khẩu mới</label>
+          <label className="mb-1 block text-xs text-slate-400">{t('pwd_confirm')}</label>
           <input
             type="password"
             className="input"
@@ -106,10 +107,10 @@ function ChangePasswordModal({ open, onClose }) {
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
-            Huỷ
+            {t('common_cancel')}
           </button>
           <button type="submit" className="btn-primary text-xs" disabled={busy}>
-            {busy ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+            {busy ? t('common_saving') : t('pwd_submit')}
           </button>
         </div>
       </form>

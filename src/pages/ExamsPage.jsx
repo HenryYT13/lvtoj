@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { ErrorBox, Spinner } from '../components/ui';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 
 export default function ExamsPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Filter state
@@ -93,10 +95,10 @@ export default function ExamsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            <span className="text-sky-400">📚</span> Đề thi
+            <span className="text-sky-400">📚</span> {t('exam_title')}
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Thư viện đề thi HSG THCS, Tuyển sinh 10 Chuyên, HSG THPT, Duyên hải & Quốc gia của 63 tỉnh thành
+            {t('exam_subtitle')}
           </p>
         </div>
 
@@ -105,7 +107,7 @@ export default function ExamsPage() {
             to="/admin/exams/new"
             className="btn-primary text-xs px-3 py-1.5 flex items-center gap-1.5 font-semibold"
           >
-            <span>+ Tạo đề thi mới</span>
+            <span>{t('exam_create_btn')}</span>
           </Link>
         )}
       </div>
@@ -120,10 +122,10 @@ export default function ExamsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Keyword */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Từ khóa</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('exam_kw')}</label>
             <input
               type="text"
-              placeholder="Tìm theo tên đề, note..."
+              placeholder={t('exam_kw_ph')}
               className="input w-full text-xs py-1.5"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -132,13 +134,13 @@ export default function ExamsPage() {
 
           {/* Category */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Danh mục</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('exam_cat')}</label>
             <select
               className="input w-full text-xs py-1.5 bg-slate-950"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
-              <option value="Tất cả">Tất cả</option>
+              <option value="Tất cả">{t('common_all')}</option>
               {EXAM_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -149,7 +151,7 @@ export default function ExamsPage() {
 
           {/* Scope */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Phạm vi</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('exam_scope')}</label>
             <select
               className="input w-full text-xs py-1.5 bg-slate-950"
               value={scope}
@@ -157,7 +159,7 @@ export default function ExamsPage() {
             >
               {allScopes.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {s === 'Tất cả' ? t('common_all') : s}
                 </option>
               ))}
             </select>
@@ -165,13 +167,13 @@ export default function ExamsPage() {
 
           {/* Organizer */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Nơi tổ chức</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('exam_org')}</label>
             <select
               className="input w-full text-xs py-1.5 bg-slate-950"
               value={organizer}
               onChange={(e) => setOrganizer(e.target.value)}
             >
-              <option value="Tất cả">Tất cả</option>
+              <option value="Tất cả">{t('common_all')}</option>
               {allScopes.filter((s) => s !== 'Tất cả').map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -182,13 +184,13 @@ export default function ExamsPage() {
 
           {/* Year */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Năm</label>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('exam_year')}</label>
             <select
               className="input w-full text-xs py-1.5 bg-slate-950"
               value={year}
               onChange={(e) => setYear(e.target.value)}
             >
-              <option value="Tất cả">Tất cả</option>
+              <option value="Tất cả">{t('common_all')}</option>
               {EXAM_YEARS.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -205,14 +207,14 @@ export default function ExamsPage() {
               type="submit"
               className="btn-primary text-xs px-5 py-1.5 bg-sky-600 hover:bg-sky-500 font-bold border-none"
             >
-              Lọc đề
+              {t('exam_filter_btn')}
             </button>
             <button
               type="button"
               className="btn-secondary text-xs px-4 py-1.5"
               onClick={handleResetFilter}
             >
-              Xóa lọc
+              {t('exam_reset_btn')}
             </button>
           </div>
 
@@ -227,17 +229,7 @@ export default function ExamsPage() {
                 }}
                 className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
               />
-              <span>Ẩn đề đã hoàn thành</span>
-            </label>
-
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={comparePoints}
-                onChange={(e) => setComparePoints(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-950 text-sky-500 focus:ring-0"
-              />
-              <span>Đối chiếu mốc điểm</span>
+              <span>{t('exam_hide_done')}</span>
             </label>
           </div>
         </div>
@@ -247,8 +239,7 @@ export default function ExamsPage() {
       {data && (
         <div className="flex flex-wrap items-center justify-between text-xs text-slate-400">
           <div>
-            Trang: <strong className="text-slate-200">{data.page}</strong> / {data.total_pages} (Tổng cộng{' '}
-            <strong className="text-slate-200">{data.total}</strong> bộ đề thi)
+            {t('exam_page_info', { page: data.page, totalPages: data.total_pages, total: data.total })}
           </div>
 
           {data.total_pages > 1 && (
@@ -290,9 +281,9 @@ export default function ExamsPage() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="bg-[#122849] text-slate-200 border-b border-slate-700">
-              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider">Đề thi</th>
+              <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider">{t('exam_col_name')}</th>
               <th className="py-3 px-5 font-bold text-xs uppercase tracking-wider text-right w-64">
-                Tiến độ của bạn
+                {t('exam_col_progress')}
               </th>
             </tr>
           </thead>
@@ -301,7 +292,7 @@ export default function ExamsPage() {
               <tr>
                 <td colSpan={2} className="py-12 text-center text-slate-400">
                   <Spinner />
-                  <p className="mt-2 text-xs">Đang tải danh sách đề thi...</p>
+                  <p className="mt-2 text-xs">{t('exam_loading')}</p>
                 </td>
               </tr>
             )}
@@ -309,12 +300,12 @@ export default function ExamsPage() {
             {!loading && data?.items?.length === 0 && (
               <tr>
                 <td colSpan={2} className="py-12 text-center text-slate-400">
-                  <p className="text-base font-semibold">Chưa có đề thi nào phù hợp với bộ lọc.</p>
+                  <p className="text-base font-semibold">{t('exam_empty')}</p>
                   <button
                     onClick={handleResetFilter}
                     className="mt-2 text-xs text-sky-400 hover:underline"
                   >
-                    Xóa bộ lọc để xem toàn bộ đề thi
+                    {t('exam_clear_filter')}
                   </button>
                 </td>
               </tr>
@@ -365,7 +356,7 @@ export default function ExamsPage() {
                         </span>
                         <span>·</span>
                         <span className="text-[11px] text-slate-400 font-mono">
-                          ({exam.problem_count} bài tập)
+                          ({t('exam_prob_count', { count: exam.problem_count })})
                         </span>
                       </div>
                     </div>
@@ -395,7 +386,7 @@ export default function ExamsPage() {
                             </span>
                           </>
                         ) : (
-                          <span className="text-slate-400 text-[11px]">Đăng nhập để xem</span>
+                          <span className="text-slate-400 text-[11px]">{t('exam_login_to_view')}</span>
                         )}
                       </div>
 
