@@ -7,7 +7,11 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
-import { LANGUAGES, TIME_MULTIPLIER, judge, subscribeStatus, warmUp } from '../judge/judge';
+
+const LANGUAGES = [
+  { id: 'cpp17', label: 'C++17 (g++)', monaco: 'cpp' },
+  { id: 'python3', label: 'Python 3', monaco: 'python' },
+];
 
 const TEMPLATES = {
   cpp17: (io) => {
@@ -64,8 +68,7 @@ export default function ProblemDetailPage() {
   const [error, setError] = useState(null);
   const [lang, setLang] = useState(() => localStorage.getItem('oj_lang') || 'cpp17');
   const [code, setCode] = useState('');
-  const [toolStatus, setToolStatus] = useState({});
-  const [phase, setPhase] = useState(null); // null | loading | compiling | running | saving
+  const [phase, setPhase] = useState(null); // null | running
   const [mode, setMode] = useState(null);   // 'sample' | 'submit'
   const [tests, setTests] = useState([]);   // live per-test results
   const [summary, setSummary] = useState(null);
@@ -76,8 +79,7 @@ export default function ProblemDetailPage() {
     const url = contestId ? `/problems/${id}?contest_id=${contestId}` : `/problems/${id}`;
     api(url).then(setProblem).catch(setError);
   }, [id, contestId]);
-  useEffect(() => subscribeStatus(setToolStatus), []);
-  useEffect(() => { localStorage.setItem('oj_lang', lang); warmUp(lang).catch(() => {}); }, [lang]);
+  useEffect(() => { localStorage.setItem('oj_lang', lang); }, [lang]);
 
   // Load draft or template whenever problem/language changes
   useEffect(() => {
@@ -94,78 +96,46 @@ export default function ProblemDetailPage() {
 
   const runJudge = useCallback(async (which) => {
     setError(null); setSummary(null); setExpanded(null); setMode(which);
-    let testSet = samples;
+    setTests([]);
+    setPhase('running');
     try {
-      if (which === 'submit') {
-        setPhase('loading');
-        try {
-          const srv = await api('/submissions/judge', {
-            method: 'POST',
-            body: {
-              problem_id: problem.id,
-              language: lang,
-              source_code: code,
-              contest_id: contestId ? Number(contestId) : null,
-            },
-          });
-          setSummary({
-            verdict: srv.verdict,
-            passed: srv.passed_tests,
-            total: srv.total_tests,
-            timeMs: srv.execution_time_ms,
-            compileError: srv.compile_output || '',
-            verdictSource: 'server',
-          });
-          setTests(
-            (srv.test_results || []).map((r) => ({
-              verdict: r.verdict,
-              timeMs: r.time_ms,
-              stderr: r.stderr,
-            }))
-          );
-          return;
-        } catch (srvErr) {
-          // Only fall back to browser WASM if server Docker judge is not configured (501)
-          if (srvErr?.status !== 501) {
-            throw srvErr;
-          }
-        }
-        const testUrl = contestId ? `/problems/${problem.id}/judge-tests?contest_id=${contestId}` : `/problems/${problem.id}/judge-tests`;
-        testSet = await api(testUrl);
-      }
-      setTests(testSet.map(() => ({ verdict: 'PENDING' })));
-      const res = await judge({
-        language: lang, source: code, tests: testSet, timeLimitMs: problem.time_limit_ms, ioFilename: problem.io_filename,
-        onPhase: setPhase,
-        onTest: (i, r) => setTests((prev) => { const n = [...prev]; n[i] = r; return n; }),
+      const endpoint = which === 'submit' ? '/submissions/judge' : '/submissions/sample';
+      const srv = await api(endpoint, {
+        method: 'POST',
+        body: {
+          problem_id: problem.id,
+          language: lang,
+          source_code: code,
+          contest_id: contestId ? Number(contestId) : null,
+        },
       });
-      setSummary(res);
-      if (which === 'submit') {
-        setPhase('saving');
-        await api('/submissions', {
-          method: 'POST',
-          body: {
-            problem_id: problem.id,
-            language: lang,
-            source_code: code,
-            verdict: res.verdict,
-            execution_time_ms: res.timeMs,
-            passed_tests: res.passed,
-            total_tests: res.total,
-            contest_id: contestId ? Number(contestId) : null,
-          },
-        });
-      }
+      setSummary({
+        verdict: srv.verdict,
+        passed: srv.passed_tests,
+        total: srv.total_tests,
+        timeMs: srv.execution_time_ms,
+        compileError: srv.compile_output || '',
+        verdictSource: 'server',
+      });
+      setTests(
+        (srv.test_results || []).map((r) => ({
+          verdict: r.verdict,
+          timeMs: r.time_ms,
+          input: r.input,
+          expected: r.expected,
+          output: r.output,
+          stderr: r.stderr,
+        }))
+      );
     } catch (e) { setError(e); }
     finally { setPhase(null); }
-  }, [samples, problem, lang, code, contestId]);
+  }, [problem, lang, code, contestId]);
 
   if (error && !problem) return <div className="p-6"><ErrorBox error={error} /></div>;
   if (!problem) return <div className="p-10 text-center"><Spinner /></div>;
 
   const busy = phase !== null;
-  const ts = toolStatus[lang];
-  const effLimit = Math.round(problem.time_limit_ms * (TIME_MULTIPLIER[lang] || 1));
+  const effLimit = lang === 'python3' ? problem.time_limit_ms * 2 : problem.time_limit_ms;
   const isTempLocked = Boolean(
     user &&
     user.role !== 'admin' &&
@@ -232,9 +202,7 @@ export default function ProblemDetailPage() {
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
             onClick={() => { if (confirm(t('pdet_reset_confirm'))) onCodeChange(TEMPLATES[lang](problem.io_filename)); }}>↺</button>
           <span className="flex items-center gap-1.5 text-xs text-slate-400">
-            {ts === 'loading' && <><Spinner className="h-3 w-3" /> {toolStatus.message || t('pdet_loading_toolchain')}</>}
-            {ts === 'ready' && <span className="text-emerald-400">{t('pdet_toolchain_ready')}</span>}
-            {ts === 'error' && <span className="text-rose-400">{t('pdet_toolchain_failed', { msg: toolStatus.message })}</span>}
+            <span className="text-emerald-400">● Docker Judge</span>
           </span>
           <div className="ml-auto flex gap-2">
             <button
