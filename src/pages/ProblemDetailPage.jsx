@@ -96,6 +96,38 @@ export default function ProblemDetailPage() {
     try {
       if (which === 'submit') {
         setPhase('loading');
+        try {
+          const srv = await api('/submissions/judge', {
+            method: 'POST',
+            body: {
+              problem_id: problem.id,
+              language: lang,
+              source_code: code,
+              contest_id: contestId ? Number(contestId) : null,
+            },
+          });
+          setSummary({
+            verdict: srv.verdict,
+            passed: srv.passed_tests,
+            total: srv.total_tests,
+            timeMs: srv.execution_time_ms,
+            compileError: srv.compile_output || '',
+            verdictSource: 'server',
+          });
+          setTests(
+            (srv.test_results || []).map((r) => ({
+              verdict: r.verdict,
+              timeMs: r.time_ms,
+              stderr: r.stderr,
+            }))
+          );
+          return;
+        } catch (srvErr) {
+          // Only fall back to browser WASM if server Docker judge is not configured (501)
+          if (srvErr?.status !== 501) {
+            throw srvErr;
+          }
+        }
         const testUrl = contestId ? `/problems/${problem.id}/judge-tests?contest_id=${contestId}` : `/problems/${problem.id}/judge-tests`;
         testSet = await api(testUrl);
       }
@@ -256,7 +288,7 @@ export default function ProblemDetailPage() {
           )}
           {summary && (
             <div className="mb-3 flex flex-wrap items-center gap-3 animate-pop-in">
-              <VerdictBadge verdict={summary.verdict} className="text-sm" />
+              <VerdictBadge verdict={summary.verdict} verdictSource={summary.verdictSource} className="text-sm" />
               <span className="text-slate-300">{mode === 'submit' ? 'Submission' : 'Sample run'}: {summary.passed}/{summary.total} passed</span>
               <span className="text-slate-500">max {summary.timeMs} ms</span>
               {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">view submissions →</Link>}

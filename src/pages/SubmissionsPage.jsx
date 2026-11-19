@@ -256,7 +256,7 @@ export default function SubmissionsPage() {
 
                 {/* Verdict Badge */}
                 <td>
-                  <VerdictBadge verdict={s.verdict} />
+                  <VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} />
                 </td>
 
                 {/* Tests passed */}

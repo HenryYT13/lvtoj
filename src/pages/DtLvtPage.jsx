@@ -325,7 +325,7 @@ export default function DtLvtPage() {
                         </Link>
                       </td>
                       <td className="font-mono text-xs text-slate-400">{LANG_LABEL[s.language] || s.language}</td>
-                      <td><VerdictBadge verdict={s.verdict} /></td>
+                      <td><VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} /></td>
                       <td className="text-right font-mono text-xs text-slate-300">{s.passed_tests}/{s.total_tests}</td>
                       <td className="text-right font-mono text-xs text-slate-400">
                         {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}

@@ -1,13 +1,21 @@
+import { Link } from 'react-router-dom';
+import { useLang } from '../i18n';
+
 export default function Footer() {
+  const { t } = useLang();
   return (
     <footer className="border-t border-slate-900 bg-slate-950/95 py-3.5 px-4 text-xs text-slate-500 shrink-0 select-none">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
         <p className="leading-relaxed">
-          <span className="font-semibold text-sky-400">LVTOJ</span> — Nền tảng học tập & ôn luyện lập trình thuật toán (Competitive Programming) dành cho học sinh.
+          <span className="font-semibold text-sky-400">LVTOJ</span> — {t('footer_desc')}
         </p>
-        <p className="text-[11px] text-slate-600 font-mono">
-          © 2026 LVTOJ • Môi trường rèn luyện Tin học trẻ & HSG
-        </p>
+        <div className="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
+          <Link to="/privacy" className="text-emerald-400 hover:underline font-sans font-medium">
+            {t('footer_privacy')}
+          </Link>
+          <span>•</span>
+          <span>© 2026 LVTOJ</span>
+        </div>
       </div>
     </footer>
   );

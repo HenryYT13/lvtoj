@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox } from './ui';
 
@@ -119,6 +120,7 @@ function ChangePasswordModal({ open, onClose }) {
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { lang, setLang, t } = useLang();
   const nav = useNavigate();
   const location = useLocation();
 
@@ -175,7 +177,7 @@ export default function Navbar() {
                     : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <span>Bài &amp; Thi</span>
+                <span>{t('nav_practice')}</span>
                 <span className={`text-[10px] transition-transform duration-150 ${practiceOpen ? 'rotate-180' : ''}`}>▼</span>
               </button>
 
@@ -190,7 +192,7 @@ export default function Navbar() {
                     }
                   >
                     <span>📘</span>
-                    <span>Danh sách bài</span>
+                    <span>{t('nav_problems')}</span>
                   </NavLink>
                   <NavLink
                     to="/exams"
@@ -201,7 +203,7 @@ export default function Navbar() {
                     }
                   >
                     <span>📚</span>
-                    <span>Thư viện đề thi</span>
+                    <span>{t('nav_exams')}</span>
                   </NavLink>
                   <NavLink
                     to="/contests"
@@ -212,18 +214,18 @@ export default function Navbar() {
                     }
                   >
                     <span>🏁</span>
-                    <span>Kỳ thi</span>
+                    <span>{t('nav_contests')}</span>
                   </NavLink>
                 </div>
               )}
             </div>
 
             <NavLink to="/submissions" className={linkCls}>
-              Các bài nộp
+              {t('nav_submissions')}
             </NavLink>
 
             <NavLink to="/leaderboard" className={linkCls}>
-              Bảng xếp hạng
+              {t('nav_leaderboard')}
             </NavLink>
 
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
@@ -237,7 +239,7 @@ export default function Navbar() {
                   }`
                 }
               >
-                ĐT LVT
+                {t('nav_dt_lvt')}
               </NavLink>
             )}
           </nav>
@@ -280,7 +282,7 @@ export default function Navbar() {
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
                     >
                       <span>👤</span>
-                      <span>About me (Hồ sơ)</span>
+                      <span>{t('nav_about')}</span>
                     </Link>
 
                     {user.role === 'admin' && (
@@ -289,7 +291,7 @@ export default function Navbar() {
                         className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-amber-300 hover:bg-slate-800/70 transition"
                       >
                         <span>🛡️</span>
-                        <span>Quản trị hệ thống</span>
+                        <span>{t('nav_admin')}</span>
                       </Link>
                     )}
 
@@ -302,13 +304,44 @@ export default function Navbar() {
                       className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
                     >
                       <span>🔑</span>
-                      <span>Đổi mật khẩu</span>
+                      <span>{t('nav_change_pwd')}</span>
                     </button>
+
+                    {/* Language Switcher */}
+                    <div className="border-t border-slate-800 pt-1.5 px-2 pb-1">
+                      <div className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {t('nav_language')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setLang('vi')}
+                          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold border transition ${
+                            lang === 'vi'
+                              ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400'
+                              : 'border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          🇻🇳 Tiếng Việt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLang('en')}
+                          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold border transition ${
+                            lang === 'en'
+                              ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-400'
+                              : 'border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          🇬🇧 English
+                        </button>
+                      </div>
+                    </div>
 
                     {/* Theme Switcher */}
                     <div className="border-t border-slate-800 pt-1.5 px-2 pb-1">
                       <div className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Giao diện (Theme)
+                        {t('nav_theme')}
                       </div>
                       <div className="grid grid-cols-2 gap-1">
                         <button
@@ -347,7 +380,7 @@ export default function Navbar() {
                         className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition"
                       >
                         <span>🚪</span>
-                        <span>Đăng xuất</span>
+                        <span>{t('nav_logout')}</span>
                       </button>
                     </div>
                   </div>
@@ -357,6 +390,14 @@ export default function Navbar() {
               <>
                 <button
                   type="button"
+                  onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+                  className="btn-secondary text-xs px-2.5 py-1.5"
+                  title="Switch language / Đổi ngôn ngữ"
+                >
+                  {lang === 'vi' ? '🇻🇳 VI' : '🇬🇧 EN'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setTheme(theme === 'white' ? 'amoled' : 'white')}
                   className="btn-secondary text-xs px-2.5 py-1.5"
                   title="Đổi giao diện AMOLED Dark / White"
@@ -364,10 +405,10 @@ export default function Navbar() {
                   {theme === 'white' ? '🌑' : '☀️'}
                 </button>
                 <Link to="/login" className="btn-secondary">
-                  Đăng nhập
+                  {t('nav_login')}
                 </Link>
                 <Link to="/register" className="btn-primary">
-                  Đăng ký
+                  {t('nav_register')}
                 </Link>
               </>
             )}
