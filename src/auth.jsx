@@ -28,6 +28,13 @@ export function AuthProvider({ children }) {
     }
     return r;
   };
+  const registerWithGoogle = async (credential, username, password, acceptedPrivacy = false) => {
+    const r = await api('/auth/google/register', {
+      method: 'POST',
+      body: { credential, username, password, accepted_privacy: acceptedPrivacy },
+    });
+    return r;
+  };
   const logout = () => { setToken(null); setUser(null); };
   const refreshUser = async () => {
     if (!getToken()) return null;
@@ -36,7 +43,7 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, loginWithGoogle, register, logout, refreshUser }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, loginWithGoogle, register, registerWithGoogle, logout, refreshUser }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);

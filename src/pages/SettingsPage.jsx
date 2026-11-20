@@ -3,11 +3,13 @@ import { Navigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
+import { useTheme } from '../theme';
 import { ErrorBox, Spinner } from '../components/ui';
 
 export default function SettingsPage() {
   const { user, loading, refreshUser } = useAuth();
   const { t } = useLang();
+  const { theme } = useTheme();
 
   // Display name & Username
   const [displayName, setDisplayName] = useState('');
@@ -69,9 +71,11 @@ export default function SettingsPage() {
       });
       gsiBtnRef.current.innerHTML = '';
       window.google.accounts.id.renderButton(gsiBtnRef.current, {
-        theme: 'outline',
+        theme: theme === 'white' ? 'outline' : 'filled_black',
+        shape: 'pill',
         size: 'large',
         text: 'continue_with',
+        logo_alignment: 'center',
       });
     };
 
@@ -85,7 +89,7 @@ export default function SettingsPage() {
       script.onload = initGsi;
       document.head.appendChild(script);
     }
-  }, [googleCfg, user?.google_email]);
+  }, [googleCfg, user?.google_email, theme]);
 
   if (loading) return <div className="p-10 text-center"><Spinner /></div>;
   if (!user) return <Navigate to="/login" replace />;
