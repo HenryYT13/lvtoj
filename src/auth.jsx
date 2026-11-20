@@ -16,6 +16,10 @@ export function AuthProvider({ children }) {
     const r = await api('/auth/login', { method: 'POST', form: { username, password } });
     setToken(r.access_token); setUser(r.user); return r.user;
   };
+  const loginWithGoogle = async (credential) => {
+    const r = await api('/auth/google/login', { method: 'POST', body: { credential } });
+    setToken(r.access_token); setUser(r.user); return r.user;
+  };
   const register = async (username, password, acceptedPrivacy = false) => {
     const r = await api('/auth/register', { method: 'POST', body: { username, password, accepted_privacy: acceptedPrivacy } });
     if (r.access_token) {
@@ -32,7 +36,7 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, register, logout, refreshUser }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, loginWithGoogle, register, logout, refreshUser }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);

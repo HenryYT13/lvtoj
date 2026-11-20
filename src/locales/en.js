@@ -8,6 +8,7 @@ const en = {
   nav_leaderboard: 'Leaderboard',
   nav_dt_lvt: 'LVT Team',
   nav_about: 'About Me (Profile)',
+  nav_settings: 'Settings',
   nav_admin: 'Admin Panel',
   nav_change_pwd: 'Change Password',
   nav_logout: 'Sign Out',
@@ -290,6 +291,17 @@ const en = {
   admin_tab_contests: 'Contests',
   admin_tab_subs: 'Submissions',
   admin_tab_users: 'Users',
+
+  // Settings
+  settings_title: 'Account Settings',
+  settings_subtitle: 'Manage your display name, username change request, Google account link, and password.',
+  settings_google_title: 'Link Google Account',
+  settings_google_desc: 'Link your Google account for fast one-click sign-in to LVTOJ.',
+  settings_google_linked: 'Linked to Google:',
+  settings_google_unlink: 'Unlink Google',
+  settings_google_unlinked_ok: 'Google account unlinked.',
+  settings_google_linked_ok: 'Google account linked successfully!',
+  settings_google_not_configured: 'GOOGLE_CLIENT_ID is not configured on the server yet. Contact an Administrator to enable Google Sign-In.',
 };
 
 export default en;

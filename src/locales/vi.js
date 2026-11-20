@@ -6,8 +6,9 @@ const vi = {
   nav_contests: 'Kỳ thi',
   nav_submissions: 'Các bài nộp',
   nav_leaderboard: 'Bảng xếp hạng',
-  nav_dt_lvt: 'ĐT LVT',
+  nav_dt_lvt: 'Đội tuyển LVT',
   nav_about: 'About me (Hồ sơ)',
+  nav_settings: 'Cài đặt',
   nav_admin: 'Quản trị hệ thống',
   nav_change_pwd: 'Đổi mật khẩu',
   nav_logout: 'Đăng xuất',
@@ -290,6 +291,17 @@ const vi = {
   admin_tab_contests: 'Kỳ thi (Contests)',
   admin_tab_subs: 'Bài nộp (Submissions)',
   admin_tab_users: 'Người dùng (Users)',
+
+  // Settings
+  settings_title: 'Cài đặt tài khoản',
+  settings_subtitle: 'Quản lý tên hiển thị, yêu cầu đổi username, liên kết tài khoản Google và đổi mật khẩu.',
+  settings_google_title: 'Liên kết tài khoản Google',
+  settings_google_desc: 'Liên kết tài khoản Google để đăng nhập nhanh một chạm vào LVTOJ.',
+  settings_google_linked: 'Đã liên kết với Google:',
+  settings_google_unlink: 'Huỷ liên kết Google',
+  settings_google_unlinked_ok: 'Đã huỷ liên kết tài khoản Google.',
+  settings_google_linked_ok: 'Liên kết tài khoản Google thành công!',
+  settings_google_not_configured: 'Máy chủ chưa cấu hình GOOGLE_CLIENT_ID. Liên hệ Quản trị viên để kích hoạt đăng nhập Google.',
 };
 
 export default vi;

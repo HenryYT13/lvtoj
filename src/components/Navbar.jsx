@@ -265,7 +265,7 @@ export default function Navbar() {
                   )}
                   {user.team_role === 'H/S đội tuyển LVT' && (
                     <span className="hidden md:inline rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300 border border-indigo-500/30">
-                      ĐT LVT
+                      Đội tuyển LVT
                     </span>
                   )}
                   <span className={`text-[10px] text-slate-400 transition-transform duration-150 ${userOpen ? 'rotate-180' : ''}`}>▼</span>
@@ -284,6 +284,14 @@ export default function Navbar() {
                     >
                       <span>👤</span>
                       <span>{t('nav_about')}</span>
+                    </Link>
+
+                    <Link
+                      to="/settings"
+                      className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
+                    >
+                      <span>⚙️</span>
+                      <span>{t('nav_settings')}</span>
                     </Link>
 
                     {user.role === 'admin' && (

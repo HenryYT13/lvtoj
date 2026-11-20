@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox } from '../components/ui';
 
 export default function AuthPage({ mode }) {
-  const { login, register } = useAuth();
+  const { login, loginWithGoogle, register } = useAuth();
   const { t } = useLang();
   const nav = useNavigate();
   const [username, setUsername] = useState('');
@@ -14,7 +15,48 @@ export default function AuthPage({ mode }) {
   const [error, setError] = useState(null);
   const [pendingMsg, setPendingMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [googleCfg, setGoogleCfg] = useState(null);
+  const gsiRef = useRef(null);
   const isLogin = mode === 'login';
+
+  useEffect(() => {
+    if (!isLogin) return;
+    api('/auth/google/config').then(setGoogleCfg).catch(() => {});
+  }, [isLogin]);
+
+  useEffect(() => {
+    if (!isLogin || !googleCfg?.enabled || !googleCfg?.client_id || !gsiRef.current) return;
+    const init = () => {
+      if (!window.google?.accounts?.id || !gsiRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: googleCfg.client_id,
+        callback: async (res) => {
+          if (!res?.credential) return;
+          setBusy(true); setError(null);
+          try {
+            await loginWithGoogle(res.credential);
+            nav('/problems');
+          } catch (err) {
+            setError(err);
+          } finally {
+            setBusy(false);
+          }
+        },
+      });
+      gsiRef.current.innerHTML = '';
+      window.google.accounts.id.renderButton(gsiRef.current, { theme: 'outline', size: 'large', width: 320 });
+    };
+    if (window.google?.accounts?.id) {
+      init();
+    } else {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      s.onload = init;
+      document.head.appendChild(s);
+    }
+  }, [isLogin, googleCfg]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -82,6 +124,11 @@ export default function AuthPage({ mode }) {
           </div>
         )}
         <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : isLogin ? t('nav_login') : t('nav_register')}</button>
+        {isLogin && googleCfg?.enabled && (
+          <div className="pt-1 flex justify-center">
+            <div ref={gsiRef} />
+          </div>
+        )}
         <p className="text-center text-sm text-slate-400">
           {isLogin ? <>{t('auth_no_account')} <Link className="text-emerald-400" to="/register">{t('nav_register')}</Link></>
             : <>{t('auth_have_account')} <Link className="text-emerald-400" to="/login">{t('nav_login')}</Link></>}
