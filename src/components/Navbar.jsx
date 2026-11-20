@@ -127,6 +127,7 @@ export default function Navbar() {
 
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
 
   const practiceRef = useRef(null);
@@ -135,6 +136,7 @@ export default function Navbar() {
   useEffect(() => {
     setPracticeOpen(false);
     setUserOpen(false);
+    setMobileOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -156,17 +158,27 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-4">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-3 sm:px-4">
+          {/* Mobile Hamburger */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="md:hidden btn-secondary px-2.5 py-1.5 text-sm"
+            aria-label="Menu"
+          >
+            {mobileOpen ? '✕' : '☰'}
+          </button>
+
           {/* Brand */}
-          <Link to="/" className="mr-4 flex items-center gap-2 font-mono text-lg font-bold shrink-0">
+          <Link to="/" className="mr-2 sm:mr-4 flex items-center gap-2 font-mono text-lg font-bold shrink-0">
             <span className="flex items-center gap-1 rounded bg-gradient-to-r from-emerald-500 to-teal-400 px-2 py-0.5 text-xs font-black uppercase text-slate-950 tracking-wider">
               Online <span className="bg-slate-950 text-emerald-400 px-1 rounded">Judge</span>
             </span>
             <span className="hidden font-sans font-bold text-slate-100 sm:inline text-base">LVT Judge</span>
           </Link>
 
-          {/* Navigation items */}
-          <nav className="flex items-center gap-1 text-sm">
+          {/* Desktop Navigation items */}
+          <nav className="hidden md:flex items-center gap-1 text-sm">
             {/* Bài & Thi Dropdown */}
             <div className="relative" ref={practiceRef}>
               <button
@@ -423,6 +435,32 @@ export default function Navbar() {
             )}
           </div>
         </div>
+
+        {/* Mobile Slide-down Navigation Drawer */}
+        {mobileOpen && (
+          <div className="md:hidden border-t border-slate-800 bg-slate-950 px-3 py-3 space-y-1 animate-fade-in-up">
+            <NavLink to="/problems" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              📘 {t('nav_problems')}
+            </NavLink>
+            <NavLink to="/exams" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              📚 {t('nav_exams')}
+            </NavLink>
+            <NavLink to="/contests" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              🏁 {t('nav_contests')}
+            </NavLink>
+            <NavLink to="/submissions" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              📋 {t('nav_submissions')}
+            </NavLink>
+            <NavLink to="/leaderboard" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              🏆 {t('nav_leaderboard')}
+            </NavLink>
+            {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
+              <NavLink to="/dt-lvt" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-600/30 text-indigo-300 font-semibold' : 'text-indigo-300'}`}>
+                ⚡ {t('nav_dt_lvt')}
+              </NavLink>
+            )}
+          </div>
+        )}
       </header>
 
       <ChangePasswordModal open={pwdModalOpen} onClose={() => setPwdModalOpen(false)} />

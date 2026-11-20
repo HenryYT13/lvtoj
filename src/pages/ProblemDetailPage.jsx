@@ -62,7 +62,7 @@ export default function ProblemDetailPage() {
   const contestId = searchParams.get('contest');
 
   const { user } = useAuth();
-  const { t } = useLang();
+  const { t, lang: uiLang } = useLang();
   const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState(null);
@@ -73,12 +73,16 @@ export default function ProblemDetailPage() {
   const [tests, setTests] = useState([]);   // live per-test results
   const [summary, setSummary] = useState(null);
   const [expanded, setExpanded] = useState(null);
+  const [mobileTab, setMobileTab] = useState('statement'); // 'statement' | 'code'
   const split = useSplitter(50);
 
   useEffect(() => {
-    const url = contestId ? `/problems/${id}?contest_id=${contestId}` : `/problems/${id}`;
-    api(url).then(setProblem).catch(setError);
-  }, [id, contestId]);
+    const qs = new URLSearchParams();
+    if (contestId) qs.set('contest_id', contestId);
+    if (uiLang === 'en') qs.set('lang', 'en');
+    const qStr = qs.toString();
+    api(`/problems/${id}${qStr ? `?${qStr}` : ''}`).then(setProblem).catch(setError);
+  }, [id, contestId, uiLang]);
   useEffect(() => { localStorage.setItem('oj_lang', lang); }, [lang]);
 
   // Load draft or template whenever problem/language changes
@@ -156,11 +160,35 @@ export default function ProblemDetailPage() {
           </Link>
         </div>
       )}
+      {/* Mobile 2-tab switcher */}
+      <div className="lg:hidden flex border-b border-slate-800 bg-slate-950 px-3 py-1.5 gap-2">
+        <button
+          type="button"
+          onClick={() => setMobileTab('statement')}
+          className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition ${
+            mobileTab === 'statement' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400'
+          }`}
+        >
+          📄 {uiLang === 'en' ? 'Problem' : 'Đề bài'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('code')}
+          className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition ${
+            mobileTab === 'code' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400'
+          }`}
+        >
+          💻 {uiLang === 'en' ? 'Code & Submit' : 'Code & Nộp bài'}
+        </button>
+      </div>
+
       <div ref={split.ref} className="flex min-h-0 flex-1 flex-col lg:flex-row">
       {/* ---------------- Left: statement ---------------- */}
-      <section className="min-h-0 overflow-y-auto border-slate-800 p-5 lg:border-r" style={{ flexBasis: `${split.pct}%` }}>
+      <section className={`min-h-0 overflow-y-auto border-slate-800 p-4 sm:p-5 lg:border-r ${mobileTab === 'statement' ? 'block' : 'hidden lg:block'}`} style={{ flexBasis: `${split.pct}%` }}>
         <div className="mb-1 font-mono text-sm text-slate-500">{problem.code}</div>
-        <h1 className="mb-2 text-2xl font-semibold text-slate-100">{problem.title}</h1>
+        <h1 className="mb-2 text-2xl font-semibold text-slate-100">
+          {uiLang === 'en' && problem.title_en ? problem.title_en : problem.title}
+        </h1>
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
           <DifficultyLabel value={problem.difficulty} />
           <span>⏱ {problem.time_limit_ms} ms</span>
@@ -170,7 +198,7 @@ export default function ProblemDetailPage() {
             : 'stdin / stdout'}</span>
           <Tags tags={problem.tags} />
         </div>
-        <Markdown>{problem.statement_md}</Markdown>
+        <Markdown>{uiLang === 'en' && problem.statement_md_en ? problem.statement_md_en : problem.statement_md}</Markdown>
 
         {samples.length > 0 && <h2 className="mt-6 mb-2 text-lg font-semibold text-slate-100">{t('pdet_samples')}</h2>}
         {samples.map((s, i) => (
@@ -194,7 +222,7 @@ export default function ProblemDetailPage() {
       <div onMouseDown={split.onMouseDown} className="hidden w-1 cursor-col-resize bg-slate-800 hover:bg-emerald-600 lg:block" />
 
       {/* ---------------- Right: IDE ---------------- */}
-      <section className="flex min-h-[600px] min-w-0 flex-1 flex-col">
+      <section className={`flex min-h-[540px] min-w-0 flex-1 flex-col ${mobileTab === 'code' ? 'flex' : 'hidden lg:flex'}`}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-3 py-2">
           <select className="input w-auto" value={lang} onChange={(e) => setLang(e.target.value)} disabled={busy}>
             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}

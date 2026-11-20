@@ -9,7 +9,7 @@ const PAGE_SIZE = 20;
 
 export default function ProblemsPage() {
   const { user } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const nav = useNavigate();
 
   const [problems, setProblems] = useState(null);
@@ -162,13 +162,13 @@ export default function ProblemsPage() {
                 <thead>
                   <tr className="bg-slate-900/90 text-slate-400">
                     <th className="w-10 text-center">✔</th>
-                    <th className="w-32 font-mono">{t('prob_col_id')}</th>
+                    <th className="w-24 sm:w-32 font-mono">{t('prob_col_id')}</th>
                     <th>{t('prob_col_name')}</th>
-                    <th>{t('prob_col_group')}</th>
-                    <th className="text-right w-20">{t('prob_col_points')}</th>
-                    <th className="text-right w-24">% AC</th>
-                    <th className="text-right w-20"># AC</th>
-                    {showTags && <th>{t('prob_col_tags')}</th>}
+                    <th className="hidden md:table-cell">{t('prob_col_group')}</th>
+                    <th className="text-right w-16 sm:w-20">{t('prob_col_points')}</th>
+                    <th className="hidden sm:table-cell text-right w-24">% AC</th>
+                    <th className="hidden sm:table-cell text-right w-20"># AC</th>
+                    {showTags && <th className="hidden lg:table-cell">{t('prob_col_tags')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -210,12 +210,12 @@ export default function ProblemsPage() {
                           to={`/problems/${p.id}`}
                           className="font-medium text-slate-100 hover:text-emerald-400 transition"
                         >
-                          {p.title}
+                          {lang === 'en' && p.title_en ? p.title_en : p.title}
                         </Link>
                       </td>
 
                       {/* Category (Nhóm / Đợt thi) */}
-                      <td className="text-xs text-slate-400">
+                      <td className="hidden md:table-cell text-xs text-slate-400">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded bg-amber-500/10 text-amber-300 px-2 py-0.5 border border-amber-500/20 font-medium">
                             {p.category || 'HSG THPT'}
@@ -234,7 +234,7 @@ export default function ProblemsPage() {
                       </td>
 
                       {/* % AC */}
-                      <td className="text-right font-mono text-xs text-slate-300">
+                      <td className="hidden sm:table-cell text-right font-mono text-xs text-slate-300">
                         <span
                           className={
                             p.ac_rate >= 50
@@ -249,13 +249,13 @@ export default function ProblemsPage() {
                       </td>
 
                       {/* # AC */}
-                      <td className="text-right font-mono text-xs text-slate-400">
+                      <td className="hidden sm:table-cell text-right font-mono text-xs text-slate-400">
                         <span className="font-semibold text-slate-300">{p.solved_count}</span>
                       </td>
 
                       {/* Tags */}
                       {showTags && (
-                        <td>
+                        <td className="hidden lg:table-cell">
                           <Tags tags={p.tags} />
                         </td>
                       )}
