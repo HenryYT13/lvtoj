@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import { useAuth } from './auth';
@@ -27,11 +27,12 @@ function AdminRoute({ children }) {
 
 export default function App() {
   const { t } = useLang();
+  const location = useLocation();
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-200">
       <Navbar />
       <main className="flex-1 flex flex-col">
-        <div className="flex-1 flex flex-col">
+        <div key={location.pathname} className="flex-1 flex flex-col animate-page-enter">
           <Routes>
             <Route path="/" element={<Navigate to="/problems" replace />} />
             <Route path="/problems" element={<ProblemsPage />} />
