@@ -1781,7 +1781,9 @@ function AdminProblems() {
 const EMPTY_PROBLEM = {
   code: '',
   title: '',
+  title_en: '',
   statement_md: '',
+  statement_md_en: '',
   difficulty: 'easy',
   tags: '',
   category: 'Lập trình cơ bản C++',
@@ -1818,12 +1820,21 @@ function ProblemEditor() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [stmtLang, setStmtLang] = useState('vi');
   const [showTestGenModal, setShowTestGenModal] = useState(false);
 
   useEffect(() => {
     if (isNew) return;
     api(`/problems/${id}`)
-      .then((p) => setForm({ ...EMPTY_PROBLEM, ...p, io_filename: p.io_filename || '' }))
+      .then((p) =>
+        setForm({
+          ...EMPTY_PROBLEM,
+          ...p,
+          title_en: p.title_en || '',
+          statement_md_en: p.statement_md_en || '',
+          io_filename: p.io_filename || '',
+        })
+      )
       .catch(setError);
     api(`/problems/${id}/tests`)
       .then(setTests)
@@ -1916,7 +1927,12 @@ function ProblemEditor() {
     setError(null);
     setMsg('');
     try {
-      const body = { ...form, io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null };
+      const body = {
+        ...form,
+        title_en: form.title_en?.trim() ? form.title_en.trim() : null,
+        statement_md_en: form.statement_md_en?.trim() ? form.statement_md_en : null,
+        io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null,
+      };
       delete body.id;
       delete body.created_at;
       delete body.samples;
@@ -1967,8 +1983,18 @@ function ProblemEditor() {
           <input className="input font-mono" value={form.code} onChange={set('code')} required />
         </Field>
         <div className="md:col-span-3">
-          <Field label="Tiêu đề bài tập">
+          <Field label="Tiêu đề bài tập (VI)">
             <input className="input" value={form.title} onChange={set('title')} required />
+          </Field>
+        </div>
+        <div className="md:col-span-4">
+          <Field label="Tiêu đề tiếng Anh (EN)" hint="(Để trống sẽ tự dịch khi tạo bài)">
+            <input
+              className="input"
+              value={form.title_en}
+              onChange={set('title_en')}
+              placeholder="Ví dụ: Sum of Two Numbers"
+            />
           </Field>
         </div>
 
@@ -2036,17 +2062,40 @@ function ProblemEditor() {
 
       {/* Statement */}
       <div className="card p-4 border border-slate-800">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-400">
-            Đề bài (Markdown + LaTeX: <code>$x^2$</code>, <code>$$\sum$$</code>)
-          </span>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-400">
+              Đề bài (Markdown + LaTeX: <code>$x^2$</code>, <code>$$\sum$$</code>)
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setStmtLang('vi')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                  stmtLang === 'vi' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                🇻🇳 Tiếng Việt
+              </button>
+              <button
+                type="button"
+                onClick={() => setStmtLang('en')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                  stmtLang === 'en' ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                🇬🇧 Tiếng Anh
+              </button>
+            </div>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1"
               onClick={() => {
-                const cleaned = sanitizeStatement(form.statement_md, form.io_filename || form.code);
-                setForm((f) => ({ ...f, statement_md: cleaned }));
+                const fieldKey = stmtLang === 'en' ? 'statement_md_en' : 'statement_md';
+                const cleaned = sanitizeStatement(form[fieldKey], form.io_filename || form.code);
+                setForm((f) => ({ ...f, [fieldKey]: cleaned }));
               }}
               title="Tự động chuẩn hóa công thức toán LaTeX, tiêu đề và thay thế placeholder tên file I/O"
             >
@@ -2059,13 +2108,18 @@ function ProblemEditor() {
         </div>
         {preview ? (
           <div className="min-h-[300px] rounded border border-slate-800 bg-slate-950 p-4">
-            <Markdown>{form.statement_md}</Markdown>
+            <Markdown>{stmtLang === 'en' ? form.statement_md_en : form.statement_md}</Markdown>
           </div>
         ) : (
           <textarea
             className="input min-h-[300px] font-mono text-xs leading-relaxed"
-            value={form.statement_md}
-            onChange={set('statement_md')}
+            value={stmtLang === 'en' ? form.statement_md_en : form.statement_md}
+            onChange={set(stmtLang === 'en' ? 'statement_md_en' : 'statement_md')}
+            placeholder={
+              stmtLang === 'en'
+                ? 'Đề bài tiếng Anh (để trống khi tạo mới sẽ tự động dịch từ bản tiếng Việt)...'
+                : ''
+            }
           />
         )}
       </div>

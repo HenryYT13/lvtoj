@@ -286,11 +286,11 @@ const vi = {
 
   // Admin
   admin_title: 'Khu vực Quản trị',
-  admin_tab_problems: 'Bài tập (Problems)',
-  admin_tab_exams: 'Đề thi (Exams)',
-  admin_tab_contests: 'Kỳ thi (Contests)',
-  admin_tab_subs: 'Bài nộp (Submissions)',
-  admin_tab_users: 'Người dùng (Users)',
+  admin_tab_problems: 'Bài tập',
+  admin_tab_exams: 'Đề thi',
+  admin_tab_contests: 'Kỳ thi',
+  admin_tab_subs: 'Bài nộp',
+  admin_tab_users: 'Người dùng',
 
   // Settings
   settings_title: 'Cài đặt tài khoản',
