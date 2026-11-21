@@ -54,7 +54,7 @@ export default function ProblemsPage() {
       if (selectedTag && !p.tags.split(',').map((t) => t.trim()).includes(selectedTag)) return false;
 
       const s = q.trim().toLowerCase();
-      if (s && !p.code.toLowerCase().includes(s) && !p.title.toLowerCase().includes(s)) return false;
+      if (s && !p.code.toLowerCase().includes(s) && !p.title.toLowerCase().includes(s) && !(p.title_en || '').toLowerCase().includes(s)) return false;
 
       const pts = p.points !== undefined ? p.points : 100;
       if (minPoints !== '' && pts < Number(minPoints)) return false;
@@ -421,7 +421,7 @@ export default function ProblemsPage() {
                     to={`/problems/${p.id}`}
                     className="font-medium text-slate-300 group-hover:text-emerald-400 transition truncate max-w-[180px]"
                   >
-                    {p.title}
+                    {lang === 'en' && p.title_en ? p.title_en : p.title}
                   </Link>
                   <span className="font-mono text-[11px] text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">
                     {p.solved_count} AC
