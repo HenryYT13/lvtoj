@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import { ALL_LANGUAGES } from '../constants/languages';
 import SubmissionModal from '../components/SubmissionModal';
 
 const POLL_MS = 5000;
@@ -159,8 +160,11 @@ export default function SubmissionsPage() {
             onChange={(e) => setFilter('language', e.target.value)}
           >
             <option value="ALL">{t('sub_all_langs')}</option>
-            <option value="cpp17">C++17</option>
-            <option value="python3">Python 3</option>
+            {ALL_LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </div>
 

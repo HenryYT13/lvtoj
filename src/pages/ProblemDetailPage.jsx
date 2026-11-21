@@ -7,36 +7,9 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { ALL_LANGUAGES, LANG_MONACO, getTemplate } from '../constants/languages';
 
-const LANGUAGES = [
-  { id: 'cpp17', label: 'C++17 (g++)', monaco: 'cpp' },
-  { id: 'python3', label: 'Python 3', monaco: 'python' },
-];
-
-const TEMPLATES = {
-  cpp17: (io) => {
-    const slug = io ? io.trim().toUpperCase() : '';
-    return `#include <bits/stdc++.h>
-using namespace std;
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-${slug ? `    freopen("${slug}.INP", "r", stdin);\n    freopen("${slug}.OUT", "w", stdout);\n` : ''}
-    long long a, b;
-    cin >> a >> b;
-    cout << a + b << "\\n";
-    return 0;
-}
-`;
-  },
-  python3: (io) => {
-    const slug = io ? io.trim().toUpperCase() : '';
-    return slug
-      ? `with open("${slug}.INP") as f:\n    data = f.read().split()\n\nresult = sum(map(int, data))\n\nwith open("${slug}.OUT", "w") as f:\n    f.write(str(result) + "\\n")\n`
-      : `import sys\ninput = sys.stdin.readline\n\na, b = map(int, input().split())\nprint(a + b)\n`;
-  },
-};
+const DEFAULT_AVAILABLE_IDS = new Set(['cpp17', 'python3', 'output_only', 'text']);
 
 const draftKey = (pid, lang) => `oj_draft_${pid}_${lang}`;
 
@@ -66,6 +39,9 @@ export default function ProblemDetailPage() {
   const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState(null);
+  const [availableLangs, setAvailableLangs] = useState(() =>
+    ALL_LANGUAGES.filter((l) => DEFAULT_AVAILABLE_IDS.has(l.id))
+  );
   const [lang, setLang] = useState(() => localStorage.getItem('oj_lang') || 'cpp17');
   const [code, setCode] = useState('');
   const [phase, setPhase] = useState(null); // null | running
@@ -83,12 +59,32 @@ export default function ProblemDetailPage() {
     const qStr = qs.toString();
     api(`/problems/${id}${qStr ? `?${qStr}` : ''}`).then(setProblem).catch(setError);
   }, [id, contestId, uiLang]);
+
+  useEffect(() => {
+    api('/submissions/languages')
+      .then((res) => {
+        const items = (res?.languages || []).filter((l) => l.available);
+        if (items.length > 0) {
+          const mapped = items.map((l) => ({
+            id: l.id,
+            label: l.display_name || l.id,
+            monaco: l.monaco || LANG_MONACO[l.id] || 'plaintext',
+            mode: l.mode,
+            version: l.version,
+          }));
+          setAvailableLangs(mapped);
+          setLang((cur) => (mapped.some((m) => m.id === cur) ? cur : mapped[0].id));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => { localStorage.setItem('oj_lang', lang); }, [lang]);
 
   // Load draft or template whenever problem/language changes
   useEffect(() => {
     if (!problem) return;
-    setCode(localStorage.getItem(draftKey(problem.id, lang)) ?? TEMPLATES[lang](problem.io_filename));
+    setCode(localStorage.getItem(draftKey(problem.id, lang)) ?? getTemplate(lang, problem.io_filename));
   }, [problem, lang]);
 
   const onCodeChange = (v) => { setCode(v ?? ''); if (problem) localStorage.setItem(draftKey(problem.id, lang), v ?? ''); };
@@ -225,17 +221,17 @@ export default function ProblemDetailPage() {
       <section className={`flex min-h-[540px] min-w-0 flex-1 flex-col ${mobileTab === 'code' ? 'flex' : 'hidden lg:flex'}`}>
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-3 py-2">
           <select className="input w-auto" value={lang} onChange={(e) => setLang(e.target.value)} disabled={busy}>
-            {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+            {availableLangs.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
-            onClick={() => { if (confirm(t('pdet_reset_confirm'))) onCodeChange(TEMPLATES[lang](problem.io_filename)); }}>↺</button>
+            onClick={() => { if (confirm(t('pdet_reset_confirm'))) onCodeChange(getTemplate(lang, problem.io_filename)); }}>↺</button>
           <span className="flex items-center gap-1.5 text-xs text-slate-400">
             <span className="text-emerald-400">● Docker Judge</span>
           </span>
           <div className="ml-auto flex gap-2">
             <button
               className="btn-secondary"
-              disabled={busy || isTempLocked || !samples.length}
+              disabled={busy || isTempLocked || !samples.length || lang === 'text'}
               title={isTempLocked ? t('pdet_temp_locked', { time: fmtTime(user.locked_until) }) : ''}
               onClick={() => runJudge('sample')}
             >
@@ -264,7 +260,7 @@ export default function ProblemDetailPage() {
         <div className="min-h-[300px] flex-1">
           <Editor
             theme={theme === 'white' ? 'light' : 'vs-dark'}
-            language={LANGUAGES.find((l) => l.id === lang)?.monaco}
+            language={LANG_MONACO[lang] || 'plaintext'}
             value={code}
             onChange={onCodeChange}
             options={{ fontSize: 14, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true, tabSize: 4 }}
@@ -326,7 +322,7 @@ export default function ProblemDetailPage() {
           )}
           {!phase && !summary && !tests.length && !error && (
             <p className="text-xs text-slate-500">
-              {t('pdet_wasm_note', { lang: LANGUAGES.find((l) => l.id === lang)?.label, limit: effLimit })}
+              {t('pdet_wasm_note', { lang: availableLangs.find((l) => l.id === lang)?.label || lang, limit: effLimit })}
             </p>
           )}
         </div>
