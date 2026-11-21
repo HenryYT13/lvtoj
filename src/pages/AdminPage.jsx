@@ -1006,7 +1006,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             {
               code: cleanCode,
               title: prob.title,
+              title_en: prob.title_en || undefined,
               statement_md: sanitizeStatement(prob.markdown, cleanIo),
+              statement_md_en: prob.markdown_en ? sanitizeStatement(prob.markdown_en, cleanIo) : undefined,
               category: exCategory,
               year: exYear,
               tags: `${exYear}, ${exOrg}, ${exCategory}`,
@@ -1056,7 +1058,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         return {
           code: cleanCode,
           title: p.title,
+          title_en: p.title_en || undefined,
           statement_md: sanitizeStatement(p.markdown, cleanIo),
+          statement_md_en: p.markdown_en ? sanitizeStatement(p.markdown_en, cleanIo) : undefined,
           category: exCategory,
           year: exYear,
           tags: `${exYear}, ${exOrg}, ${exCategory}`,
