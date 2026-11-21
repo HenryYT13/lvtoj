@@ -14,8 +14,15 @@ try {
   // Ignore storage errors in restricted contexts
 }
 
-export const getToken = () => localStorage.getItem('oj_token');
-export const setToken = (t) => (t ? localStorage.setItem('oj_token', t) : localStorage.removeItem('oj_token'));
+// Clear any legacy persistent token so shared/cloned browser profiles cannot reuse old logins
+try {
+  localStorage.removeItem('oj_token');
+} catch {
+  // Ignore
+}
+
+export const getToken = () => sessionStorage.getItem('oj_token');
+export const setToken = (t) => (t ? sessionStorage.setItem('oj_token', t) : sessionStorage.removeItem('oj_token'));
 
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
