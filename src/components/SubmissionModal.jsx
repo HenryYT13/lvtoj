@@ -6,7 +6,6 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from './ui';
-import { LANG_MONACO } from '../constants/languages';
 
 export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
   const { user } = useAuth();
@@ -175,13 +174,13 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
           {s && (
             <div className="card border border-slate-800 rounded-lg overflow-hidden shadow-inner">
               <div className="bg-slate-950 px-3 py-1.5 border-b border-slate-800/80 text-[11px] font-mono text-slate-400 flex items-center justify-between">
-                <span>MÃ NGUỒN ({LANG_LABEL[s.language] || s.language})</span>
+                <span>MÃ NGUỒN ({s.language === 'cpp17' ? 'C++17' : 'Python 3'})</span>
                 <span className="text-slate-500">{s.source_code?.split('\n').length || 0} dòng</span>
               </div>
               <Editor
                 height="480px"
                 theme={theme === 'white' ? 'light' : 'vs-dark'}
-                language={LANG_MONACO[s.language] || 'plaintext'}
+                language={s.language === 'cpp17' ? 'cpp' : 'python'}
                 value={s.source_code}
                 options={{
                   readOnly: true,
