@@ -159,7 +159,10 @@ export default function SubmissionsPage() {
             onChange={(e) => setFilter('language', e.target.value)}
           >
             <option value="ALL">{t('sub_all_langs')}</option>
+            <option value="cpp14">C++14</option>
             <option value="cpp17">C++17</option>
+            <option value="cpp20">C++20</option>
+            <option value="cpp26">C++26</option>
             <option value="python3">Python 3</option>
           </select>
         </div>

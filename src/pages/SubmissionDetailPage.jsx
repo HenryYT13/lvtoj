@@ -5,7 +5,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
-import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime, isCppLanguage } from '../components/ui';
 
 export default function SubmissionDetailPage() {
   const { id } = useParams();
@@ -89,7 +89,7 @@ export default function SubmissionDetailPage() {
       <div className="card min-h-[450px] flex-1 overflow-hidden border border-slate-800 rounded-lg shadow-xl">
         <Editor
           theme={theme === 'white' ? 'light' : 'vs-dark'}
-          language={s.language === 'cpp17' ? 'cpp' : 'python'}
+          language={isCppLanguage(s.language) ? 'cpp' : 'python'}
           value={s.source_code}
           options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false }}
         />

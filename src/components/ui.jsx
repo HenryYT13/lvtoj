@@ -120,4 +120,11 @@ export const fmtTime = (iso) => {
   const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
   return d.toLocaleString('vi-VN', { hour12: false });
 };
-export const LANG_LABEL = { cpp17: 'C++17', python3: 'Python 3' };
+export const LANG_LABEL = {
+  cpp14: 'C++14',
+  cpp17: 'C++17',
+  cpp20: 'C++20',
+  cpp26: 'C++26',
+  python3: 'Python 3',
+};
+export const isCppLanguage = (lang) => typeof lang === 'string' && lang.startsWith('cpp');

@@ -9,14 +9,16 @@ import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
 
 const LANGUAGES = [
-  { id: 'cpp17', label: 'C++17 (g++)', monaco: 'cpp' },
+  { id: 'cpp14', label: 'C++14', monaco: 'cpp' },
+  { id: 'cpp17', label: 'C++17', monaco: 'cpp' },
+  { id: 'cpp20', label: 'C++20', monaco: 'cpp' },
+  { id: 'cpp26', label: 'C++26', monaco: 'cpp' },
   { id: 'python3', label: 'Python 3', monaco: 'python' },
 ];
 
-const TEMPLATES = {
-  cpp17: (io) => {
-    const slug = io ? io.trim().toUpperCase() : '';
-    return `#include <bits/stdc++.h>
+const cppTemplate = (io) => {
+  const slug = io ? io.trim().toUpperCase() : '';
+  return `#include <bits/stdc++.h>
 using namespace std;
 
 int main() {
@@ -29,7 +31,13 @@ ${slug ? `    freopen("${slug}.INP", "r", stdin);\n    freopen("${slug}.OUT", "w
     return 0;
 }
 `;
-  },
+};
+
+const TEMPLATES = {
+  cpp14: cppTemplate,
+  cpp17: cppTemplate,
+  cpp20: cppTemplate,
+  cpp26: cppTemplate,
   python3: (io) => {
     const slug = io ? io.trim().toUpperCase() : '';
     return slug
@@ -66,7 +74,10 @@ export default function ProblemDetailPage() {
   const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState(null);
-  const [lang, setLang] = useState(() => localStorage.getItem('oj_lang') || 'cpp17');
+  const [lang, setLang] = useState(() => {
+    const saved = localStorage.getItem('oj_lang');
+    return LANGUAGES.some((l) => l.id === saved) ? saved : 'cpp17';
+  });
   const [code, setCode] = useState('');
   const [phase, setPhase] = useState(null); // null | running
   const [mode, setMode] = useState(null);   // 'sample' | 'submit'
@@ -88,7 +99,7 @@ export default function ProblemDetailPage() {
   // Load draft or template whenever problem/language changes
   useEffect(() => {
     if (!problem) return;
-    setCode(localStorage.getItem(draftKey(problem.id, lang)) ?? TEMPLATES[lang](problem.io_filename));
+    setCode(localStorage.getItem(draftKey(problem.id, lang)) ?? (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename));
   }, [problem, lang]);
 
   const onCodeChange = (v) => { setCode(v ?? ''); if (problem) localStorage.setItem(draftKey(problem.id, lang), v ?? ''); };
