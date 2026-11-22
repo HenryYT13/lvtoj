@@ -189,14 +189,14 @@ export default function SubmissionsPage() {
           <thead>
             <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
               <th className="w-16">#</th>
-              <th>{t('sub_col_time')}</th>
+              <th className="hidden md:table-cell">{t('sub_col_time')}</th>
               <th>{t('sub_col_user')}</th>
               <th>{t('sub_col_prob')}</th>
-              <th>{t('sub_col_lang')}</th>
+              <th className="hidden sm:table-cell">{t('sub_col_lang')}</th>
               <th>{t('sub_col_verdict')}</th>
-              <th className="text-right">{t('sub_col_test')}</th>
-              <th className="text-right">{t('sub_col_exec')}</th>
-              <th className="text-center w-28">{t('sub_col_actions')}</th>
+              <th className="hidden sm:table-cell text-right">{t('sub_col_test')}</th>
+              <th className="hidden md:table-cell text-right">{t('sub_col_exec')}</th>
+              <th className="text-center w-20 sm:w-28">{t('sub_col_actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -227,7 +227,7 @@ export default function SubmissionsPage() {
                 </td>
 
                 {/* When */}
-                <td className="whitespace-nowrap text-xs text-slate-400 font-mono">
+                <td className="hidden md:table-cell whitespace-nowrap text-xs text-slate-400 font-mono">
                   {fmtTime(s.created_at)}
                 </td>
 
@@ -255,7 +255,7 @@ export default function SubmissionsPage() {
                 </td>
 
                 {/* Language */}
-                <td className="text-xs font-mono text-slate-400">
+                <td className="hidden sm:table-cell text-xs font-mono text-slate-400">
                   {LANG_LABEL[s.language] || s.language}
                 </td>
 
@@ -265,7 +265,7 @@ export default function SubmissionsPage() {
                 </td>
 
                 {/* Tests passed */}
-                <td className="text-right font-mono text-xs text-slate-400">
+                <td className="hidden sm:table-cell text-right font-mono text-xs text-slate-400">
                   <span
                     className={
                       s.passed_tests === s.total_tests && s.total_tests > 0
@@ -278,7 +278,7 @@ export default function SubmissionsPage() {
                 </td>
 
                 {/* Execution time */}
-                <td className="text-right font-mono text-xs text-slate-400">
+                <td className="hidden md:table-cell text-right font-mono text-xs text-slate-400">
                   {s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}
                 </td>
 

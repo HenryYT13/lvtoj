@@ -131,6 +131,10 @@ export default function Navbar() {
               {t('nav_leaderboard')}
             </NavLink>
 
+            <NavLink to="/users" className={linkCls}>
+              {t('nav_users')}
+            </NavLink>
+
             <NavLink to="/playground" className={linkCls}>
               {t('nav_playground')}
             </NavLink>
@@ -171,7 +175,7 @@ export default function Navbar() {
                       {displayLabel.slice(0, 2).toUpperCase()}
                     </div>
                   )}
-                  <span className="font-semibold max-w-[140px] truncate">{displayLabel}</span>
+                  <span className="font-semibold max-w-[76px] sm:max-w-[140px] truncate">{displayLabel}</span>
                   {user.role === 'admin' && (
                     <span className="hidden sm:inline rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-mono text-amber-300 border border-amber-500/30">
                       admin
@@ -328,7 +332,7 @@ export default function Navbar() {
 
         {/* Mobile Slide-down Navigation Drawer */}
         {mobileOpen && (
-          <div className="md:hidden border-t border-slate-800 bg-slate-950 px-3 py-3 space-y-1 animate-fade-in-up">
+          <div className="md:hidden border-t border-slate-800 bg-slate-950 px-3 py-3 space-y-1 animate-fade-in-up max-h-[calc(100vh-4rem)] overflow-y-auto">
             <NavLink to="/problems" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
               📘 {t('nav_problems')}
             </NavLink>
@@ -343,6 +347,9 @@ export default function Navbar() {
             </NavLink>
             <NavLink to="/leaderboard" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
               🏆 {t('nav_leaderboard')}
+            </NavLink>
+            <NavLink to="/users" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              👥 {t('nav_users')}
             </NavLink>
             <NavLink to="/playground" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
               💻 {t('nav_playground')}

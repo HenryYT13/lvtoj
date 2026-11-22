@@ -328,6 +328,20 @@ const en = {
   pg_time: 'Time',
   pg_memory: 'Memory',
   pg_truncated: 'Output was truncated because it exceeded the maximum allowed size.',
+
+  // Users directory
+  nav_users: 'Members',
+  users_title: 'Members',
+  users_subtitle: 'Active members on LVTOJ.',
+  users_total: 'Total: {count} members',
+  users_search_placeholder: 'Search by display name or @username...',
+  users_filter_all: 'All members',
+  users_col_member: 'Member',
+  users_col_role: 'Role',
+  users_col_solved: 'Solved',
+  users_col_subs: 'Submissions',
+  users_role_member: 'Member',
+  users_empty: 'No matching members found.',
 };
 
 export default en;

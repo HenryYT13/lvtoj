@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -17,8 +18,8 @@ export default function AdminPage() {
   const { t } = useLang();
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <div className="mb-4 flex items-center gap-2 border-b border-slate-800 pb-3">
-        <h1 className="mr-4 text-xl font-bold text-slate-100">{t('admin_title')}</h1>
+      <div className="mb-4 flex items-center gap-2 overflow-x-auto border-b border-slate-800 pb-3 whitespace-nowrap">
+        <h1 className="mr-4 text-xl font-bold text-slate-100 shrink-0">{t('admin_title')}</h1>
         <NavLink end to="/admin" className={tabCls}>
           {t('admin_tab_problems')}
         </NavLink>
@@ -1162,20 +1163,29 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
   const totalProblemCount = exams.reduce((sum, e) => sum + (e.problems?.length || 0), 0);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-4 backdrop-blur-sm overflow-hidden">
-      <div className="card w-full max-w-5xl border border-slate-700 bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3 h-[92vh] max-h-[94vh] flex flex-col overflow-hidden">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto">
+      <div
+        className={`card w-full max-w-5xl border border-slate-700 bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3 flex flex-col overflow-hidden ${
+          exams.length > 0 ? 'h-[92vh] max-h-[94vh]' : 'max-h-[90vh]'
+        }`}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-2.5">
+          <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
               <span>📄</span> Tách đề thi PDF / DOCX ➔ Tự động sinh test & Nạp bộ đề thi
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
               Hỗ trợ kéo thả <strong>nhiều file PDF hoặc Word (.docx)</strong> cùng lúc. Hệ thống tự động tách từng bài, chuẩn hóa LaTeX, sinh 40 test và cho phép kiểm tra trước khi nạp vào Thư viện đề thi.
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white text-lg font-bold leading-none"
+            aria-label="Đóng"
+          >
             ✕
           </button>
         </div>
@@ -1641,7 +1651,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           initialTests={activeProb?.tests}
         />
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

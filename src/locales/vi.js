@@ -328,6 +328,20 @@ const vi = {
   pg_time: 'Thời gian',
   pg_memory: 'Bộ nhớ',
   pg_truncated: 'Đầu ra đã bị cắt bớt do vượt quá giới hạn dung lượng cho phép.',
+
+  // Users directory
+  nav_users: 'Thành viên',
+  users_title: 'Danh sách thành viên',
+  users_subtitle: 'Các tài khoản đang hoạt động trên LVTOJ.',
+  users_total: 'Tổng: {count} thành viên',
+  users_search_placeholder: 'Tìm theo tên hiển thị hoặc @username...',
+  users_filter_all: 'Tất cả thành viên',
+  users_col_member: 'Thành viên',
+  users_col_role: 'Vai trò',
+  users_col_solved: 'Bài AC',
+  users_col_subs: 'Lần nộp',
+  users_role_member: 'Thành viên',
+  users_empty: 'Không tìm thấy thành viên nào phù hợp.',
 };
 
 export default vi;
