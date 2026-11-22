@@ -86,6 +86,21 @@ export default function ProblemDetailPage() {
   const [expanded, setExpanded] = useState(null);
   const [mobileTab, setMobileTab] = useState('statement'); // 'statement' | 'code'
   const split = useSplitter(50);
+  const editorRef = useRef(null);
+
+  const placeCursorInTemplate = useCallback((text) => {
+    const ed = editorRef.current;
+    if (!ed || typeof text !== 'string') return;
+    const lines = text.split('\n');
+    const retIdx = lines.findIndex((l) => l.trim() === 'return 0;');
+    if (retIdx >= 2) {
+      const targetLine = retIdx - 1; // 1-based line 2 lines above `return 0;`
+      requestAnimationFrame(() => {
+        ed.setPosition({ lineNumber: targetLine, column: 5 });
+        ed.focus();
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const qs = new URLSearchParams();
@@ -99,8 +114,11 @@ export default function ProblemDetailPage() {
   // Load draft or template whenever problem/language changes
   useEffect(() => {
     if (!problem) return;
-    setCode(localStorage.getItem(draftKey(problem.id, lang)) ?? (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename));
-  }, [problem, lang]);
+    const draft = localStorage.getItem(draftKey(problem.id, lang));
+    const initial = draft ?? (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename);
+    setCode(initial);
+    if (draft === null) placeCursorInTemplate(initial);
+  }, [problem, lang, placeCursorInTemplate]);
 
   const onCodeChange = (v) => { setCode(v ?? ''); if (problem) localStorage.setItem(draftKey(problem.id, lang), v ?? ''); };
 
@@ -239,7 +257,13 @@ export default function ProblemDetailPage() {
             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
-            onClick={() => { if (confirm(t('pdet_reset_confirm'))) onCodeChange(TEMPLATES[lang](problem.io_filename)); }}>↺</button>
+            onClick={() => {
+              if (confirm(t('pdet_reset_confirm'))) {
+                const tpl = (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename);
+                onCodeChange(tpl);
+                placeCursorInTemplate(tpl);
+              }
+            }}>↺</button>
           <span className="flex items-center gap-1.5 text-xs text-slate-400">
             <span className="text-emerald-400">● Docker Judge</span>
           </span>
@@ -278,6 +302,12 @@ export default function ProblemDetailPage() {
             language={LANGUAGES.find((l) => l.id === lang)?.monaco}
             value={code}
             onChange={onCodeChange}
+            onMount={(editor) => {
+              editorRef.current = editor;
+              if (problem && localStorage.getItem(draftKey(problem.id, lang)) === null) {
+                placeCursorInTemplate(editor.getValue());
+              }
+            }}
             options={{ fontSize: 14, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true, tabSize: 4 }}
             loading={<Spinner />}
           />
