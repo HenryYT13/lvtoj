@@ -1789,6 +1789,7 @@ function AdminProblems() {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 }
@@ -2366,6 +2367,7 @@ function AdminContests() {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 }
@@ -2814,6 +2816,7 @@ function AdminExams() {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 }
@@ -3185,6 +3188,7 @@ function ExamEditor() {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 }
@@ -3211,6 +3215,9 @@ function AdminUsers() {
       setError(e);
     }
   };
+
+  const [resetPwdInfo, setResetPwdInfo] = useState(null);
+  const [copiedPwd, setCopiedPwd] = useState(false);
 
   const pendingCount = users?.filter((u) => !u.is_approved).length || 0;
 
@@ -3424,9 +3431,17 @@ function AdminUsers() {
                     )}
                     <button
                       className="btn-secondary text-xs px-2.5 py-1"
-                      onClick={() => {
-                        const p = prompt(`Mật khẩu mới cho ${u.username} (ít nhất 6 ký tự):`);
-                        if (p) act(() => api(`/users/${u.id}`, { method: 'PATCH', body: { password: p } }));
+                      onClick={async () => {
+                        if (!confirm(`Tạo mật khẩu ngẫu nhiên 32 ký tự mới cho ${u.username}?`)) return;
+                        setError(null);
+                        try {
+                          const res = await api(`/users/${u.id}/reset-password`, { method: 'POST' });
+                          setCopiedPwd(false);
+                          setResetPwdInfo(res);
+                          load();
+                        } catch (e) {
+                          setError(e);
+                        }
                       }}
                     >
                       Đổi pass
@@ -3446,6 +3461,53 @@ function AdminUsers() {
           </tbody>
         </table>
       </div>
+
+      {resetPwdInfo &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <div className="card w-full max-w-md border border-emerald-500/40 bg-slate-900 p-5 shadow-2xl space-y-4 animate-scale-in">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-2.5">
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">🔑 Mật khẩu tạm thời (32 ký tự)</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Đã đặt lại mật khẩu cho <strong className="text-emerald-400">@{resetPwdInfo.username}</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResetPwdInfo(null)}
+                  className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white font-bold leading-none"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="rounded-md border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-emerald-300 break-all select-all">
+                {resetPwdInfo.temporary_password}
+              </div>
+              <p className="text-xs text-amber-300">
+                ⏳ Khi người dùng đăng nhập bằng mật khẩu này, hệ thống sẽ bắt buộc họ phải đổi sang mật khẩu mới.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(resetPwdInfo.temporary_password);
+                      setCopiedPwd(true);
+                    } catch {}
+                  }}
+                >
+                  {copiedPwd ? '✓ Đã sao chép' : '📋 Sao chép mật khẩu'}
+                </button>
+                <button type="button" className="btn-primary text-xs" onClick={() => setResetPwdInfo(null)}>
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
