@@ -302,6 +302,32 @@ const vi = {
   settings_google_unlinked_ok: 'Đã huỷ liên kết tài khoản Google.',
   settings_google_linked_ok: 'Liên kết tài khoản Google thành công!',
   settings_google_not_configured: 'Máy chủ chưa cấu hình GOOGLE_CLIENT_ID. Liên hệ Quản trị viên để kích hoạt đăng nhập Google.',
+
+  // Code Playground
+  nav_playground: 'Code Playground',
+  pg_title: 'Code Playground',
+  pg_subtitle: 'Viết, biên dịch và chạy thử mã nguồn trực tiếp trong Docker Sandbox với dữ liệu đầu vào tuỳ chỉnh.',
+  pg_run: 'Chạy code',
+  pg_running: 'Đang chạy...',
+  pg_reset: 'Đặt lại',
+  pg_reset_confirm: 'Khôi phục code mẫu? Mọi thay đổi hiện tại trong trình soạn thảo sẽ bị thay thế.',
+  pg_tab_input: 'Đầu vào (stdin)',
+  pg_tab_output: 'Đầu ra (stdout)',
+  pg_tab_errors: 'Lỗi & Biên dịch',
+  pg_stdin_placeholder: 'Nhập dữ liệu đầu vào (stdin) tại đây...',
+  pg_output_empty: 'Chưa có kết quả đầu ra. Nhấn Chạy code (Ctrl/Cmd + Enter) để thực thi.',
+  pg_errors_empty: 'Không có lỗi biên dịch hay lỗi thực thi.',
+  pg_status_ready: 'Sẵn sàng',
+  pg_status_running: 'Đang thực thi...',
+  pg_status_ok: 'Thành công',
+  pg_status_ce: 'Lỗi biên dịch (CE)',
+  pg_status_re: 'Lỗi thực thi (RE)',
+  pg_status_tle: 'Quá thời gian (TLE)',
+  pg_status_mle: 'Quá bộ nhớ (MLE)',
+  pg_exit_code: 'Mã thoát',
+  pg_time: 'Thời gian',
+  pg_memory: 'Bộ nhớ',
+  pg_truncated: 'Đầu ra đã bị cắt bớt do vượt quá giới hạn dung lượng cho phép.',
 };
 
 export default vi;

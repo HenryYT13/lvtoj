@@ -131,6 +131,10 @@ export default function Navbar() {
               {t('nav_leaderboard')}
             </NavLink>
 
+            <NavLink to="/playground" className={linkCls}>
+              {t('nav_playground')}
+            </NavLink>
+
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink
                 to="/dt-lvt"
@@ -339,6 +343,9 @@ export default function Navbar() {
             </NavLink>
             <NavLink to="/leaderboard" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
               🏆 {t('nav_leaderboard')}
+            </NavLink>
+            <NavLink to="/playground" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              💻 {t('nav_playground')}
             </NavLink>
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink to="/dt-lvt" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-600/30 text-indigo-300 font-semibold' : 'text-indigo-300'}`}>

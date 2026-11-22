@@ -302,6 +302,32 @@ const en = {
   settings_google_unlinked_ok: 'Google account unlinked.',
   settings_google_linked_ok: 'Google account linked successfully!',
   settings_google_not_configured: 'GOOGLE_CLIENT_ID is not configured on the server yet. Contact an Administrator to enable Google Sign-In.',
+
+  // Code Playground
+  nav_playground: 'Code Playground',
+  pg_title: 'Code Playground',
+  pg_subtitle: 'Write, compile, and run code directly inside the Docker Sandbox with custom standard input.',
+  pg_run: 'Run Code',
+  pg_running: 'Running...',
+  pg_reset: 'Reset',
+  pg_reset_confirm: 'Reset editor to default template? Current changes will be lost.',
+  pg_tab_input: 'Input (stdin)',
+  pg_tab_output: 'Output (stdout)',
+  pg_tab_errors: 'Errors & Diagnostics',
+  pg_stdin_placeholder: 'Enter custom stdin here...',
+  pg_output_empty: 'No output yet. Press Run Code (Ctrl/Cmd + Enter) to execute.',
+  pg_errors_empty: 'No compilation or runtime errors.',
+  pg_status_ready: 'Ready',
+  pg_status_running: 'Running...',
+  pg_status_ok: 'Success',
+  pg_status_ce: 'Compile Error',
+  pg_status_re: 'Runtime Error',
+  pg_status_tle: 'Time Limit Exceeded',
+  pg_status_mle: 'Memory Limit Exceeded',
+  pg_exit_code: 'Exit Code',
+  pg_time: 'Time',
+  pg_memory: 'Memory',
+  pg_truncated: 'Output was truncated because it exceeded the maximum allowed size.',
 };
 
 export default en;

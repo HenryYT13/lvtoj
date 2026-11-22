@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import Editor from '@monaco-editor/react';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { useLang } from '../i18n';
+import { useTheme } from '../theme';
+import { CopyButton, ErrorBox, Spinner } from '../components/ui';
+
+const DEFAULT_LANGS = [
+  { id: 'cpp14', label: 'C++14', flag: '-std=c++14', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp17', label: 'C++17', flag: '-std=c++17', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp20', label: 'C++20', flag: '-std=c++20', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp26', label: 'C++26', flag: '-std=c++26', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'python3', label: 'Python 3', flag: '', filename: 'main.py', monaco: 'python', compiler_version: '' },
+];
+
+const CPP_DEFAULT = `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    cout.tie(nullptr);
+
+    string name;
+    if (getline(cin, name) && !name.empty()) {
+        cout << "Hello, " << name << "!\\n";
+    } else {
+        cout << "Hello, LVT OJ!\\n";
+    }
+    return 0;
+}
+`;
+
+const PY_DEFAULT = `import sys
+
+data = sys.stdin.read().strip()
+if data:
+    print(f"Hello, {data}!")
+else:
+    print("Hello, LVT OJ!")
+`;
+
+const getTemplate = (langId) => (langId === 'python3' ? PY_DEFAULT : CPP_DEFAULT);
+const codeKey = (langId) => `oj_playground_code_${langId}`;
+const STDIN_KEY = 'oj_playground_stdin';
+const FONT_KEY = 'oj_playground_fontsize';
+
+const STATUS_BADGE = {
+  READY: 'border-slate-700 bg-slate-800/70 text-slate-300',
+  RUNNING: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  OK: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  CE: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+  RE: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  TLE: 'border-orange-500/40 bg-orange-500/15 text-orange-300',
+  MLE: 'border-purple-500/40 bg-purple-500/15 text-purple-300',
+};
+
+function useSplitter(initial = 60) {
+  const [pct, setPct] = useState(initial);
+  const ref = useRef(null);
+  const onMouseDown = (e) => {
+    e.preventDefault();
+    const move = (ev) => {
+      if (!ref.current) return;
+      const r = ref.current.getBoundingClientRect();
+      setPct(Math.min(78, Math.max(30, ((ev.clientX - r.left) / r.width) * 100)));
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      document.body.style.cursor = '';
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    document.body.style.cursor = 'col-resize';
+  };
+  return { pct, ref, onMouseDown };
+}
+
+export default function PlaygroundPage() {
+  const { user, loading: authLoading } = useAuth();
+  const { t } = useLang();
+  const { theme } = useTheme();
+  const split = useSplitter(60);
+
+  const [languages, setLanguages] = useState(DEFAULT_LANGS);
+  const [judgeAvailable, setJudgeAvailable] = useState(true);
+  const [lang, setLang] = useState(() => {
+    const saved = localStorage.getItem('oj_lang');
+    return DEFAULT_LANGS.some((l) => l.id === saved) ? saved : 'cpp17';
+  });
+  const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem(FONT_KEY)) || 14);
+  const [code, setCode] = useState(() => localStorage.getItem(codeKey(lang)) ?? getTemplate(lang));
+  const [stdin, setStdin] = useState(() => localStorage.getItem(STDIN_KEY) ?? '');
+  const [ioTab, setIoTab] = useState('input'); // 'input' | 'output' | 'errors'
+
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const runRef = useRef(null);
+
+  useEffect(() => {
+    api('/playground/languages')
+      .then((res) => {
+        if (Array.isArray(res?.languages) && res.languages.length) {
+          setLanguages(res.languages);
+        }
+        if (typeof res?.judge_available === 'boolean') {
+          setJudgeAvailable(res.judge_available);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('oj_lang', lang);
+    setCode(localStorage.getItem(codeKey(lang)) ?? getTemplate(lang));
+  }, [lang]);
+
+  useEffect(() => {
+    localStorage.setItem(FONT_KEY, String(fontSize));
+  }, [fontSize]);
+
+  const onCodeChange = (val) => {
+    const v = val ?? '';
+    setCode(v);
+    localStorage.setItem(codeKey(lang), v);
+  };
+
+  const onStdinChange = (val) => {
+    setStdin(val);
+    localStorage.setItem(STDIN_KEY, val);
+  };
+
+  const showToast = useCallback((text, ok = true) => {
+    setToast({ text, ok });
+    setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const handleRun = useCallback(async () => {
+    if (running || !code.trim()) return;
+    setRunning(true);
+    setError(null);
+    try {
+      const res = await api('/playground/run', {
+        method: 'POST',
+        body: {
+          language: lang,
+          source_code: code,
+          stdin,
+          time_limit_ms: 2000,
+          memory_limit_mb: 256,
+        },
+      });
+      setResult(res);
+      if (res.status === 'CE' || res.status === 'RE' || res.status === 'MLE' || res.stderr) {
+        setIoTab(res.status === 'OK' && res.stdout ? 'output' : 'errors');
+      } else {
+        setIoTab('output');
+      }
+      const statusLabel = {
+        OK: t('pg_status_ok'),
+        CE: t('pg_status_ce'),
+        RE: t('pg_status_re'),
+        TLE: t('pg_status_tle'),
+        MLE: t('pg_status_mle'),
+      }[res.status] || res.status;
+      showToast(`${statusLabel} · ${res.execution_time_ms} ms`, res.status === 'OK');
+    } catch (e) {
+      setError(e);
+      setIoTab('errors');
+      showToast(e.message || 'Execution failed', false);
+    } finally {
+      setRunning(false);
+    }
+  }, [running, code, lang, stdin, t, showToast]);
+
+  useEffect(() => {
+    runRef.current = handleRun;
+  }, [handleRun]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  if (authLoading) return <div className="p-10 text-center"><Spinner /></div>;
+  if (!user) return <Navigate to="/login" replace />;
+
+  const curLang = languages.find((l) => l.id === lang) || DEFAULT_LANGS[1];
+  const statusKey = running ? 'RUNNING' : (result?.status || 'READY');
+  const statusText = {
+    READY: t('pg_status_ready'),
+    RUNNING: t('pg_status_running'),
+    OK: t('pg_status_ok'),
+    CE: t('pg_status_ce'),
+    RE: t('pg_status_re'),
+    TLE: t('pg_status_tle'),
+    MLE: t('pg_status_mle'),
+  }[statusKey] || statusKey;
+
+  const hasErrors = Boolean(
+    error ||
+    result?.compile_output?.trim() ||
+    result?.stderr?.trim() ||
+    (result && result.status !== 'OK')
+  );
+
+  const handleReset = () => {
+    const tpl = getTemplate(lang);
+    if (code !== tpl && !window.confirm(t('pg_reset_confirm'))) return;
+    onCodeChange(tpl);
+    setResult(null);
+    setError(null);
+  };
+
+  return (
+    <div className="flex flex-1 flex-col lg:h-[calc(100vh-3.5rem)] animate-fade-in-up">
+      {/* Header */}
+      <div className="border-b border-slate-800 bg-slate-950/80 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <Link to="/problems" className="hover:text-emerald-400 transition">LVT Judge</Link>
+              <span>/</span>
+              <span className="text-slate-200 font-medium">{t('pg_title')}</span>
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-lg font-bold text-slate-100">{t('pg_title')}</h1>
+              <span className="text-xs text-slate-400 hidden sm:inline">— {t('pg_subtitle')}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!judgeAvailable && (
+              <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300">
+                Docker Judge Offline
+              </span>
+            )}
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_BADGE[statusKey] || STATUS_BADGE.READY}`}>
+              {running && <Spinner className="h-3 w-3" />}
+              <span>{statusText}</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Editor Toolbar */}
+      <div className="border-b border-slate-800 bg-slate-900/50 px-4 py-2">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2">
+          <select
+            className="input w-auto text-xs font-semibold"
+            value={lang}
+            disabled={running}
+            onChange={(e) => setLang(e.target.value)}
+          >
+            {languages.map((l) => (
+              <option key={l.id} value={l.id}>{l.label}</option>
+            ))}
+          </select>
+
+          <span className="rounded border border-slate-800 bg-slate-950 px-2 py-1 font-mono text-xs text-emerald-400">
+            {curLang.filename}
+          </span>
+
+          {(curLang.compiler_version || curLang.flag) && (
+            <span className="hidden md:inline-block rounded border border-slate-800 bg-slate-950/70 px-2 py-1 font-mono text-[11px] text-slate-400">
+              {curLang.compiler_version || `g++ ${curLang.flag}`}
+            </span>
+          )}
+
+          <div className="flex items-center gap-1 rounded border border-slate-800 bg-slate-950/70 px-2 py-0.5 text-xs text-slate-400">
+            <span>Aa</span>
+            <select
+              className="bg-transparent text-xs text-slate-200 outline-none"
+              value={fontSize}
+              onChange={(e) => setFontSize(Number(e.target.value))}
+              aria-label="Font size"
+            >
+              {[12, 13, 14, 15, 16, 18].map((sz) => (
+                <option key={sz} value={sz} className="bg-slate-900">{sz}px</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary text-xs"
+              disabled={running}
+              onClick={handleReset}
+            >
+              ↺ {t('pg_reset')}
+            </button>
+            <button
+              type="button"
+              className="btn-primary text-xs font-semibold"
+              disabled={running || !code.trim()}
+              onClick={handleRun}
+            >
+              {running ? <Spinner className="h-3.5 w-3.5" /> : '▶'} {running ? t('pg_running') : `${t('pg_run')} (⌘/Ctrl+↵)`}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split Workspace */}
+      <div ref={split.ref} className="flex flex-1 flex-col lg:flex-row overflow-hidden">
+        {/* Code Editor Pane */}
+        <section
+          style={{ width: undefined }}
+          className="flex min-h-[380px] flex-1 flex-col border-b border-slate-800 lg:border-b-0 lg:flex-none"
+        >
+          <style>{`@media (min-width: 1024px) { .pg-editor-pane { width: ${split.pct}%; } }`}</style>
+          <div className="pg-editor-pane flex h-full w-full flex-1 flex-col">
+            <Editor
+              theme={theme === 'white' ? 'light' : 'vs-dark'}
+              language={curLang.monaco}
+              value={code}
+              onChange={onCodeChange}
+              onMount={(editor, monaco) => {
+                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+                  runRef.current?.();
+                });
+              }}
+              options={{
+                fontSize,
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+                tabSize: 4,
+                autoIndent: 'full',
+                matchBrackets: 'always',
+              }}
+              loading={<Spinner />}
+            />
+          </div>
+        </section>
+
+        {/* Resizer */}
+        <div
+          onMouseDown={split.onMouseDown}
+          className="hidden w-1 cursor-col-resize bg-slate-800 hover:bg-emerald-500 transition-colors lg:block"
+        />
+
+        {/* Integrated Terminal I/O Panel */}
+        <section className="flex min-h-[300px] min-w-0 flex-1 flex-col bg-slate-950/60">
+          {/* Tabs */}
+          <div className="flex items-center border-b border-slate-800 bg-slate-900/60 px-2 pt-1.5 gap-1">
+            <button
+              type="button"
+              onClick={() => setIoTab('input')}
+              className={`rounded-t-md px-3 py-1.5 text-xs font-semibold transition border-b-2 ${
+                ioTab === 'input'
+                  ? 'border-emerald-500 text-emerald-400 bg-slate-950/70'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('pg_tab_input')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIoTab('output')}
+              className={`rounded-t-md px-3 py-1.5 text-xs font-semibold transition border-b-2 ${
+                ioTab === 'output'
+                  ? 'border-emerald-500 text-emerald-400 bg-slate-950/70'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t('pg_tab_output')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIoTab('errors')}
+              className={`flex items-center gap-1.5 rounded-t-md px-3 py-1.5 text-xs font-semibold transition border-b-2 ${
+                ioTab === 'errors'
+                  ? 'border-rose-500 text-rose-400 bg-slate-950/70'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>{t('pg_tab_errors')}</span>
+              {hasErrors && <span className="h-2 w-2 rounded-full bg-rose-500" />}
+            </button>
+
+            {ioTab === 'output' && result?.stdout && (
+              <div className="ml-auto pr-1">
+                <CopyButton text={result.stdout} />
+              </div>
+            )}
+          </div>
+
+          {/* Tab Body */}
+          <div className="flex-1 overflow-auto p-3">
+            {ioTab === 'input' && (
+              <textarea
+                className="input h-full min-h-[220px] resize-none font-mono text-xs leading-relaxed"
+                value={stdin}
+                onChange={(e) => onStdinChange(e.target.value)}
+                placeholder={t('pg_stdin_placeholder')}
+              />
+            )}
+
+            {ioTab === 'output' && (
+              <div className="space-y-2">
+                {result?.stdout_truncated && (
+                  <div className="rounded border border-amber-700/50 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-300">
+                    ⚠️ {t('pg_truncated')}
+                  </div>
+                )}
+                {result?.stdout ? (
+                  <pre className="whitespace-pre-wrap break-words rounded-md border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-100">
+                    {result.stdout}
+                  </pre>
+                ) : (
+                  <p className="py-10 text-center text-xs text-slate-500 italic">
+                    {t('pg_output_empty')}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {ioTab === 'errors' && (
+              <div className="space-y-3">
+                <ErrorBox error={error} />
+                {result?.compile_output && (
+                  <div>
+                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-400">
+                      Compiler Diagnostics
+                    </div>
+                    <pre className="whitespace-pre-wrap break-words rounded-md border border-amber-800/50 bg-amber-950/30 p-3 font-mono text-xs text-amber-200">
+                      {result.compile_output}
+                    </pre>
+                  </div>
+                )}
+                {result?.stderr && (
+                  <div>
+                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-rose-400">
+                      stderr
+                    </div>
+                    <pre className="whitespace-pre-wrap break-words rounded-md border border-rose-800/50 bg-rose-950/30 p-3 font-mono text-xs text-rose-200">
+                      {result.stderr}
+                    </pre>
+                  </div>
+                )}
+                {!hasErrors && (
+                  <p className="py-10 text-center text-xs text-slate-500 italic">
+                    {t('pg_errors_empty')}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Execution Metrics Footer */}
+          <div className="flex flex-wrap items-center gap-4 border-t border-slate-800 bg-slate-900/40 px-3 py-2 font-mono text-[11px] text-slate-400">
+            <span>
+              {t('pg_exit_code')}: <strong className="text-slate-200">{result?.exit_code ?? '—'}</strong>
+            </span>
+            <span>
+              {t('pg_time')}: <strong className="text-slate-200">{result ? `${result.execution_time_ms} ms` : '—'}</strong>
+            </span>
+            <span>
+              {t('pg_memory')}:{' '}
+              <strong className="text-slate-200">
+                {result?.memory_kb != null
+                  ? result.memory_kb >= 1024
+                    ? `${(result.memory_kb / 1024).toFixed(1)} MB`
+                    : `${result.memory_kb} KB`
+                  : '—'}
+              </strong>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 rounded-lg border px-4 py-2.5 text-xs font-semibold shadow-2xl animate-pop-in ${
+            toast.ok
+              ? 'border-emerald-500/50 bg-emerald-950/90 text-emerald-300'
+              : 'border-rose-500/50 bg-rose-950/90 text-rose-300'
+          }`}
+        >
+          {toast.ok ? '✓ ' : '⚠️ '}{toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
