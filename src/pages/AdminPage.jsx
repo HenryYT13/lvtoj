@@ -34,6 +34,9 @@ export default function AdminPage() {
         <NavLink to="/admin/users" className={tabCls}>
           {t('admin_tab_users')}
         </NavLink>
+        <NavLink to="/admin/comments" className={tabCls}>
+          Bình luận
+        </NavLink>
       </div>
 
       <Routes>
@@ -51,6 +54,7 @@ export default function AdminPage() {
 
         <Route path="submissions" element={<AdminSubmissions />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="comments" element={<AdminComments />} />
       </Routes>
     </div>
   );
@@ -3273,6 +3277,31 @@ function AdminUsers() {
                         </button>
                       </div>
                     )}
+                    {u.pending_avatar_url && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <img
+                          src={u.pending_avatar_url}
+                          alt="Pending avatar"
+                          className="h-7 w-7 rounded-lg object-cover border border-amber-500/50"
+                        />
+                        <span className="text-[10px] text-amber-300 font-semibold">Ảnh chờ duyệt</span>
+                        <button
+                          type="button"
+                          onClick={() => act(() => api(`/users/${u.id}/approve-avatar`, { method: 'POST' }))}
+                          className="rounded bg-emerald-600/30 border border-emerald-500/40 px-1.5 py-0.5 text-[10px] text-emerald-300 hover:bg-emerald-600/50"
+                        >
+                          ✓ Duyệt ảnh
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => act(() => api(`/users/${u.id}/reject-avatar`, { method: 'POST' }))}
+                          className="rounded bg-rose-600/30 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-300 hover:bg-rose-600/50"
+                          title="Từ chối ảnh đại diện"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <select
@@ -3598,6 +3627,110 @@ function AdminSubmissions() {
         onClose={() => setViewingSubId(null)}
         onDeleted={(sid) => setSubs((prev) => (prev || []).filter((item) => item.id !== sid))}
       />
+    </div>
+  );
+}
+
+// ==========================================
+// 6. ADMIN COMMENTS (Duyệt bình luận)
+// ==========================================
+function AdminComments() {
+  const [comments, setComments] = useState(null);
+  const [error, setError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const load = () => {
+    api('/comments/pending').then(setComments).catch(setError);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const approve = async (cid) => {
+    setBusyId(cid);
+    try {
+      await api(`/comments/${cid}/approve`, { method: 'POST' });
+      setComments((prev) => (prev || []).filter((c) => c.id !== cid));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (cid) => {
+    if (!confirm('Từ chối và xoá bình luận này?')) return;
+    setBusyId(cid);
+    try {
+      await api(`/comments/${cid}`, { method: 'DELETE' });
+      setComments((prev) => (prev || []).filter((c) => c.id !== cid));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-slate-400">
+          Danh sách bình luận đang chờ Admin phê duyệt ({comments ? comments.length : 0}).
+        </p>
+        <button type="button" className="btn-secondary text-xs" onClick={load}>
+          ↻ Làm mới
+        </button>
+      </div>
+      <ErrorBox error={error} />
+      {!comments ? (
+        <Spinner />
+      ) : comments.length === 0 ? (
+        <div className="card p-8 text-center text-xs text-slate-500 border-slate-800">
+          Không có bình luận nào đang chờ duyệt.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {comments.map((c) => (
+            <div key={c.id} className="card p-4 border-slate-800 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-200">{c.username}</span>
+                  <span className="text-slate-500">trên bài</span>
+                  <Link
+                    to={`/problems/${c.problem_id}`}
+                    className="font-mono text-sky-400 hover:underline"
+                  >
+                    [{c.problem_code || c.problem_id}] {c.problem_title || ''}
+                  </Link>
+                  <span className="text-[11px] font-mono text-slate-500">{fmtTime(c.created_at)}</span>
+                </div>
+                <p className="text-xs text-slate-300 whitespace-pre-wrap break-words bg-slate-950/60 p-2.5 rounded border border-slate-800">
+                  {c.content}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={busyId === c.id}
+                  onClick={() => approve(c.id)}
+                  className="btn-primary text-xs px-3 py-1"
+                >
+                  ✓ Duyệt
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === c.id}
+                  onClick={() => remove(c.id)}
+                  className="btn-danger text-xs px-3 py-1"
+                >
+                  ✕ Từ chối
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

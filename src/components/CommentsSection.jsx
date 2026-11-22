@@ -13,6 +13,7 @@ export default function CommentsSection({ problemId }) {
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [infoMsg, setInfoMsg] = useState('');
 
   const loadComments = async () => {
     try {
@@ -40,16 +41,30 @@ export default function CommentsSection({ problemId }) {
     try {
       setSubmitting(true);
       setError(null);
+      setInfoMsg('');
       const newComment = await api(`/problems/${problemId}/comments`, {
         method: 'POST',
         body: { content: content.trim() },
       });
       setContent('');
       setComments((prev) => [newComment, ...prev]);
+      if (newComment && !newComment.is_approved) {
+        setInfoMsg('Bình luận đã được gửi và đang chờ Admin duyệt.');
+        setTimeout(() => setInfoMsg(''), 5000);
+      }
     } catch (err) {
       setError(err.message || 'Lỗi khi gửi bình luận');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleApprove = async (commentId) => {
+    try {
+      const updated = await api(`/comments/${commentId}/approve`, { method: 'POST' });
+      setComments((prev) => prev.map((c) => (c.id === commentId ? updated : c)));
+    } catch (err) {
+      alert(err.message || 'Không thể duyệt bình luận');
     }
   };
 
@@ -86,6 +101,11 @@ export default function CommentsSection({ problemId }) {
       </div>
 
       <ErrorBox error={error} />
+      {infoMsg && (
+        <div className="rounded-md border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-xs text-amber-300">
+          ⏳ {infoMsg}
+        </div>
+      )}
 
       {/* Input Box */}
       {user ? (
@@ -174,16 +194,31 @@ export default function CommentsSection({ problemId }) {
                       year: 'numeric',
                     })}
                   </span>
+                  {c.is_approved === false && (
+                    <span className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                      ⏳ Chờ duyệt
+                    </span>
+                  )}
                 </div>
-                {(user?.id === c.user_id || user?.role === 'admin') && (
-                  <button
-                    onClick={() => handleDelete(c.id)}
-                    className="text-[11px] text-slate-500 hover:text-rose-400 transition"
-                    title={t('common_delete')}
-                  >
-                    🗑️ {t('common_delete')}
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {c.is_approved === false && user?.role === 'admin' && (
+                    <button
+                      onClick={() => handleApprove(c.id)}
+                      className="text-[11px] text-emerald-400 hover:text-emerald-300 transition font-semibold"
+                    >
+                      ✓ Duyệt
+                    </button>
+                  )}
+                  {(user?.id === c.user_id || user?.role === 'admin') && (
+                    <button
+                      onClick={() => handleDelete(c.id)}
+                      className="text-[11px] text-slate-500 hover:text-rose-400 transition"
+                      title={t('common_delete')}
+                    >
+                      🗑️ {t('common_delete')}
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
                 {c.content}

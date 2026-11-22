@@ -194,9 +194,13 @@ export default function SettingsPage() {
     setAvatarMsg('');
     try {
       const dataUrl = await resizeImageToDataUrl(file, 256);
-      await api('/users/me/avatar', { method: 'PATCH', body: { avatar_url: dataUrl } });
+      const updated = await api('/users/me/avatar', { method: 'PATCH', body: { avatar_url: dataUrl } });
       await refreshUser?.();
-      setAvatarMsg('Đã cập nhật ảnh đại diện!');
+      setAvatarMsg(
+        updated.pending_avatar_url
+          ? 'Đã tải ảnh lên! Ảnh đại diện mới đang chờ Admin duyệt.'
+          : 'Đã cập nhật ảnh đại diện!'
+      );
     } catch (err) {
       setAvatarErr(err);
     } finally {
@@ -302,6 +306,16 @@ export default function SettingsPage() {
               )}
             </div>
           </div>
+          {user.pending_avatar_url && (
+            <div className="flex items-center gap-3 rounded-md border border-amber-700/50 bg-amber-950/30 p-2.5 text-xs text-amber-300">
+              <img
+                src={user.pending_avatar_url}
+                alt="Pending avatar"
+                className="h-10 w-10 rounded-xl object-cover border border-amber-500/50"
+              />
+              <span>⏳ Ảnh đại diện mới của bạn đang chờ Admin duyệt.</span>
+            </div>
+          )}
         </div>
 
         <div className="card p-5 border-slate-800 space-y-4">
