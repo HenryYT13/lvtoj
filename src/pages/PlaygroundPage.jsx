@@ -315,36 +315,32 @@ export default function PlaygroundPage() {
       </div>
 
       {/* Main Split Workspace */}
-      <div ref={split.ref} className="flex flex-1 flex-col lg:flex-row overflow-hidden">
+      <div ref={split.ref} className="flex flex-1 flex-col lg:flex-row overflow-hidden min-h-0">
+        <style>{`@media (min-width: 1024px) { .pg-editor-pane { width: ${split.pct}%; flex: none; } }`}</style>
         {/* Code Editor Pane */}
-        <section
-          style={{ width: undefined }}
-          className="flex min-h-[380px] flex-1 flex-col border-b border-slate-800 lg:border-b-0 lg:flex-none"
-        >
-          <style>{`@media (min-width: 1024px) { .pg-editor-pane { width: ${split.pct}%; } }`}</style>
-          <div className="pg-editor-pane flex h-full w-full flex-1 flex-col">
-            <Editor
-              theme={theme === 'white' ? 'light' : 'vs-dark'}
-              language={curLang.monaco}
-              value={code}
-              onChange={onCodeChange}
-              onMount={(editor, monaco) => {
-                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-                  runRef.current?.();
-                });
-              }}
-              options={{
-                fontSize,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-                tabSize: 4,
-                autoIndent: 'full',
-                matchBrackets: 'always',
-              }}
-              loading={<Spinner />}
-            />
-          </div>
+        <section className="pg-editor-pane flex min-h-[400px] lg:min-h-0 flex-1 flex-col border-b border-slate-800 lg:border-b-0">
+          <Editor
+            height="100%"
+            theme={theme === 'white' ? 'light' : 'vs-dark'}
+            language={curLang.monaco}
+            value={code}
+            onChange={onCodeChange}
+            onMount={(editor, monaco) => {
+              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+                runRef.current?.();
+              });
+            }}
+            options={{
+              fontSize,
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              tabSize: 4,
+              autoIndent: 'full',
+              matchBrackets: 'always',
+            }}
+            loading={<Spinner />}
+          />
         </section>
 
         {/* Resizer */}
