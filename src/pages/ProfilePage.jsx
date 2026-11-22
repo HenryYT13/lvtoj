@@ -113,9 +113,17 @@ export default function ProfilePage() {
         <>
           {/* DMOJ-style User Header Card */}
           <div className="card p-6 bg-gradient-to-br from-slate-900/90 to-slate-950 border-slate-800 flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 text-2xl font-black text-emerald-300 shadow-lg">
-              {(profile.display_name || profile.username).slice(0, 2).toUpperCase()}
-            </div>
+            {profile.avatar_url ? (
+              <img
+                src={profile.avatar_url}
+                alt={profile.display_name || profile.username}
+                className="h-20 w-20 shrink-0 rounded-2xl object-cover border border-emerald-500/40 shadow-lg"
+              />
+            ) : (
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-500/40 text-2xl font-black text-emerald-300 shadow-lg">
+                {(profile.display_name || profile.username).slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div className="flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-bold text-slate-100">
@@ -217,10 +225,9 @@ export default function ProfilePage() {
           <div className="card border-slate-800 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-5 py-3">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-100">{t('prof_about_title')}</h2>
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-emerald-400 border border-slate-700">
-                  Markdown + KaTeX
-                </span>
+                <h2 className="text-base font-bold text-slate-100">
+                  {t('prof_about_title')} <span className="text-xs font-mono font-normal text-emerald-400">(Markdown + KaTeX)</span>
+                </h2>
                 {saveMsg && <span className="text-xs text-emerald-400 animate-pop-in">✓ {saveMsg}</span>}
               </div>
               {isOwn && !editing && (

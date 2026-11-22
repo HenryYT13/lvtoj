@@ -1,122 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
-import { ErrorBox } from './ui';
 
 const linkCls = ({ isActive }) =>
   `px-3 py-1.5 rounded-md text-sm font-medium transition ${
     isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
   }`;
-
-function ChangePasswordModal({ open, onClose }) {
-  const { t } = useLang();
-  const [curPwd, setCurPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [confirmPwd, setConfirmPwd] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const [okMsg, setOkMsg] = useState('');
-
-  if (!open) return null;
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setOkMsg('');
-    if (newPwd.length < 6) {
-      setError(t('pwd_min_len'));
-      return;
-    }
-    if (newPwd !== confirmPwd) {
-      setError(t('pwd_mismatch'));
-      return;
-    }
-    setBusy(true);
-    try {
-      await api('/auth/change-password', {
-        method: 'POST',
-        body: { current_password: curPwd, new_password: newPwd },
-      });
-      setOkMsg(t('pwd_success'));
-      setCurPwd('');
-      setNewPwd('');
-      setConfirmPwd('');
-      setTimeout(() => {
-        setOkMsg('');
-        onClose();
-      }, 1200);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={onClose}>
-      <form
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        className="card w-full max-w-sm border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-4 animate-scale-in"
-      >
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h3 className="text-base font-bold text-slate-100">{t('pwd_modal_title')}</h3>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
-        </div>
-        <ErrorBox error={error} />
-        {okMsg && (
-          <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
-            ✓ {okMsg}
-          </div>
-        )}
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">{t('pwd_current')}</label>
-          <input
-            type="password"
-            className="input"
-            value={curPwd}
-            onChange={(e) => setCurPwd(e.target.value)}
-            required
-            autoFocus
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">{t('pwd_new')}</label>
-          <input
-            type="password"
-            className="input"
-            value={newPwd}
-            onChange={(e) => setNewPwd(e.target.value)}
-            required
-            minLength={6}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-slate-400">{t('pwd_confirm')}</label>
-          <input
-            type="password"
-            className="input"
-            value={confirmPwd}
-            onChange={(e) => setConfirmPwd(e.target.value)}
-            required
-            minLength={6}
-          />
-        </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
-            {t('common_cancel')}
-          </button>
-          <button type="submit" className="btn-primary text-xs" disabled={busy}>
-            {busy ? t('common_saving') : t('pwd_submit')}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -128,7 +19,6 @@ export default function Navbar() {
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pwdModalOpen, setPwdModalOpen] = useState(false);
 
   const practiceRef = useRef(null);
   const userRef = useRef(null);
@@ -266,9 +156,17 @@ export default function Navbar() {
                   onClick={() => setUserOpen((v) => !v)}
                   className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-1 text-slate-200 hover:border-slate-700 hover:bg-slate-800/70 transition"
                 >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-400 border border-emerald-500/30">
-                    {displayLabel.slice(0, 2).toUpperCase()}
-                  </div>
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={displayLabel}
+                      className="h-7 w-7 rounded-full object-cover border border-emerald-500/40"
+                    />
+                  ) : (
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/30 text-xs font-bold text-emerald-400 border border-emerald-500/30">
+                      {displayLabel.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
                   <span className="font-semibold max-w-[140px] truncate">{displayLabel}</span>
                   {user.role === 'admin' && (
                     <span className="hidden sm:inline rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-mono text-amber-300 border border-amber-500/30">
@@ -315,18 +213,6 @@ export default function Navbar() {
                         <span>{t('nav_admin')}</span>
                       </Link>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUserOpen(false);
-                        setPwdModalOpen(true);
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition"
-                    >
-                      <span>🔑</span>
-                      <span>{t('nav_change_pwd')}</span>
-                    </button>
 
                     {/* Language Switcher */}
                     <div className="border-t border-slate-800 pt-1.5 px-2 pb-1">
@@ -462,8 +348,6 @@ export default function Navbar() {
           </div>
         )}
       </header>
-
-      <ChangePasswordModal open={pwdModalOpen} onClose={() => setPwdModalOpen(false)} />
     </>
   );
 }

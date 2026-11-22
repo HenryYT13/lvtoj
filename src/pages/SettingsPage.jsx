@@ -4,7 +4,33 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
-import { ErrorBox, Spinner } from '../components/ui';
+import { ErrorBox, LANG_LABEL, Spinner } from '../components/ui';
+
+const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'python3'];
+
+function resizeImageToDataUrl(file, maxSize = 256) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp không phải ảnh hợp lệ'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = maxSize;
+        canvas.height = maxSize;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function SettingsPage() {
   const { user, loading, refreshUser } = useAuth();
@@ -25,6 +51,19 @@ export default function SettingsPage() {
   const [savingPwd, setSavingPwd] = useState(false);
   const [pwdMsg, setPwdMsg] = useState('');
   const [pwdErr, setPwdErr] = useState(null);
+
+  // Default programming language
+  const [defaultLang, setDefaultLang] = useState(() => {
+    const saved = localStorage.getItem('oj_lang');
+    return DEFAULT_LANG_OPTIONS.includes(saved) ? saved : 'cpp17';
+  });
+  const [langMsg, setLangMsg] = useState('');
+
+  // Custom avatar
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState('');
+  const [avatarErr, setAvatarErr] = useState(null);
+  const avatarInputRef = useRef(null);
 
   // Google Link
   const [googleCfg, setGoogleCfg] = useState(null);
@@ -147,6 +186,47 @@ export default function SettingsPage() {
     }
   };
 
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarBusy(true);
+    setAvatarErr(null);
+    setAvatarMsg('');
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 256);
+      await api('/users/me/avatar', { method: 'PATCH', body: { avatar_url: dataUrl } });
+      await refreshUser?.();
+      setAvatarMsg('Đã cập nhật ảnh đại diện!');
+    } catch (err) {
+      setAvatarErr(err);
+    } finally {
+      setAvatarBusy(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarBusy(true);
+    setAvatarErr(null);
+    setAvatarMsg('');
+    try {
+      await api('/users/me/avatar', { method: 'PATCH', body: { avatar_url: null } });
+      await refreshUser?.();
+      setAvatarMsg('Đã xoá ảnh đại diện!');
+    } catch (err) {
+      setAvatarErr(err);
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleDefaultLangChange = (val) => {
+    setDefaultLang(val);
+    localStorage.setItem('oj_lang', val);
+    setLangMsg(`Đã đặt ngôn ngữ mặc định là ${LANG_LABEL[val] || val}`);
+    setTimeout(() => setLangMsg(''), 3000);
+  };
+
   const handleUnlinkGoogle = async () => {
     setGoogleBusy(true);
     setGoogleErr(null);
@@ -167,6 +247,85 @@ export default function SettingsPage() {
       <div className="border-b border-slate-800 pb-3">
         <h1 className="text-2xl font-bold text-slate-100">⚙️ {t('settings_title')}</h1>
         <p className="text-xs text-slate-400 mt-1">{t('settings_subtitle')}</p>
+      </div>
+
+      {/* 0. Custom Avatar & Default Language */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="card p-5 border-slate-800 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-100">🖼️ Ảnh đại diện</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Tải lên ảnh đại diện tuỳ chỉnh của riêng bạn.</p>
+          </div>
+          <ErrorBox error={avatarErr} />
+          {avatarMsg && (
+            <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+              ✓ {avatarMsg}
+            </div>
+          )}
+          <div className="flex items-center gap-4">
+            {user.avatar_url ? (
+              <img
+                src={user.avatar_url}
+                alt={user.display_name || user.username}
+                className="h-16 w-16 rounded-2xl object-cover border border-emerald-500/40"
+              />
+            ) : (
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600/25 border border-emerald-500/40 text-lg font-black text-emerald-300">
+                {(user.display_name || user.username).slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                className="btn-primary text-xs"
+                disabled={avatarBusy}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                {avatarBusy ? <Spinner /> : '📤 Tải ảnh lên'}
+              </button>
+              {user.avatar_url && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs text-rose-300"
+                  disabled={avatarBusy}
+                  onClick={handleRemoveAvatar}
+                >
+                  Xoá ảnh
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="card p-5 border-slate-800 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-100">💻 Ngôn ngữ lập trình mặc định</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Tự động chọn sẵn ngôn ngữ này khi mở bài tập mới.</p>
+          </div>
+          {langMsg && (
+            <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+              ✓ {langMsg}
+            </div>
+          )}
+          <select
+            className="input"
+            value={defaultLang}
+            onChange={(e) => handleDefaultLangChange(e.target.value)}
+          >
+            {DEFAULT_LANG_OPTIONS.map((id) => (
+              <option key={id} value={id}>
+                {LANG_LABEL[id]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* 1. Display Name & Username */}
