@@ -24,10 +24,10 @@ using namespace std;
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
-${slug ? `    freopen("${slug}.INP", "r", stdin);\n    freopen("${slug}.OUT", "w", stdout);\n` : ''}
-    long long a, b;
-    cin >> a >> b;
-    cout << a + b << "\\n";
+    cout.tie(nullptr);
+${slug ? `\n    if(fopen("${slug}.INP", "r")){\n        freopen("${slug}.INP", "r", stdin);\n        freopen("${slug}.OUT", "w", stdout);\n    }\n` : ''}
+    
+    
     return 0;
 }
 `;
