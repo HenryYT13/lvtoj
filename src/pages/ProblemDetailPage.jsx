@@ -25,7 +25,7 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
     cout.tie(nullptr);
-${slug ? `\n    if(fopen("${slug}.inp", "r")){\n        freopen("${slug}.inp", "r", stdin);\n        freopen("${slug}.out", "w", stdout);\n    }\n` : ''}
+${slug ? `\n    if(fopen("${slug}.INP", "r")){\n        freopen("${slug}.INP", "r", stdin);\n        freopen("${slug}.OUT", "w", stdout);\n    }\n` : ''}
     
     
     return 0;
