@@ -307,7 +307,7 @@ export default function ProfilePage() {
                   {profile.solved_problems.map((p) => (
                     <Link
                       key={p.id}
-                      to={`/problems/${p.code}`}
+                      to={`/problems/${p.id}`}
                       className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-xs hover:border-emerald-500/50 hover:bg-slate-800/70 transition"
                       title={p.title}
                     >
