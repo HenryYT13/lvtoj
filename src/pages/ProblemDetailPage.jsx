@@ -158,6 +158,61 @@ export default function ProblemDetailPage() {
   }, [contestId, problem?.id, lang, code]);
 
   const [inActiveContest, setInActiveContest] = useState(false);
+  const [favourited, setFavourited] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteSaved, setNoteSaved] = useState('');
+  const [hintText, setHintText] = useState('');
+  const [hintBusy, setHintBusy] = useState(false);
+  const [hintErr, setHintErr] = useState('');
+
+  useEffect(() => {
+    if (!problem || !user) return;
+    api('/problems/favourites/mine')
+      .then((ids) => setFavourited(Array.isArray(ids) && ids.includes(problem.id)))
+      .catch(() => {});
+    api(`/problems/${problem.id}/note`)
+      .then((res) => setNoteText(res?.content || ''))
+      .catch(() => {});
+  }, [problem?.id, user?.id]);
+
+  const toggleFav = async () => {
+    if (!user || !problem) return;
+    try {
+      const res = await api(`/problems/${problem.id}/favourite`, { method: 'POST' });
+      setFavourited(Boolean(res?.favourited));
+    } catch {
+      // ignore
+    }
+  };
+
+  const saveNote = async () => {
+    if (!user || !problem) return;
+    try {
+      await api(`/problems/${problem.id}/note`, { method: 'PUT', body: { content: noteText } });
+      setNoteSaved('Đã lưu!');
+      setTimeout(() => setNoteSaved(''), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const askAiHint = async (subtaskId = null) => {
+    if (!user || !problem || hintBusy) return;
+    setHintBusy(true);
+    setHintErr('');
+    try {
+      const res = await api(`/problems/${problem.id}/ai-hint`, {
+        method: 'POST',
+        body: { subtask_id: subtaskId },
+      });
+      setHintText(res?.hint || '');
+    } catch (e) {
+      setHintErr(e?.message || 'Không thể lấy AI Hint');
+    } finally {
+      setHintBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (!contestId || user?.role === 'admin') {
       setInActiveContest(false);
@@ -263,7 +318,23 @@ export default function ProblemDetailPage() {
       <div ref={split.ref} className="flex min-h-0 flex-1 flex-col lg:flex-row">
       {/* ---------------- Left: statement ---------------- */}
       <section className={`min-h-0 overflow-y-auto border-slate-800 p-4 sm:p-5 lg:border-r ${mobileTab === 'statement' ? 'block' : 'hidden lg:block'}`} style={{ flexBasis: `${split.pct}%` }}>
-        <div className="mb-1 font-mono text-sm text-slate-500">{problem.code}</div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="font-mono text-sm text-slate-500">{problem.code}</span>
+          {user && (
+            <button
+              type="button"
+              onClick={toggleFav}
+              className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+                favourited
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-amber-300'
+              }`}
+              title={favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}
+            >
+              {favourited ? '⭐ Đã thích' : '☆ Yêu thích'}
+            </button>
+          )}
+        </div>
         <h1 className="mb-2 text-2xl font-semibold text-slate-100">
           {uiLang === 'en' && problem.title_en ? problem.title_en : problem.title}
         </h1>
@@ -291,6 +362,80 @@ export default function ProblemDetailPage() {
             ))}
           </div>
         ))}
+
+        {(problem.ai_hint_enabled || user?.role === 'admin') && user && (
+          <div className="mt-6 pt-5 border-t border-slate-800">
+            <div className="card border border-sky-500/30 bg-sky-950/15 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-sm text-sky-300">
+                  🤖 AI Gợi ý theo Subtask {!problem.ai_hint_enabled && '(Chỉ Admin thấy vì đang tắt)'}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(() => {
+                    let subs = [];
+                    try {
+                      if (problem.subtask_config) subs = JSON.parse(problem.subtask_config);
+                    } catch {}
+                    if (Array.isArray(subs) && subs.length > 0) {
+                      return subs.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          disabled={hintBusy}
+                          onClick={() => askAiHint(st.id)}
+                          className="btn-secondary text-xs px-2.5 py-1 border-sky-500/40 text-sky-300 hover:bg-sky-900/40"
+                        >
+                          {hintBusy ? '...' : `Gợi ý ${st.name} (${st.percent}%)`}
+                        </button>
+                      ));
+                    }
+                    return (
+                      <button
+                        type="button"
+                        disabled={hintBusy}
+                        onClick={() => askAiHint(null)}
+                        className="btn-secondary text-xs px-2.5 py-1 border-sky-500/40 text-sky-300 hover:bg-sky-900/40"
+                      >
+                        {hintBusy ? 'Đang tạo...' : '💡 Xin gợi ý hướng làm'}
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+              {hintErr && <p className="text-xs text-rose-400">{hintErr}</p>}
+              {hintText && (
+                <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-xs">
+                  <Markdown>{hintText}</Markdown>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {user && (
+          <div className="mt-6 pt-5 border-t border-slate-800">
+            <details className="card border border-slate-800 p-4">
+              <summary className="cursor-pointer font-bold text-sm text-slate-200 flex items-center justify-between">
+                <span>📝 Ghi chú cá nhân (Private)</span>
+                {noteSaved && <span className="text-xs text-emerald-400 font-normal">✓ {noteSaved}</span>}
+              </summary>
+              <div className="mt-3 space-y-2">
+                <textarea
+                  rows={4}
+                  className="input w-full text-xs font-mono"
+                  placeholder="Ghi chú thuật toán, edge case, lưu ý riêng của bạn (chỉ mình bạn xem được)..."
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                />
+                <div className="flex justify-end">
+                  <button type="button" onClick={saveNote} className="btn-primary text-xs px-3 py-1">
+                    💾 Lưu ghi chú
+                  </button>
+                </div>
+              </div>
+            </details>
+          </div>
+        )}
 
         {(problem.editorial_md || problem.editorial_locked) && (
           <div className="mt-8 pt-6 border-t border-slate-800">

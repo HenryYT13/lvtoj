@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, getApiBase } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
@@ -1904,6 +1904,48 @@ function AdminProblems() {
                   >
                     🔄 Rejudge
                   </button>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
+                    title="Xuất đề bài ra Word (.docx)"
+                    onClick={async () => {
+                      const token = sessionStorage.getItem('oj_token');
+                      const res = await fetch(`${getApiBase()}/problems/${p.id}/export-docx`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      if (!res.ok) return;
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${p.code}.docx`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    📄 DOCX
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-1 border-emerald-500/40 text-emerald-300"
+                    title="Xuất bộ test chuẩn Themis (.zip)"
+                    onClick={async () => {
+                      const token = sessionStorage.getItem('oj_token');
+                      const res = await fetch(`${getApiBase()}/problems/${p.id}/export-themis`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      if (!res.ok) return;
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${p.code}-themis.zip`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    📦 Themis
+                  </button>
                   <button className="btn-danger text-xs px-2.5 py-1" onClick={() => del(p)}>
                     Xóa
                   </button>
@@ -1932,6 +1974,7 @@ const EMPTY_PROBLEM = {
   statement_md: '',
   statement_md_en: '',
   editorial_md: '',
+  ai_hint_enabled: false,
   difficulty: 'easy',
   tags: '',
   category: 'Lập trình cơ bản C++',
@@ -1981,6 +2024,7 @@ function ProblemEditor() {
           title_en: p.title_en || '',
           statement_md_en: p.statement_md_en || '',
           editorial_md: p.editorial_md || '',
+          ai_hint_enabled: Boolean(p.ai_hint_enabled),
           io_filename: p.io_filename || '',
         })
       )
@@ -2081,6 +2125,7 @@ function ProblemEditor() {
         title_en: form.title_en?.trim() ? form.title_en.trim() : null,
         statement_md_en: form.statement_md_en?.trim() ? form.statement_md_en : null,
         editorial_md: form.editorial_md?.trim() ? form.editorial_md : null,
+        ai_hint_enabled: Boolean(form.ai_hint_enabled),
         io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null,
       };
       delete body.id;
@@ -2298,6 +2343,14 @@ function ProblemEditor() {
             />
           </label>
         </div>
+        <label className="flex items-center gap-2 text-xs text-sky-300 cursor-pointer py-1">
+          <input
+            type="checkbox"
+            checked={Boolean(form.ai_hint_enabled)}
+            onChange={(e) => setForm((f) => ({ ...f, ai_hint_enabled: e.target.checked }))}
+          />
+          <span>🤖 Bật AI Hint (chỉ gợi ý hướng làm theo từng Subtask, không lộ code)</span>
+        </label>
         <textarea
           className="input min-h-[160px] font-mono text-xs leading-relaxed"
           value={form.editorial_md || ''}
@@ -2963,6 +3016,46 @@ function AdminExams() {
                   <Link to={`/admin/exams/${ex.id}`} className="btn-secondary text-xs px-2 py-0.5">
                     Sửa
                   </Link>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-0.5 border-sky-500/40 text-sky-300"
+                    onClick={async () => {
+                      const token = sessionStorage.getItem('oj_token');
+                      const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-docx`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      if (!res.ok) return;
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${ex.code || ex.id}.docx`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    📄 DOCX
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-0.5 border-emerald-500/40 text-emerald-300"
+                    onClick={async () => {
+                      const token = sessionStorage.getItem('oj_token');
+                      const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-themis`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      if (!res.ok) return;
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${ex.code || ex.id}-themis.zip`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    📦 Themis
+                  </button>
                   <button
                     className="btn-danger text-xs px-2 py-0.5"
                     onClick={() => del(ex.id, ex.title)}

@@ -300,6 +300,79 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* Badges / Huy hiệu */}
+          {profile.badges?.length > 0 && (
+            <div className="card border-slate-800 overflow-hidden">
+              <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3">
+                <h2 className="text-base font-bold text-slate-100">🏅 Huy hiệu &amp; Thành tích ({profile.badges.length})</h2>
+              </div>
+              <div className="p-5 flex flex-wrap gap-3">
+                {profile.badges.map((b) => (
+                  <div
+                    key={b.key}
+                    title={b.description}
+                    className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-950/20 px-3.5 py-2"
+                  >
+                    <span className="text-2xl">{b.icon}</span>
+                    <div>
+                      <div className="text-xs font-bold text-amber-200">{b.title}</div>
+                      <div className="text-[11px] text-slate-400">{b.description}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Favourite Problems (Private or Public when enabled) */}
+          {(isOwn || profile.public_favourites) && (
+            <div className="card border-slate-800 overflow-hidden">
+              <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-slate-100">
+                  ⭐ Bài tập yêu thích ({profile.favourite_problems?.length || 0})
+                </h2>
+                {isOwn && (
+                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.public_favourites)}
+                      onChange={async (e) => {
+                        const nextVal = e.target.checked;
+                        try {
+                          await api('/users/me/profile', {
+                            method: 'PATCH',
+                            body: { public_favourites: nextVal },
+                          });
+                          setProfile((prev) => (prev ? { ...prev, public_favourites: nextVal } : prev));
+                        } catch {}
+                      }}
+                    />
+                    <span>Công khai trên trang cá nhân</span>
+                  </label>
+                )}
+              </div>
+              <div className="p-5">
+                {profile.favourite_problems?.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {profile.favourite_problems.map((p) => (
+                      <Link
+                        key={p.id}
+                        to={`/problems/${p.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-slate-950/70 px-2.5 py-1 text-xs hover:border-amber-400 transition"
+                      >
+                        <span className="font-mono font-bold text-amber-300">{p.code}</span>
+                        <span className="text-slate-300 max-w-[160px] truncate">{p.title}</span>
+                        <DifficultyLabel value={p.difficulty} />
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500 italic">Chưa đánh dấu bài tập yêu thích nào.</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Activity Heatmap (GitHub / LeetCode style) */}
           {profile.activity_heatmap?.length > 0 && (
             <div className="card border-slate-800 overflow-hidden">

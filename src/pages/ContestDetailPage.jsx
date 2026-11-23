@@ -17,6 +17,13 @@ export default function ContestDetailPage() {
   const [standings, setStandings] = useState(null);
   const [submissions, setSubmissions] = useState(null);
   const [violations, setViolations] = useState(null);
+  const [clarifications, setClarifications] = useState(null);
+  const [clarText, setClarText] = useState('');
+  const [clarProbId, setClarProbId] = useState('');
+  const [announceText, setAnnounceText] = useState('');
+  const [answerDrafts, setAnswerDrafts] = useState({});
+  const [virtualInfo, setVirtualInfo] = useState(null);
+  const [virtualLeft, setVirtualLeft] = useState('');
   const [error, setError] = useState(null);
   const [viewingSubId, setViewingSubId] = useState(null);
 
@@ -90,8 +97,42 @@ export default function ContestDetailPage() {
       api(`/contests/${id}/violations`)
         .then(setViolations)
         .catch(setError);
+    } else if (currentTab === 'clarifications') {
+      api(`/contests/${id}/clarifications`)
+        .then(setClarifications)
+        .catch(setError);
     }
   }, [currentTab, id, contest?.status, user?.role]);
+
+  useEffect(() => {
+    if (!user || contest?.status !== 'ended') {
+      setVirtualInfo(null);
+      return;
+    }
+    api(`/contests/${id}/virtual`)
+      .then(setVirtualInfo)
+      .catch(() => {});
+  }, [id, user?.id, contest?.status]);
+
+  useEffect(() => {
+    if (!virtualInfo?.active || !virtualInfo?.session?.ends_at) {
+      setVirtualLeft('');
+      return;
+    }
+    const tick = () => {
+      const end = new Date(
+        virtualInfo.session.ends_at.endsWith('Z') ? virtualInfo.session.ends_at : virtualInfo.session.ends_at + 'Z'
+      );
+      const diff = Math.max(0, end - new Date());
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setVirtualLeft(`${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`);
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, [virtualInfo]);
 
   // Countdown timer
   useEffect(() => {
@@ -284,11 +325,42 @@ export default function ContestDetailPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="font-mono text-sm font-bold text-amber-300 bg-slate-950 px-3 py-1.5 rounded border border-slate-800">
               ⏱ {timeLeft || 'Đang cập nhật...'}
             </div>
-            {isAdmin && (
+            {user && contest.status === 'ended' && (
+              virtualInfo?.active ? (
+                <div className="flex items-center gap-2 rounded border border-sky-500/40 bg-sky-950/40 px-3 py-1 text-xs">
+                  <span className="font-mono font-bold text-sky-300">
+                    ⏱ Thi thử: {virtualLeft} • {virtualInfo.session?.virtual_score || 0}đ
+                  </span>
+                  <button
+                    type="button"
+                    className="text-rose-300 hover:underline font-semibold"
+                    onClick={async () => {
+                      await api(`/contests/${id}/virtual/stop`, { method: 'POST' });
+                      setVirtualInfo({ active: false, session: virtualInfo.session });
+                    }}
+                  >
+                    Dừng
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="text-xs px-3 py-1.5 rounded-md font-semibold bg-sky-950/60 text-sky-300 border border-sky-500/40 hover:bg-sky-900/40 transition"
+                  onClick={async () => {
+                    await api(`/contests/${id}/virtual/start`, { method: 'POST' });
+                    const v = await api(`/contests/${id}/virtual`);
+                    setVirtualInfo(v);
+                  }}
+                >
+                  ⏱ Thi thử (Virtual)
+                </button>
+              )
+            )}
+        {isAdmin && (
               <>
                 <button
                   type="button"
@@ -387,6 +459,16 @@ export default function ContestDetailPage() {
             </button>
           </>
         )}
+        <button
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+            currentTab === 'clarifications'
+              ? 'border-sky-500 text-sky-400 font-bold'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+          onClick={() => setTab('clarifications')}
+        >
+          ❓ Hỏi đáp
+        </button>
         {isAdmin && (
           <>
             <button
@@ -490,7 +572,7 @@ export default function ContestDetailPage() {
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
                         Chưa có bài tập nào trong kỳ thi này.{' '}
-                        {isAdmin && (
+        {isAdmin && (
                           <button
                             className="text-emerald-400 underline font-semibold ml-1"
                             onClick={() => setTab('settings')}
@@ -725,6 +807,155 @@ export default function ContestDetailPage() {
           )}
           </>
           )}
+        </div>
+      )}
+
+      {/* Tab: Clarifications */}
+      {currentTab === 'clarifications' && (
+        <div className="space-y-4">
+          {isAdmin && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!announceText.trim()) return;
+                await api(`/contests/${id}/announcements`, {
+                  method: 'POST',
+                  body: { message: announceText.trim() },
+                });
+                setAnnounceText('');
+                api(`/contests/${id}/clarifications`).then(setClarifications);
+              }}
+              className="card p-4 border border-amber-500/30 bg-amber-950/15 space-y-2"
+            >
+              <label className="block text-xs font-bold text-amber-300">📢 Phát thông báo chung cho toàn phòng thi</label>
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1 text-xs"
+                  placeholder="Nhập thông báo chung..."
+                  value={announceText}
+                  onChange={(e) => setAnnounceText(e.target.value)}
+                />
+                <button type="submit" className="btn-primary text-xs px-3 py-1">Gửi thông báo</button>
+              </div>
+            </form>
+          )}
+
+          {user && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!clarText.trim()) return;
+                await api(`/contests/${id}/clarifications`, {
+                  method: 'POST',
+                  body: { question: clarText.trim(), problem_id: clarProbId ? Number(clarProbId) : null },
+                });
+                setClarText('');
+                api(`/contests/${id}/clarifications`).then(setClarifications);
+              }}
+              className="card p-4 border border-slate-800 space-y-2"
+            >
+              <label className="block text-xs font-bold text-slate-200">❓ Gửi câu hỏi làm rõ đề cho Ban tổ chức</label>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  className="input w-auto text-xs"
+                  value={clarProbId}
+                  onChange={(e) => setClarProbId(e.target.value)}
+                >
+                  <option value="">Chung toàn kỳ thi</option>
+                  {(contest.problems || []).map((cp) => (
+                    <option key={cp.problem_id} value={cp.problem_id}>
+                      [{cp.code}] {cp.title}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input flex-1 text-xs"
+                  placeholder="Nhập câu hỏi của bạn..."
+                  value={clarText}
+                  onChange={(e) => setClarText(e.target.value)}
+                />
+                <button type="submit" className="btn-primary text-xs px-3 py-1">Gửi câu hỏi</button>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-2">
+            {!clarifications ? (
+              <div className="py-8 text-center"><Spinner /></div>
+            ) : clarifications.length === 0 ? (
+              <div className="card p-6 text-center text-xs text-slate-500">Chưa có câu hỏi hoặc thông báo nào.</div>
+            ) : (
+              clarifications.map((cl) => (
+                <div key={cl.id} className="card p-4 border border-slate-800 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-100">{cl.username}</span>
+                      {cl.problem_code && (
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-sky-300">
+                          {cl.problem_code}
+                        </span>
+                      )}
+                      {cl.is_public && (
+                        <span className="rounded bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 text-[10px] font-bold">
+                          Công khai
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-slate-500 font-mono">{fmtTime(cl.created_at)}</span>
+                  </div>
+                  <p className="text-slate-200">{cl.question}</p>
+                  {cl.answer && (
+                    <div className="rounded border border-emerald-500/30 bg-emerald-950/20 p-2.5 text-emerald-200">
+                      <strong>Trả lời:</strong> {cl.answer}
+                    </div>
+                  )}
+                  {isAdmin && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        className="input flex-1 text-xs py-1"
+                        placeholder="Nhập câu trả lời..."
+                        value={answerDrafts[cl.id]?.text ?? (cl.answer || '')}
+                        onChange={(e) =>
+                          setAnswerDrafts((prev) => ({
+                            ...prev,
+                            [cl.id]: { text: e.target.value, pub: prev[cl.id]?.pub ?? cl.is_public },
+                          }))
+                        }
+                      />
+                      <label className="flex items-center gap-1 text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={answerDrafts[cl.id]?.pub ?? cl.is_public}
+                          onChange={(e) =>
+                            setAnswerDrafts((prev) => ({
+                              ...prev,
+                              [cl.id]: { text: prev[cl.id]?.text ?? (cl.answer || ''), pub: e.target.checked },
+                            }))
+                          }
+                        />
+                        Công khai
+                      </label>
+                      <button
+                        type="button"
+                        className="btn-primary text-xs px-2.5 py-1"
+                        onClick={async () => {
+                          const d = answerDrafts[cl.id] || { text: cl.answer || '', pub: cl.is_public };
+                          if (!d.text?.trim()) return;
+                          await api(`/contests/${id}/clarifications/${cl.id}/answer`, {
+                            method: 'POST',
+                            body: { answer: d.text.trim(), is_public: Boolean(d.pub) },
+                          });
+                          api(`/contests/${id}/clarifications`).then(setClarifications);
+                        }}
+                      >
+                        Trả lời
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
