@@ -16,6 +16,7 @@ export default function ContestDetailPage() {
   const [contest, setContest] = useState(null);
   const [standings, setStandings] = useState(null);
   const [submissions, setSubmissions] = useState(null);
+  const [violations, setViolations] = useState(null);
   const [error, setError] = useState(null);
   const [viewingSubId, setViewingSubId] = useState(null);
 
@@ -76,16 +77,21 @@ export default function ContestDetailPage() {
   }, [user]);
 
   useEffect(() => {
-    if (currentTab === 'standings') {
+    const blockedInActive = contest?.status === 'active' && user?.role !== 'admin';
+    if (currentTab === 'standings' && !blockedInActive) {
       api(`/contests/${id}/standings`)
         .then(setStandings)
         .catch(setError);
-    } else if (currentTab === 'submissions') {
+    } else if (currentTab === 'submissions' && !blockedInActive) {
       api(`/submissions?contest_id=${id}`)
         .then(setSubmissions)
         .catch(setError);
+    } else if (currentTab === 'violations' && user?.role === 'admin') {
+      api(`/contests/${id}/violations`)
+        .then(setViolations)
+        .catch(setError);
     }
-  }, [currentTab, id]);
+  }, [currentTab, id, contest?.status, user?.role]);
 
   // Countdown timer
   useEffect(() => {
@@ -305,37 +311,53 @@ export default function ContestDetailPage() {
         >
           {t('con_tab_problems')}
         </button>
-        <button
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-            currentTab === 'standings'
-              ? 'border-emerald-500 text-emerald-400 font-bold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-          onClick={() => setTab('standings')}
-        >
-          {t('con_tab_standings')}
-        </button>
-        <button
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-            currentTab === 'submissions'
-              ? 'border-emerald-500 text-emerald-400 font-bold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-          onClick={() => setTab('submissions')}
-        >
-          {t('con_tab_submissions')}
-        </button>
+        {(contest.status !== 'active' || isAdmin) && (
+          <>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                currentTab === 'standings'
+                  ? 'border-emerald-500 text-emerald-400 font-bold'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+              onClick={() => setTab('standings')}
+            >
+              {t('con_tab_standings')}
+            </button>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
+                currentTab === 'submissions'
+                  ? 'border-emerald-500 text-emerald-400 font-bold'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+              onClick={() => setTab('submissions')}
+            >
+              {t('con_tab_submissions')}
+            </button>
+          </>
+        )}
         {isAdmin && (
-          <button
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition flex items-center gap-1.5 ${
-              currentTab === 'settings'
-                ? 'border-emerald-500 text-emerald-400 font-bold bg-slate-900/40'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-            onClick={() => setTab('settings')}
-          >
-            {t('con_tab_settings')}
-          </button>
+          <>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition flex items-center gap-1.5 ${
+                currentTab === 'violations'
+                  ? 'border-rose-500 text-rose-400 font-bold bg-slate-900/40'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+              onClick={() => setTab('violations')}
+            >
+              🚨 Nhật ký vi phạm
+            </button>
+            <button
+              className={`px-4 py-2 text-sm font-medium border-b-2 transition flex items-center gap-1.5 ${
+                currentTab === 'settings'
+                  ? 'border-emerald-500 text-emerald-400 font-bold bg-slate-900/40'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+              onClick={() => setTab('settings')}
+            >
+              {t('con_tab_settings')}
+            </button>
+          </>
         )}
       </div>
 
@@ -437,6 +459,12 @@ export default function ContestDetailPage() {
       {/* Tab 2: Standings */}
       {currentTab === 'standings' && (
         <div className="card overflow-x-auto border border-slate-800">
+          {contest.status === 'active' && !isAdmin ? (
+            <div className="p-8 text-center text-sm text-amber-300">
+              🔒 Bảng xếp hạng tạm ẩn trong thời gian kỳ thi đang diễn ra.
+            </div>
+          ) : (
+          <>
           {!standings && (
             <div className="py-12 text-center">
               <Spinner />
@@ -516,12 +544,66 @@ export default function ContestDetailPage() {
               </tbody>
             </table>
           )}
+          </>
+          )}
+        </div>
+      )}
+
+      {/* Admin Tab: Violations Log */}
+      {isAdmin && currentTab === 'violations' && (
+        <div className="card overflow-x-auto border border-slate-800">
+          {!violations ? (
+            <div className="py-10 text-center"><Spinner /></div>
+          ) : violations.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-400">Chưa ghi nhận vi phạm nào trong kỳ thi này.</div>
+          ) : (
+            <table className="table-oj text-xs">
+              <thead>
+                <tr className="bg-slate-900/90 text-slate-400 uppercase">
+                  <th>Thời gian</th>
+                  <th>Thí sinh</th>
+                  <th>Lý do vi phạm</th>
+                  <th>Bài nộp tự động</th>
+                </tr>
+              </thead>
+              <tbody>
+                {violations.map((v) => (
+                  <tr key={v.id} className="border-b border-slate-800/60">
+                    <td className="font-mono text-slate-400">{fmtTime(v.created_at)}</td>
+                    <td className="font-semibold text-slate-100">
+                      {v.display_name ? `${v.display_name} (@${v.username})` : `@${v.username}`}
+                    </td>
+                    <td className="text-rose-300">{v.reason}</td>
+                    <td>
+                      {v.code_submitted && v.submission_id ? (
+                        <button
+                          type="button"
+                          onClick={() => setViewingSubId(v.submission_id)}
+                          className="text-sky-400 hover:underline font-mono"
+                        >
+                          Xem bài #{v.submission_id}
+                        </button>
+                      ) : (
+                        <span className="text-slate-500">Không có code dở</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
       {/* Tab 3: Submissions in this contest */}
       {currentTab === 'submissions' && (
         <div className="card overflow-x-auto border border-slate-800">
+          {contest.status === 'active' && !isAdmin ? (
+            <div className="p-8 text-center text-sm text-amber-300">
+              🔒 Danh sách bài nộp tạm ẩn trong thời gian kỳ thi đang diễn ra.
+            </div>
+          ) : (
+          <>
           {!submissions && (
             <div className="py-12 text-center">
               <Spinner />
@@ -588,6 +670,8 @@ export default function ContestDetailPage() {
                 )}
               </tbody>
             </table>
+          )}
+          </>
           )}
         </div>
       )}

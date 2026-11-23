@@ -120,7 +120,53 @@ export default function ProblemDetailPage() {
     if (draft === null) placeCursorInTemplate(initial);
   }, [problem, lang, placeCursorInTemplate]);
 
-  const onCodeChange = (v) => { setCode(v ?? ''); if (problem) localStorage.setItem(draftKey(problem.id, lang), v ?? ''); };
+  const onCodeChange = (v) => {
+    const val = v ?? '';
+    setCode(val);
+    if (problem) {
+      localStorage.setItem(draftKey(problem.id, lang), val);
+      if (contestId) {
+        try {
+          sessionStorage.setItem(
+            'lvtoj_active_draft',
+            JSON.stringify({ contestId: Number(contestId), problemId: problem.id, language: lang, sourceCode: val })
+          );
+        } catch {
+          // ignore
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!contestId || !problem) return;
+    try {
+      sessionStorage.setItem(
+        'lvtoj_active_draft',
+        JSON.stringify({ contestId: Number(contestId), problemId: problem.id, language: lang, sourceCode: code })
+      );
+    } catch {
+      // ignore
+    }
+    return () => {
+      try {
+        sessionStorage.removeItem('lvtoj_active_draft');
+      } catch {
+        // ignore
+      }
+    };
+  }, [contestId, problem?.id, lang, code]);
+
+  const [inActiveContest, setInActiveContest] = useState(false);
+  useEffect(() => {
+    if (!contestId || user?.role === 'admin') {
+      setInActiveContest(false);
+      return;
+    }
+    api(`/contests/${contestId}`)
+      .then((c) => setInActiveContest(c?.status === 'active'))
+      .catch(() => setInActiveContest(false));
+  }, [contestId, user?.role]);
 
   const samples = problem
     ? (problem.samples.length ? problem.samples : (problem.sample_input || problem.sample_output)
@@ -147,6 +193,8 @@ export default function ProblemDetailPage() {
         passed: srv.passed_tests,
         total: srv.total_tests,
         timeMs: srv.execution_time_ms,
+        score: srv.score,
+        subtaskBreakdown: srv.subtask_breakdown || [],
         compileError: srv.compile_output || '',
         verdictSource: 'server',
       });
@@ -154,6 +202,7 @@ export default function ProblemDetailPage() {
         (srv.test_results || []).map((r) => ({
           verdict: r.verdict,
           timeMs: r.time_ms,
+          subtask: r.subtask,
           input: r.input,
           expected: r.expected,
           output: r.output,
@@ -243,9 +292,11 @@ export default function ProblemDetailPage() {
           </div>
         ))}
 
-        <div className="mt-8 pt-6 border-t border-slate-800">
-          <CommentsSection problemId={problem.id} />
-        </div>
+        {!inActiveContest && (
+          <div className="mt-8 pt-6 border-t border-slate-800">
+            <CommentsSection problemId={problem.id} />
+          </div>
+        )}
       </section>
 
       <div onMouseDown={split.onMouseDown} className="hidden w-1 cursor-col-resize bg-slate-800 hover:bg-emerald-600 lg:block" />
@@ -329,11 +380,37 @@ export default function ProblemDetailPage() {
           {summary && (
             <div className="mb-3 flex flex-wrap items-center gap-3 animate-pop-in">
               <VerdictBadge verdict={summary.verdict} verdictSource={summary.verdictSource} className="text-sm" />
+              {summary.score != null && (
+                <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-bold font-mono text-emerald-300">
+                  {summary.score} điểm
+                </span>
+              )}
               <span className="text-slate-300">
                 {mode === 'submit' ? t('pdet_submission_res') : t('pdet_sample_res')}: {t('pdet_passed', { passed: summary.passed, total: summary.total })}
               </span>
               <span className="text-slate-500">max {summary.timeMs} ms</span>
               {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">{t('pdet_view_subs')}</Link>}
+            </div>
+          )}
+          {summary?.subtaskBreakdown?.length > 0 && (
+            <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {summary.subtaskBreakdown.map((st) => (
+                <div
+                  key={st.id}
+                  className={`flex items-center justify-between rounded border px-2.5 py-1.5 text-xs ${
+                    st.all_passed
+                      ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
+                      : 'border-rose-500/30 bg-rose-950/20 text-rose-300'
+                  }`}
+                >
+                  <span className="font-semibold">
+                    {st.all_passed ? '✅' : '❌'} {st.name} ({st.percent}%): {st.passed}/{st.total} test
+                  </span>
+                  <span className="font-mono font-bold">
+                    {st.earned_points}/{st.max_points}đ
+                  </span>
+                </div>
+              ))}
             </div>
           )}
           {summary?.compileError && (
@@ -345,7 +422,9 @@ export default function ProblemDetailPage() {
                 <div key={i}>
                   <button className="flex w-full items-center gap-3 rounded px-2 py-1 text-left hover:bg-slate-900"
                     onClick={() => setExpanded(expanded === i ? null : i)}>
-                    <span className="w-16 text-xs text-slate-500">Test {i + 1}</span>
+                    <span className="w-24 text-xs text-slate-500">
+                      Test {i + 1}{t.subtask ? ` (S${t.subtask})` : ''}
+                    </span>
                     <VerdictBadge verdict={t.verdict} />
                     {t.timeMs != null && <span className="text-xs text-slate-500">{t.timeMs} ms{t.verdict === 'TLE' ? ` (limit ${effLimit})` : ''}</span>}
                     {mode === 'sample' && t.input !== undefined && <span className="ml-auto text-xs text-slate-600">{expanded === i ? '▲' : '▼'}</span>}

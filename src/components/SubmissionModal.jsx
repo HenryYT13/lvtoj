@@ -72,6 +72,11 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                   {t('sub_modal_title', { id: submissionId })}
                 </h3>
                 {s && <VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} />}
+                {s && s.score != null && (
+                  <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-bold font-mono text-emerald-300">
+                    {s.score} điểm
+                  </span>
+                )}
               </div>
               {s && (
                 <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">

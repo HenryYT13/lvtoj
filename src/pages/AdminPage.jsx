@@ -1076,6 +1076,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         expected_output: t.expected_output,
         is_sample: !!t.is_sample,
         order_index: idx,
+        subtask: t.subtask ?? undefined,
       }));
 
       const rawIo = prob.io_filename || prob.code || '';
@@ -1166,6 +1167,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             expected_output: t.expected_output,
             is_sample: !!t.is_sample,
             order_index: tIdx,
+            subtask: t.subtask ?? undefined,
           })),
         };
       });

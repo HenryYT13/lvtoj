@@ -102,15 +102,40 @@ export default function ContestProctor() {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       }
+      let draftPayload = { reason };
       try {
-        await api(`/contests/${activeContest.id}/leave?reason=${encodeURIComponent(reason)}`, {
+        const rawDraft = sessionStorage.getItem('lvtoj_active_draft');
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft);
+          if (Number(parsed?.contestId) === Number(activeContest.id) && parsed?.sourceCode?.trim()) {
+            draftPayload = {
+              reason,
+              problem_id: parsed.problemId,
+              language: parsed.language || 'cpp17',
+              source_code: parsed.sourceCode,
+            };
+          }
+        }
+        sessionStorage.removeItem('lvtoj_active_draft');
+      } catch {
+        // ignore storage errors
+      }
+      let autoSubId = null;
+      try {
+        const res = await api(`/contests/${activeContest.id}/leave?reason=${encodeURIComponent(reason)}`, {
           method: 'POST',
+          body: draftPayload,
         });
+        autoSubId = res?.submission_id || null;
       } catch {
         // ignore network error
       }
       setActiveContest(null);
-      setKickedMessage(`Bạn đã bị thoát khỏi kỳ thi "${activeContest.title}" do: ${reason}`);
+      setKickedMessage(
+        `Bạn đã bị thoát khỏi kỳ thi "${activeContest.title}" do: ${reason}.${
+          autoSubId ? ` Code đang làm dở đã được tự động nộp (#${autoSubId}).` : ''
+        }`
+      );
       kickingRef.current = false;
       nav('/contests', { replace: true });
     };
