@@ -294,6 +294,61 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* Topic & Difficulty Statistics */}
+          {(profile.topic_stats?.length > 0 || profile.difficulty_stats) && (
+            <div className="card border-slate-800 overflow-hidden">
+              <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3">
+                <h2 className="text-base font-bold text-slate-100">📊 Thống kê các dạng bài đã làm</h2>
+              </div>
+              <div className="p-5 space-y-5">
+                {profile.difficulty_stats && (
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      ['easy', 'Dễ', 'text-emerald-400', 'bg-emerald-500'],
+                      ['medium', 'Trung bình', 'text-amber-300', 'bg-amber-500'],
+                      ['hard', 'Khó', 'text-rose-400', 'bg-rose-500'],
+                    ].map(([k, label, textCls, barCls]) => {
+                      const st = profile.difficulty_stats[k] || { solved: 0, total: 0 };
+                      const pct = st.total > 0 ? Math.round((st.solved / st.total) * 100) : 0;
+                      return (
+                        <div key={k} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                          <div className="flex items-center justify-between text-xs mb-1.5">
+                            <span className={`font-semibold ${textCls}`}>{label}</span>
+                            <span className="font-mono text-slate-300">{st.solved}/{st.total}</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                            <div className={`h-full ${barCls}`} style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {profile.topic_stats?.length > 0 && (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {profile.topic_stats.map((tp) => {
+                      const pct = tp.total > 0 ? Math.round((tp.solved / tp.total) * 100) : 0;
+                      return (
+                        <div key={tp.tag} className="rounded-lg border border-slate-800/80 bg-slate-950/50 px-3 py-2">
+                          <div className="flex items-center justify-between text-xs mb-1">
+                            <span className="font-medium text-slate-200 truncate">{tp.tag}</span>
+                            <span className="font-mono text-slate-400 shrink-0 ml-2">
+                              {tp.solved}/{tp.total} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                            <div className="h-full bg-sky-500" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Solved Problems (DMOJ style) */}
           <div className="card border-slate-800 overflow-hidden">
             <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex items-center justify-between">

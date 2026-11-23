@@ -1915,6 +1915,7 @@ const EMPTY_PROBLEM = {
   title_en: '',
   statement_md: '',
   statement_md_en: '',
+  editorial_md: '',
   difficulty: 'easy',
   tags: '',
   category: 'Lập trình cơ bản C++',
@@ -1963,6 +1964,7 @@ function ProblemEditor() {
           ...p,
           title_en: p.title_en || '',
           statement_md_en: p.statement_md_en || '',
+          editorial_md: p.editorial_md || '',
           io_filename: p.io_filename || '',
         })
       )
@@ -2062,6 +2064,7 @@ function ProblemEditor() {
         ...form,
         title_en: form.title_en?.trim() ? form.title_en.trim() : null,
         statement_md_en: form.statement_md_en?.trim() ? form.statement_md_en : null,
+        editorial_md: form.editorial_md?.trim() ? form.editorial_md : null,
         io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null,
       };
       delete body.id;
@@ -2253,6 +2256,38 @@ function ProblemEditor() {
             }
           />
         )}
+      </div>
+
+      {/* Editorial / Lời giải (.md) */}
+      <div className="card p-4 border border-slate-800 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <label className="text-sm font-semibold text-slate-200">💡 Hướng dẫn giải / Editorial (Markdown + LaTeX)</label>
+            <p className="text-[11px] text-slate-400">
+              Chỉ hiển thị cho học sinh sau khi AC bài hoặc khi kỳ thi kết thúc.
+            </p>
+          </div>
+          <label className="btn-secondary text-xs cursor-pointer">
+            📂 Nạp file .md
+            <input
+              type="file"
+              accept=".md,.txt"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const txt = await file.text();
+                setForm((f) => ({ ...f, editorial_md: txt }));
+              }}
+            />
+          </label>
+        </div>
+        <textarea
+          className="input min-h-[160px] font-mono text-xs leading-relaxed"
+          value={form.editorial_md || ''}
+          onChange={set('editorial_md')}
+          placeholder="Nhập hướng dẫn giải hoặc nạp file .md (để trống nếu chưa có)..."
+        />
       </div>
 
       {/* Test Cases */}

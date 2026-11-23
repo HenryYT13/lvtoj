@@ -27,6 +27,44 @@ export default function NotificationBell() {
 
   const storageKey = user ? `lvtoj_last_notif_${user.id}` : null;
 
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const syncVapidSubscription = async () => {
+    if (!user || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      const cfg = await api('/notifications/vapid-public-key');
+      if (!cfg?.enabled || !cfg?.public_key) return;
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(cfg.public_key),
+        });
+      }
+      const json = sub.toJSON();
+      if (json?.endpoint && json?.keys) {
+        await api('/notifications/subscribe', {
+          method: 'POST',
+          body: { endpoint: json.endpoint, keys: json.keys },
+        });
+      }
+    } catch {
+      // ignore VAPID subscription errors
+    }
+  };
+
   const fireBrowserPush = (notif) => {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     try {
@@ -80,6 +118,7 @@ export default function NotificationBell() {
       return;
     }
     fetchNotifications();
+    syncVapidSubscription();
     const timer = setInterval(fetchNotifications, 10000);
     return () => clearInterval(timer);
   }, [user?.id]);
@@ -101,8 +140,9 @@ export default function NotificationBell() {
     const res = await Notification.requestPermission();
     setPerm(res);
     if (res === 'granted') {
+      await syncVapidSubscription();
       new Notification('🔔 Đã bật thông báo đẩy LVTOJ', {
-        body: 'Bạn sẽ nhận thông báo ngay khi bài nộp được chấm hoặc có tin từ Admin.',
+        body: 'Bạn sẽ nhận thông báo ngay cả khi đóng tab trình duyệt.',
       });
     }
   };

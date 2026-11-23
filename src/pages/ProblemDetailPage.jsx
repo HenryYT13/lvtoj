@@ -292,6 +292,28 @@ export default function ProblemDetailPage() {
           </div>
         ))}
 
+        {(problem.editorial_md || problem.editorial_locked) && (
+          <div className="mt-8 pt-6 border-t border-slate-800">
+            <details className="card border border-slate-800 p-4" open={false}>
+              <summary className="cursor-pointer font-bold text-sm text-amber-300 flex items-center gap-2">
+                <span>💡 Hướng dẫn giải (Editorial)</span>
+                {problem.editorial_locked && (
+                  <span className="text-[11px] font-normal text-slate-400">🔒 Đang khóa</span>
+                )}
+              </summary>
+              <div className="mt-3 pt-3 border-t border-slate-800 text-sm">
+                {problem.editorial_md ? (
+                  <Markdown>{problem.editorial_md}</Markdown>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    🔒 Hướng dẫn giải sẽ tự động mở khóa sau khi bạn AC bài này hoặc sau khi kỳ thi kết thúc.
+                  </p>
+                )}
+              </div>
+            </details>
+          </div>
+        )}
+
         {!inActiveContest && (
           <div className="mt-8 pt-6 border-t border-slate-800">
             <CommentsSection problemId={problem.id} />
