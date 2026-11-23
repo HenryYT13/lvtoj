@@ -166,10 +166,40 @@ export default function ContestProctor() {
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('blur', onWindowBlur);
 
+    // Block right-click, copying problem statement, and DevTools shortcuts during active contest
+    document.body.classList.add('select-none');
+    const onContextMenu = (e) => {
+      e.preventDefault();
+    };
+    const onCopyCut = (e) => {
+      if (!e.target?.closest?.('.monaco-editor')) {
+        e.preventDefault();
+      }
+    };
+    const onKeyDown = (e) => {
+      const k = (e.key || '').toUpperCase();
+      if (
+        k === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['I', 'J', 'C', 'K'].includes(k)) ||
+        ((e.ctrlKey || e.metaKey) && k === 'U')
+      ) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    document.addEventListener('copy', onCopyCut);
+    document.addEventListener('cut', onCopyCut);
+    window.addEventListener('keydown', onKeyDown, true);
+
     return () => {
+      document.body.classList.remove('select-none');
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('contextmenu', onContextMenu);
+      document.removeEventListener('copy', onCopyCut);
+      document.removeEventListener('cut', onCopyCut);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [activeContest?.id, user?.id, user?.role]);
 

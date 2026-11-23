@@ -108,6 +108,27 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
           <div className="flex items-center gap-2">
             {s && (
               <>
+                {s && s.verdict === 'AC' && (user?.id === s.user_id || user?.role === 'admin') && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const r = await api(`/submissions/${s.id}/share`, { method: 'POST' });
+                        setS((prev) => (prev ? { ...prev, is_shared: r.is_shared } : prev));
+                      } catch (e) {
+                        setError(e);
+                      }
+                    }}
+                    className={`btn-secondary text-xs px-2.5 py-1.5 ${
+                      s.is_shared
+                        ? 'border-emerald-500/40 text-emerald-300'
+                        : 'border-slate-700 text-slate-300'
+                    }`}
+                    title="Chia sẻ code AC cho cộng đồng (chỉ sau khi hết giờ thi)"
+                  >
+                    {s.is_shared ? '🔓 Đang chia sẻ' : '🔗 Chia sẻ AC'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCopy}

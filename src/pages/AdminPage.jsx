@@ -2013,11 +2013,21 @@ function ProblemEditor() {
   const [preview, setPreview] = useState(false);
   const [stmtLang, setStmtLang] = useState('vi');
   const [showTestGenModal, setShowTestGenModal] = useState(false);
+  const [subtasksList, setSubtasksList] = useState([]);
+  const [revisions, setRevisions] = useState([]);
+  const [draggingTestIdx, setDraggingTestIdx] = useState(null);
+
+  const loadRevisions = () => {
+    if (isNew) return;
+    api(`/problems/${id}/revisions`)
+      .then(setRevisions)
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (isNew) return;
     api(`/problems/${id}`)
-      .then((p) =>
+      .then((p) => {
         setForm({
           ...EMPTY_PROBLEM,
           ...p,
@@ -2026,12 +2036,19 @@ function ProblemEditor() {
           editorial_md: p.editorial_md || '',
           ai_hint_enabled: Boolean(p.ai_hint_enabled),
           io_filename: p.io_filename || '',
-        })
-      )
+        });
+        try {
+          const parsed = p.subtask_config ? JSON.parse(p.subtask_config) : [];
+          setSubtasksList(Array.isArray(parsed) ? parsed : []);
+        } catch {
+          setSubtasksList([]);
+        }
+      })
       .catch(setError);
     api(`/problems/${id}/tests`)
       .then(setTests)
       .catch(setError);
+    loadRevisions();
   }, [id, isNew]);
 
   const set = (k) => (e) =>
@@ -2126,17 +2143,20 @@ function ProblemEditor() {
         statement_md_en: form.statement_md_en?.trim() ? form.statement_md_en : null,
         editorial_md: form.editorial_md?.trim() ? form.editorial_md : null,
         ai_hint_enabled: Boolean(form.ai_hint_enabled),
+        subtask_config: subtasksList.length > 0 ? JSON.stringify(subtasksList) : form.subtask_config || null,
         io_filename: form.io_filename ? form.io_filename.trim().toUpperCase() : null,
       };
       delete body.id;
       delete body.created_at;
       delete body.samples;
+      delete body.editorial_locked;
 
       const testBody = tests.map((t, i) => ({
         input_data: t.input_data,
         expected_output: t.expected_output,
         is_sample: !!t.is_sample,
         order_index: i,
+        subtask: t.subtask ?? null,
       }));
 
       let pid = id;
@@ -2145,6 +2165,7 @@ function ProblemEditor() {
       } else {
         await api(`/problems/${id}`, { method: 'PUT', body });
         setTests(await api(`/problems/${id}/tests`, { method: 'PUT', body: testBody }));
+        loadRevisions();
       }
       setMsg('Đã lưu bài tập thành công ✓');
       if (isNew) nav(`/admin/problems/${pid}`, { replace: true });
@@ -2469,6 +2490,160 @@ function ProblemEditor() {
           {!tests.length && <p className="text-xs text-slate-500 py-3 text-center">Chưa có test case nào.</p>}
         </div>
       </div>
+
+      {/* Drag & Drop Subtask Editor */}
+      <div className="card p-4 border border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div>
+            <h3 className="font-bold text-slate-100 text-sm">🧩 Phân loại Subtask (Kéo &amp; Thả test vào từng Subtask)</h3>
+            <p className="text-[11px] text-slate-400">Kéo từng thẻ Test thả vào cột Subtask tương ứng, sau đó bấm Lưu bài tập.</p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary text-xs px-2.5 py-1"
+            onClick={() => {
+              const nextId = subtasksList.length ? Math.max(...subtasksList.map((s) => Number(s.id) || 0)) + 1 : 1;
+              setSubtasksList((prev) => [
+                ...prev,
+                { id: nextId, name: `Subtask ${nextId}`, percent: prev.length === 0 ? 100 : 0, description: '' },
+              ]);
+            }}
+          >
+            + Thêm Subtask
+          </button>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {/* Unassigned */}
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => {
+              if (draggingTestIdx !== null) {
+                setTest(draggingTestIdx, 'subtask', null);
+                setDraggingTestIdx(null);
+              }
+            }}
+            className="rounded-lg border border-dashed border-slate-700 bg-slate-950/60 p-3 min-h-[110px]"
+          >
+            <div className="text-xs font-bold text-slate-400 mb-2">Chưa phân loại</div>
+            <div className="flex flex-wrap gap-1.5">
+              {tests.map((t, idx) =>
+                !t.subtask ? (
+                  <span
+                    key={idx}
+                    draggable
+                    onDragStart={() => setDraggingTestIdx(idx)}
+                    className="cursor-grab rounded bg-slate-800 border border-slate-700 px-2 py-0.5 text-[11px] font-mono text-slate-200 hover:border-sky-400"
+                  >
+                    Test #{idx + 1}
+                  </span>
+                ) : null
+              )}
+            </div>
+          </div>
+
+          {subtasksList.map((st, sIdx) => (
+            <div
+              key={st.id}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (draggingTestIdx !== null) {
+                  setTest(draggingTestIdx, 'subtask', st.id);
+                  setDraggingTestIdx(null);
+                }
+              }}
+              className="rounded-lg border border-sky-500/30 bg-sky-950/15 p-3 min-h-[110px] space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-sky-300">{st.name}</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="input w-14 py-0.5 px-1.5 text-xs font-mono text-right"
+                    value={st.percent}
+                    onChange={(e) =>
+                      setSubtasksList((prev) =>
+                        prev.map((x, j) => (j === sIdx ? { ...x, percent: Number(e.target.value) } : x))
+                      )
+                    }
+                  />
+                  <span className="text-xs text-slate-400">%</span>
+                  <button
+                    type="button"
+                    className="text-rose-400 hover:text-rose-300 text-xs px-1"
+                    onClick={() => {
+                      setTests((prev) => prev.map((t) => (t.subtask === st.id ? { ...t, subtask: null } : t)));
+                      setSubtasksList((prev) => prev.filter((_, j) => j !== sIdx));
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {tests.map((t, idx) =>
+                  Number(t.subtask) === Number(st.id) ? (
+                    <span
+                      key={idx}
+                      draggable
+                      onDragStart={() => setDraggingTestIdx(idx)}
+                      className="cursor-grab rounded bg-sky-500/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-mono text-sky-200"
+                    >
+                      Test #{idx + 1}
+                    </span>
+                  ) : null
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Problem Revision History */}
+      {!isNew && (
+        <div className="card p-4 border border-slate-800 space-y-2">
+          <h3 className="font-bold text-slate-100 text-sm">📜 Lịch sử chỉnh sửa đề bài ({revisions.length})</h3>
+          {revisions.length === 0 ? (
+            <p className="text-xs text-slate-500">Chưa có phiên bản cũ nào được lưu.</p>
+          ) : (
+            <div className="space-y-1.5 max-h-60 overflow-y-auto">
+              {revisions.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-slate-200">#{rev.id} — {rev.title}</span>
+                    <span className="ml-2 text-slate-400 font-mono text-[11px]">
+                      ({rev.editor} • {fmtTime(rev.created_at)})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2.5 py-1 border-amber-500/40 text-amber-300"
+                    onClick={async () => {
+                      if (!confirm(`Khôi phục đề bài về phiên bản #${rev.id}?`)) return;
+                      const updated = await api(`/problems/${id}/revisions/${rev.id}/restore`, { method: 'POST' });
+                      setForm((f) => ({
+                        ...f,
+                        title: updated.title,
+                        statement_md: updated.statement_md,
+                        subtask_config: updated.subtask_config || '',
+                      }));
+                      loadRevisions();
+                      setMsg(`Đã khôi phục phiên bản #${rev.id}!`);
+                    }}
+                  >
+                    ⏪ Khôi phục
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <AiTestGenModal
         isOpen={showTestGenModal}

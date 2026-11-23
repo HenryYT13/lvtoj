@@ -164,6 +164,8 @@ export default function ProblemDetailPage() {
   const [hintText, setHintText] = useState('');
   const [hintBusy, setHintBusy] = useState(false);
   const [hintErr, setHintErr] = useState('');
+  const [sharedSols, setSharedSols] = useState(null);
+  const [sharedErr, setSharedErr] = useState('');
 
   useEffect(() => {
     if (!problem || !user) return;
@@ -454,6 +456,48 @@ export default function ProblemDetailPage() {
                     🔒 Hướng dẫn giải sẽ tự động mở khóa sau khi bạn AC bài này hoặc sau khi kỳ thi kết thúc.
                   </p>
                 )}
+              </div>
+            </details>
+          </div>
+        )}
+
+        {user && !inActiveContest && (
+          <div className="mt-6 pt-5 border-t border-slate-800">
+            <details
+              className="card border border-slate-800 p-4"
+              onToggle={(e) => {
+                if (e.currentTarget.open && sharedSols === null) {
+                  setSharedErr('');
+                  api(`/problems/${problem.id}/shared-solutions${contestId ? `?contest_id=${contestId}` : ''}`)
+                    .then(setSharedSols)
+                    .catch((err) => {
+                      setSharedSols([]);
+                      setSharedErr(err?.message || 'Bạn cần đạt AC trước khi xem code chia sẻ.');
+                    });
+                }
+              }}
+            >
+              <summary className="cursor-pointer font-bold text-sm text-emerald-300">
+                🔓 Code AC cộng đồng chia sẻ
+              </summary>
+              <div className="mt-3 space-y-3">
+                {sharedErr && <p className="text-xs text-amber-300">{sharedErr}</p>}
+                {sharedSols && sharedSols.length === 0 && !sharedErr && (
+                  <p className="text-xs text-slate-500">Chưa có bài nộp AC nào được chia sẻ.</p>
+                )}
+                {sharedSols?.map((sol) => (
+                  <div key={sol.id} className="rounded border border-slate-800 bg-slate-950/70 p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-200">
+                        @{sol.username} • <span className="font-mono text-sky-400">{sol.language}</span> • {sol.execution_time_ms} ms
+                      </span>
+                      <CopyButton text={sol.source_code} />
+                    </div>
+                    <pre className="max-h-56 overflow-auto rounded bg-slate-900 p-2.5 font-mono text-[11px] text-slate-200">
+                      {sol.source_code}
+                    </pre>
+                  </div>
+                ))}
               </div>
             </details>
           </div>

@@ -698,6 +698,7 @@ export default function ContestDetailPage() {
                   <th>Thí sinh</th>
                   <th>Lý do vi phạm</th>
                   <th>Bài nộp tự động</th>
+                  <th className="text-right">Hành động</th>
                 </tr>
               </thead>
               <tbody>
@@ -719,6 +720,22 @@ export default function ContestDetailPage() {
                         </button>
                       ) : (
                         <span className="text-slate-500">Không có code dở</span>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      {v.is_unlocked ? (
+                        <span className="text-emerald-400 font-semibold">🔓 Đã mở khóa</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-secondary text-xs px-2.5 py-1 border-emerald-500/40 text-emerald-300"
+                          onClick={async () => {
+                            await api(`/contests/${id}/violations/${v.id}/unlock`, { method: 'POST' });
+                            api(`/contests/${id}/violations`).then(setViolations);
+                          }}
+                        >
+                          🔓 Mở khóa thi lại
+                        </button>
                       )}
                     </td>
                   </tr>
