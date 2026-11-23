@@ -3251,7 +3251,8 @@ function AdminExams() {
                     </span>
                   )}
                 </td>
-                <td className="space-x-2 text-right">
+                <td className="text-right">
+                  <div className="ml-auto grid w-[250px] grid-cols-3 gap-1 [&>*]:whitespace-nowrap [&>*]:justify-center">
                   <Link to={`/exams/${ex.code}`} className="btn-secondary text-xs px-2 py-0.5">
                     Xem
                   </Link>
@@ -3320,6 +3321,7 @@ function AdminExams() {
                   >
                     Xóa
                   </button>
+                  </div>
                 </td>
               </tr>
             ))}
