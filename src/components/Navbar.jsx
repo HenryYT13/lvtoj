@@ -132,21 +132,17 @@ export default function Navbar() {
               {t('nav_leaderboard')}
             </NavLink>
 
-            <NavLink to="/users" className={linkCls}>
-              {t('nav_users')}
-            </NavLink>
-
-            <NavLink to="/playground" className={linkCls}>
-              {t('nav_playground')}
-            </NavLink>
-
-            <NavLink to="/cheatsheet" className={linkCls}>
-              Cheatsheet
-            </NavLink>
-
-            <NavLink to="/status" className={linkCls}>
-              Status
-            </NavLink>
+            <details className="relative group" onMouseLeave={(e) => { e.currentTarget.open = false; }}>
+              <summary className="list-none cursor-pointer px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60">
+                Khác ▾
+              </summary>
+              <div className="absolute left-0 top-full z-50 mt-1 w-48 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl" onClick={(e) => { e.currentTarget.parentElement.open = false; }}>
+                <NavLink to="/users" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">👥 {t('nav_users')}</NavLink>
+                <NavLink to="/playground" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">🧪 {t('nav_playground')}</NavLink>
+                <NavLink to="/cheatsheet" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📚 Cheatsheet</NavLink>
+                <NavLink to="/status" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📡 Status</NavLink>
+              </div>
+            </details>
 
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink

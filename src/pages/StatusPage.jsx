@@ -22,11 +22,11 @@ export default function StatusPage() {
   const fetchStatus = async () => {
     try {
       setError('')
-      const res = await api.get('/api/status')
-      setData(res.data)
+      const res = await api('/status')
+      setData(res)
       setLastUpdated(new Date())
     } catch (e) {
-      setError(e?.response?.data?.detail || 'Không thể kết nối tới máy chủ')
+      setError(e?.message || 'Không thể kết nối tới máy chủ')
     } finally {
       setLoading(false)
     }

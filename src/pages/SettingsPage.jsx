@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner } from '../components/ui';
+import { BUILTIN_THEMES, EXTRA_THEMES } from '../constants/ideThemes';
 import { GOOGLE_FONTS, loadGoogleFont } from '../constants/googleFonts';
 
 const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'python3'];
@@ -59,6 +60,7 @@ export default function SettingsPage() {
     return DEFAULT_LANG_OPTIONS.includes(saved) ? saved : 'cpp17';
   });
   const [langMsg, setLangMsg] = useState('');
+  const [tab, setTab] = useState('account');
   const [sessions, setSessions] = useState([]);
   const [ideTheme, setIdeTheme] = useState(() => localStorage.getItem('oj_ide_theme') || 'vs-dark');
   const [ideFont, setIdeFont] = useState(() => localStorage.getItem('oj_ide_font') || 'JetBrains Mono');
@@ -169,8 +171,8 @@ export default function SettingsPage() {
       const updated = await api('/users/me/profile', { method: 'PATCH', body: payload });
       await refreshUser?.();
       setInfoMsg(
-        updated.pending_username
-          ? t('prof_pending_uname', { name: updated.pending_username })
+        updated.pending_username || updated.pending_display_name
+          ? 'Yêu cầu đổi tên đã gửi, đang chờ Admin duyệt.'
           : t('prof_about_saved')
       );
     } catch (err) {
@@ -270,12 +272,22 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 space-y-6 animate-fade-in-up">
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 space-y-6 animate-fade-in-up">
       <div className="border-b border-slate-800 pb-3">
         <h1 className="text-2xl font-bold text-slate-100">⚙️ {t('settings_title')}</h1>
         <p className="text-xs text-slate-400 mt-1">{t('settings_subtitle')}</p>
       </div>
 
+<div className="grid gap-6 md:grid-cols-[200px_1fr]">
+      <nav className="flex md:flex-col gap-1">
+        {[['account','👤 Tài khoản'],['ide','🎨 Giao diện & IDE'],['security','🔐 Bảo mật & Thiết bị']].map(([k,l]) => (
+          <button key={k} type="button" onClick={() => setTab(k)}
+            className={`text-left rounded-lg px-3 py-2 text-sm transition ${tab===k ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}`}>{l}</button>
+        ))}
+      </nav>
+      <div className="space-y-6 min-w-0">
+{tab === 'account' && (
+<>
       {/* 0. Custom Avatar & Default Language */}
       <div className="grid gap-6 md:grid-cols-2">
         <div className="card p-5 border-slate-800 space-y-4">
@@ -374,9 +386,9 @@ export default function SettingsPage() {
             ✓ {infoMsg}
           </div>
         )}
-        {user.pending_username && (
+        {(user.pending_username || user.pending_display_name) && (
           <div className="rounded-md border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-xs text-amber-300">
-            {t('prof_pending_uname', { name: user.pending_username })}
+            ⏳ Đang chờ Admin duyệt: {user.pending_username ? `@${user.pending_username} ` : ''}{user.pending_display_name ? `(${user.pending_display_name})` : ''}
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -409,6 +421,11 @@ export default function SettingsPage() {
         </div>
       </form>
 
+</>
+)}
+
+      {tab === 'account' && (
+<>
       {/* 2. Google Account Link */}
       <div className="card p-5 border-slate-800 space-y-4">
         <div>
@@ -445,6 +462,11 @@ export default function SettingsPage() {
         )}
       </div>
 
+</>
+)}
+
+      {tab === 'security' && (
+<>
       {/* 3. Change Password */}
       <form onSubmit={handleSavePwd} className="card p-5 border-slate-800 space-y-4">
         <h2 className="text-base font-bold text-slate-100">{t('pwd_modal_title')}</h2>
@@ -495,6 +517,11 @@ export default function SettingsPage() {
         </div>
       </form>
 
+</>
+)}
+
+      {tab === 'ide' && (
+<>
       {/* IDE Font (Google Fonts) & Theme */}
       <div className="card p-5 border border-slate-800 space-y-4">
         <div>
@@ -512,9 +539,8 @@ export default function SettingsPage() {
                 localStorage.setItem('oj_ide_theme', e.target.value);
               }}
             >
-              <option value="vs-dark">Dark (VS Dark)</option>
-              <option value="vs">Light (VS Light)</option>
-              <option value="hc-black">High Contrast Black</option>
+              {BUILTIN_THEMES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              {EXTRA_THEMES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
           </div>
           <div>
@@ -607,6 +633,11 @@ export default function SettingsPage() {
         </div>
       </div>
 
+</>
+)}
+
+      {tab === 'security' && (
+<>
       {/* Active Devices & Login Sessions */}
       <div className="card p-5 border border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
@@ -661,6 +692,10 @@ export default function SettingsPage() {
             ))
           )}
         </div>
+      </div>
+</>
+)}
+      </div>
       </div>
     </div>
   );

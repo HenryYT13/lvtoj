@@ -62,22 +62,22 @@ export default function AdminPage() {
       <div className="mb-4 flex items-center gap-2 overflow-x-auto border-b border-slate-800 pb-3 whitespace-nowrap">
         <h1 className="mr-4 text-xl font-bold text-slate-100 shrink-0">{t('admin_title')}</h1>
         <NavLink end to="/admin" className={tabCls}>
-          {t('admin_tab_problems')}
+          📘 {t('admin_tab_problems')}
         </NavLink>
         <NavLink to="/admin/exams" className={tabCls}>
-          {t('admin_tab_exams')}
+          📚 {t('admin_tab_exams')}
         </NavLink>
         <NavLink to="/admin/contests" className={tabCls}>
-          {t('admin_tab_contests')}
+          🏁 {t('admin_tab_contests')}
         </NavLink>
         <NavLink to="/admin/submissions" className={tabCls}>
-          {t('admin_tab_subs')}
+          📋 {t('admin_tab_subs')}
         </NavLink>
         <NavLink to="/admin/users" className={tabCls}>
-          {t('admin_tab_users')}
+          👥 {t('admin_tab_users')}
         </NavLink>
         <NavLink to="/admin/comments" className={tabCls}>
-          Bình luận
+          💬 Bình luận
         </NavLink>
         <NavLink to="/admin/notifications" className={tabCls}>
           📢 Thông báo
@@ -3839,10 +3839,10 @@ function AdminUsers() {
                     {u.display_name && (
                       <div className="text-[11px] font-normal text-slate-400">{u.display_name}</div>
                     )}
-                    {u.pending_username && (
+                    {(u.pending_username || u.pending_display_name) && (
                       <div className="mt-1 flex flex-wrap items-center gap-1">
                         <span className="rounded bg-sky-500/20 border border-sky-500/40 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
-                          Xin đổi → @{u.pending_username}
+                          ✏️ Xin đổi → {u.pending_username ? `@${u.pending_username}` : ''} {u.pending_display_name ? `(${u.pending_display_name})` : ''}
                         </span>
                         <button
                           type="button"

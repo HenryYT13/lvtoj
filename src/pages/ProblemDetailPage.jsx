@@ -7,6 +7,7 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { applyIdeTheme } from '../constants/ideThemes';
 import { loadGoogleFont } from '../constants/googleFonts';
 
 const LANGUAGES = [
@@ -380,38 +381,6 @@ export default function ProblemDetailPage() {
       <section className={`min-h-0 overflow-y-auto border-slate-800 p-4 sm:p-5 lg:border-r ${mobileTab === 'statement' ? 'block' : 'hidden lg:block'}`} style={{ flexBasis: `${split.pct}%` }}>
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="font-mono text-sm text-slate-500">{problem.code}</span>
-          <div className="mt-6 pt-5 border-t border-slate-800">
-          <div className="card border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm font-semibold text-slate-200">
-              📊 Khảo sát độ khó <span className="text-xs font-normal text-slate-400">({diffVotes.total} lượt)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              {[
-                { key: 'easy', label: 'Dễ', cls: 'border-emerald-500/40 text-emerald-300 bg-emerald-500/15' },
-                { key: 'medium', label: 'Trung bình', cls: 'border-amber-500/40 text-amber-300 bg-amber-500/15' },
-                { key: 'hard', label: 'Khó', cls: 'border-rose-500/40 text-rose-300 bg-rose-500/15' },
-              ].map((opt) => {
-                const active = diffVotes.my_vote === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    disabled={!user}
-                    onClick={() => handleVoteDiff(opt.key)}
-                    className={`px-2.5 py-1 rounded-lg text-xs border transition ${
-                      active
-                        ? opt.cls
-                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
-                    } ${!user ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    {opt.label} ({diffVotes.counts?.[opt.key] || 0})
-                  </button>
-                );
-              })}
-            </div>
-            {voteErr && <div className="w-full text-xs text-rose-400">{voteErr}</div>}
-          </div>
-        </div>
 
         {user && (
             <button
@@ -733,12 +702,13 @@ export default function ProblemDetailPage() {
 
         <div className="min-h-[300px] flex-1">
           <Editor
-            theme={ideTheme}
+            theme={['vs','vs-dark','hc-black'].includes(ideTheme) ? ideTheme : 'vs-dark'}
             language={LANGUAGES.find((l) => l.id === lang)?.monaco}
             value={code}
             onChange={onCodeChange}
             onMount={(editor, monaco) => {
               editorRef.current = editor;
+              applyIdeTheme(monaco, ideTheme);
               if (problem && localStorage.getItem(draftKey(problem.id, lang)) === null) {
                 placeCursorInTemplate(editor.getValue());
               }
