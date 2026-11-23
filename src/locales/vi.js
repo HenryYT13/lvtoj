@@ -333,7 +333,7 @@ const vi = {
   nav_users: 'Thành viên',
   users_title: 'Danh sách thành viên',
   users_subtitle: 'Các tài khoản đang hoạt động trên LVTOJ.',
-  users_total: 'Tổng: {count} thành viên',
+  users_total: 'Tổng: {{count}} thành viên',
   users_search_placeholder: 'Tìm theo tên hiển thị hoặc @username...',
   users_filter_all: 'Tất cả thành viên',
   users_col_member: 'Thành viên',

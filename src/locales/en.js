@@ -333,7 +333,7 @@ const en = {
   nav_users: 'Members',
   users_title: 'Members',
   users_subtitle: 'Active members on LVTOJ.',
-  users_total: 'Total: {count} members',
+  users_total: 'Total: {{count}} members',
   users_search_placeholder: 'Search by display name or @username...',
   users_filter_all: 'All members',
   users_col_member: 'Member',
