@@ -100,8 +100,17 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     }
   );
 
+  // Helper to ensure we never wrap inside an existing $...$ or $$...$$
+  const isInsideMath = (str, offset) => {
+    const prefix = str.slice(0, offset).replace(/\$\$/g, '');
+    return (prefix.match(/(?<!\\)\$/g) || []).length % 2 === 1;
+  };
+
   // 7. Arithmetic between variables: ai + aj -> $a_i + a_j$
-  res = res.replace(/\b([a-z])([ijk])\s*([+\-*/])\s*([a-z])([ijk])\b/g, '$$$1_$2 $3 $4_$5$$');
+  res = res.replace(/\b([a-z])([ijk])\s*([+\-*/])\s*([a-z])([ijk])\b/g, (match, a, i1, op, b, i2, offset, str) => {
+    if (isInsideMath(str, offset)) return match;
+    return `$${a}_${i1} ${op} ${b}_${i2}$`;
+  });
 
   // 7b. Format common variable mentions in problem statements
   res = res.replace(/\bchứa\s+(?:hai\s+số\s+nguyên|số\s+nguyên)\s+([a-zA-Z])\s*,\s*([a-zA-Z])\b/gi, 'chứa hai số nguyên $$$1, $2$');
@@ -122,12 +131,6 @@ export function sanitizeStatement(md = '', ioFilename = '') {
     }
     return match;
   });
-
-  // Helper to ensure we never wrap inside an existing $...$
-  const isInsideMath = (str, offset) => {
-    const prefix = str.slice(0, offset);
-    return (prefix.match(/\$/g) || []).length % 2 === 1;
-  };
 
   // 9. Relational chains: 1 < n <= 10^6, 10^3 < n <= 10^6
   res = res.replace(
@@ -155,7 +158,8 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   // e.g. - 1 \le r, a, b \le 10^3. or - r, a, b \le 10^3 or - n \le 10^6
   res = res.replace(
     /^(\s*-\s+)(?!\$)([a-zA-Z0-9_,\s\^\{\}\\\+\-\*\/<>=]+(?:\\le|\\ge|<=|>=|<|>)[a-zA-Z0-9_,\s\^\{\}\\\+\-\*\/<>=]+)([\.;]?\s*)$/gm,
-    (_, prefix, expr, suffix) => {
+    (match, prefix, expr, suffix) => {
+      if (expr.includes('$')) return match;
       let s = expr.trim().replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
       s = s.replace(/10\^(\d+)/g, '10^{$1}');
       return `${prefix}$${s}$${suffix}`;
@@ -175,8 +179,8 @@ export function sanitizeStatement(md = '', ioFilename = '') {
   // 10b. Restore protected HTML <br> tags
   res = res.replace(/___HTML_BR___/g, '<br>');
 
-  // 11. Clean double dollars
-  res = res.replace(/\${2,}/g, '$');
+  // 11. Collapse 3+ consecutive dollars to $$ (preserve $$ block math)
+  res = res.replace(/\${3,}/g, () => '$$');
   res = res.replace(/\$([a-zA-Z0-9_\^\{\}]+)\$\(/g, '$$$1$ (');
   res = res.replace(/\n{3,}/g, '\n\n');
 
