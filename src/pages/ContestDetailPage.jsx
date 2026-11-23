@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, getApiBase, getToken } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
@@ -119,6 +119,25 @@ export default function ContestDetailPage() {
     }, 1000);
     return () => clearInterval(interval);
   }, [contest]);
+
+  const exportScores = async (fmt) => {
+    try {
+      const token = getToken();
+      const res = await fetch(`${getApiBase()}/contests/${id}/export?format=${fmt}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Không thể xuất file điểm');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${contest?.code || `contest_${id}`}-scores.${fmt}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e);
+    }
+  };
 
   // Save Contest Settings (Admin)
   const saveContestSettings = async (e) => {
@@ -271,6 +290,22 @@ export default function ContestDetailPage() {
             </div>
             {isAdmin && (
               <>
+                <button
+                  type="button"
+                  className="text-xs px-3 py-1.5 rounded-md font-semibold bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-900/40 transition"
+                  onClick={() => exportScores('xlsx')}
+                  title="Xuất file Excel nhiều sheet (mỗi bài 1 sheet riêng kèm số test đúng)"
+                >
+                  📥 Xuất Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  className="text-xs px-3 py-1.5 rounded-md font-semibold bg-sky-950/50 text-sky-300 border border-sky-500/40 hover:bg-sky-900/40 transition"
+                  onClick={() => exportScores('csv')}
+                  title="Xuất file CSV (UTF-8)"
+                >
+                  📄 Xuất CSV
+                </button>
                 <button
                   type="button"
                   className="text-xs px-3 py-1.5 rounded-md font-semibold bg-amber-950/50 text-amber-300 border border-amber-500/40 hover:bg-amber-900/40 transition"

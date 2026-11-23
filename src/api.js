@@ -21,6 +21,7 @@ try {
   // Ignore
 }
 
+export const getApiBase = () => API_BASES[currentHostIndex];
 export const getToken = () => sessionStorage.getItem('oj_token');
 export const setToken = (t) => (t ? sessionStorage.setItem('oj_token', t) : sessionStorage.removeItem('oj_token'));
 
