@@ -983,6 +983,33 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     });
   };
 
+  const updateActiveProblem = (field, val) => {
+    setExams((prev) => {
+      const copy = [...prev];
+      if (!copy[activeExamIdx]) return prev;
+      const probs = [...copy[activeExamIdx].problems];
+      const cur = probs[activeProbIdx];
+      if (!cur) return prev;
+      const next = { ...cur };
+      if (field === 'code') {
+        const clean = val.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const prevCode = (cur.code || '').toUpperCase();
+        const prevIo = (cur.io_filename || '').replace(/\.(inp|out|in)$/i, '').toUpperCase();
+        next.code = clean;
+        if (!prevIo || prevIo === prevCode) {
+          next.io_filename = clean;
+        }
+      } else if (field === 'io_filename') {
+        next.io_filename = val.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      } else {
+        next[field] = val;
+      }
+      probs[activeProbIdx] = next;
+      copy[activeExamIdx] = { ...copy[activeExamIdx], problems: probs };
+      return copy;
+    });
+  };
+
   const downloadSingle = (prob) => {
     const blob = new Blob([prob.markdown], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1437,7 +1464,25 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     Đợt thi và Năm thi sẽ được tự động gắn vào các bài tập
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Mã đề (Slug):</label>
+                    <input
+                      type="text"
+                      className="input text-xs w-full py-1 font-mono font-bold text-sky-300"
+                      value={
+                        activeExam.exam_info?.code ??
+                        buildExamTitleAndCode(
+                          activeExam.exam_info?.category,
+                          activeExam.exam_info?.year,
+                          activeExam.exam_info?.organizer,
+                          activeExam.exam_info?.school_year
+                        ).code
+                      }
+                      onChange={(e) => updateActiveExamInfo('code', e.target.value.toUpperCase())}
+                      placeholder="VD: HSG-2526-QN"
+                    />
+                  </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-300 mb-0.5">Tên đề thi:</label>
                     <input
@@ -1499,7 +1544,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 {activeExam?.problems?.map((p, idx) => (
                   <button
-                    key={p.code || idx}
+                    key={idx}
                     type="button"
                     className={`px-3 py-1 rounded text-xs font-mono font-bold transition flex items-center gap-1.5 ${
                       activeProbIdx === idx
@@ -1579,21 +1624,33 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               <div className="flex-1 flex flex-col min-h-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-2.5 rounded border border-slate-800 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sky-400 font-mono text-sm">{activeProb.code}</span>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] text-slate-400">Slug:</span>
+                      <input
+                        type="text"
+                        className="input text-xs py-0.5 px-2 w-28 font-bold text-sky-400 font-mono"
+                        value={activeProb.code || ''}
+                        onChange={(e) => updateActiveProblem('code', e.target.value)}
+                        placeholder="MÃ BÀI"
+                        title="Đổi mã bài (slug)"
+                      />
+                    </div>
                     <span className="text-slate-200 font-medium">{activeProb.title}</span>
-                    <span className="text-slate-400 font-mono text-[11px]">
-                      (I/O:{' '}
-                      {(activeProb.io_filename || activeProb.code || '')
-                        .replace(/\.(inp|out|in)$/i, '')
-                        .replace(/[^A-Za-z0-9_-]/g, '')
-                        .toUpperCase() || 'STDIN'}
-                      .INP /{' '}
-                      {(activeProb.io_filename || activeProb.code || '')
-                        .replace(/\.(inp|out|in)$/i, '')
-                        .replace(/[^A-Za-z0-9_-]/g, '')
-                        .toUpperCase() || 'STDOUT'}
-                      .OUT)
-                    </span>
+                    <div className="flex items-center gap-1 text-slate-400 font-mono text-[11px]">
+                      <span>I/O:</span>
+                      <input
+                        type="text"
+                        className="input text-[11px] py-0.5 px-1.5 w-24 font-mono text-slate-200"
+                        value={(activeProb.io_filename ?? activeProb.code ?? '')
+                          .replace(/\.(inp|out|in)$/i, '')
+                          .replace(/[^A-Za-z0-9_-]/g, '')
+                          .toUpperCase()}
+                        onChange={(e) => updateActiveProblem('io_filename', e.target.value)}
+                        placeholder="STDIN"
+                        title="Tên file .INP / .OUT"
+                      />
+                      <span>.INP / .OUT</span>
+                    </div>
                     <span className="rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-medium">
                       🏷️ {activeExam?.exam_info?.category || 'HSG THPT'}
                     </span>
