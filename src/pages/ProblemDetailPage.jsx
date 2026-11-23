@@ -270,6 +270,23 @@ export default function ProblemDetailPage() {
     finally { setPhase(null); }
   }, [problem, lang, code, contestId]);
 
+  const runJudgeRef = useRef(null);
+  runJudgeRef.current = runJudge;
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+      e.preventDefault();
+      if (e.shiftKey) {
+        if (user && !isTempLocked) runJudgeRef.current?.('submit');
+      } else {
+        if (!isTempLocked && samples.length) runJudgeRef.current?.('sample');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, samples.length]);
+
   if (error && !problem) return <div className="p-6"><ErrorBox error={error} /></div>;
   if (!problem) return <div className="p-10 text-center"><Spinner /></div>;
 
@@ -564,10 +581,18 @@ export default function ProblemDetailPage() {
             language={LANGUAGES.find((l) => l.id === lang)?.monaco}
             value={code}
             onChange={onCodeChange}
-            onMount={(editor) => {
+            onMount={(editor, monaco) => {
               editorRef.current = editor;
               if (problem && localStorage.getItem(draftKey(problem.id, lang)) === null) {
                 placeCursorInTemplate(editor.getValue());
+              }
+              if (monaco) {
+                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+                  runJudgeRef.current?.('sample');
+                });
+                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {
+                  runJudgeRef.current?.('submit');
+                });
               }
             }}
             options={{ fontSize: 14, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true, tabSize: 4 }}

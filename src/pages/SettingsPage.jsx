@@ -58,6 +58,14 @@ export default function SettingsPage() {
     return DEFAULT_LANG_OPTIONS.includes(saved) ? saved : 'cpp17';
   });
   const [langMsg, setLangMsg] = useState('');
+  const [sessions, setSessions] = useState([]);
+
+  useEffect(() => {
+    if (!user) return;
+    api('/auth/sessions')
+      .then(setSessions)
+      .catch(() => {});
+  }, [user?.id]);
 
   // Custom avatar
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -471,6 +479,62 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Active Devices & Login Sessions */}
+      <div className="card p-5 border border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">🖥️ Thiết bị đang đăng nhập &amp; Lịch sử phiên</h2>
+            <p className="text-xs text-slate-400">
+              Hệ thống chỉ cho phép 1 thiết bị hoạt động cùng lúc; đăng nhập nơi mới sẽ tự đăng xuất nơi cũ.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-danger text-xs px-3 py-1"
+            onClick={async () => {
+              if (!confirm('Đăng xuất khỏi phiên hiện tại?')) return;
+              await api('/auth/sessions/revoke', { method: 'POST' });
+              window.location.href = '/login';
+            }}
+          >
+            🚪 Đăng xuất phiên này
+          </button>
+        </div>
+        <div className="space-y-2 text-xs">
+          {sessions.length === 0 ? (
+            <p className="text-slate-500">Chưa có dữ liệu phiên đăng nhập.</p>
+          ) : (
+            sessions.map((s) => (
+              <div
+                key={s.id}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                  s.is_active ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-slate-800 bg-slate-950/50'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-slate-200">{s.ip_address || 'IP ẩn'}</span>
+                    {s.is_active ? (
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        Đang hoạt động
+                      </span>
+                    ) : (
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">Đã kết thúc</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate mt-0.5" title={s.user_agent}>
+                    {s.user_agent || 'Trình duyệt không xác định'}
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                  {new Date(s.created_at.endsWith('Z') ? s.created_at : s.created_at + 'Z').toLocaleString('vi-VN')}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }

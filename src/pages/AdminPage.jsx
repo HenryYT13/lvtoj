@@ -82,6 +82,9 @@ export default function AdminPage() {
         <NavLink to="/admin/notifications" className={tabCls}>
           📢 Thông báo
         </NavLink>
+        <NavLink to="/admin/backup" className={tabCls}>
+          💾 Sao lưu DB
+        </NavLink>
       </div>
 
       <Routes>
@@ -101,6 +104,7 @@ export default function AdminPage() {
         <Route path="users" element={<AdminUsers />} />
         <Route path="comments" element={<AdminComments />} />
         <Route path="notifications" element={<AdminNotifications />} />
+        <Route path="backup" element={<AdminBackup />} />
       </Routes>
     </div>
   );
@@ -4355,6 +4359,117 @@ function AdminNotifications() {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+// ==========================================
+// 8. ADMIN BACKUP & RESTORE (SQLite + PocketBase)
+// ==========================================
+function AdminBackup() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState(null);
+  const fileRef = useRef(null);
+
+  const downloadBackup = async () => {
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const token = sessionStorage.getItem('oj_token');
+      const res = await fetch(`${getApiBase()}/admin/backup`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Không thể tải bản sao lưu');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lvtoj-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg('✅ Đã tải xuống file sao lưu (SQLite + PocketBase)!');
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restoreBackup = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!confirm(`CẢNH BÁO: Khôi phục từ "${file.name}" sẽ ghi đè toàn bộ SQLite và PocketBase hiện tại. Tiếp tục?`)) {
+      e.target.value = '';
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMsg('');
+    try {
+      const token = sessionStorage.getItem('oj_token');
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${getApiBase()}/admin/restore`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Khôi phục thất bại');
+      setMsg(`✅ Đã khôi phục thành công: ${(data.restored || []).join(', ')}`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div>
+        <h2 className="text-base font-bold text-slate-100">💾 Sao lưu &amp; Khôi phục toàn bộ dữ liệu</h2>
+        <p className="text-xs text-slate-400 mt-0.5">
+          Tạo bản snapshot đồng bộ của cả SQLite (<code>oj.db</code>) và PocketBase (<code>data.db</code>) trong 1 file <code>.zip</code>.
+        </p>
+      </div>
+
+      <ErrorBox error={error} />
+      {msg && (
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-300">
+          {msg}
+        </div>
+      )}
+
+      <div className="card p-5 border border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-bold text-slate-100">📥 Tải bản sao lưu (.zip)</div>
+            <div className="text-xs text-slate-400">Bao gồm toàn bộ bài tập, test case, tài khoản, bài nộp, kỳ thi &amp; PocketBase.</div>
+          </div>
+          <button type="button" disabled={busy} onClick={downloadBackup} className="btn-primary text-xs px-4 py-2">
+            {busy ? 'Đang xử lý...' : '📥 Tải Backup ngay'}
+          </button>
+        </div>
+
+        <div className="border-t border-slate-800 pt-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-bold text-amber-300">📤 Khôi phục từ file Backup (.zip)</div>
+            <div className="text-xs text-slate-400">Ghi đè dữ liệu hiện tại bằng snapshot từ file <code>.zip</code> đã tải về.</div>
+          </div>
+          <input ref={fileRef} type="file" accept=".zip" className="hidden" onChange={restoreBackup} />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+            className="btn-secondary text-xs px-4 py-2 border-amber-500/40 text-amber-300 hover:bg-amber-950/40"
+          >
+            📤 Chọn file .zip để Khôi phục
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -24,6 +24,38 @@ export default function SubmissionsPage() {
   const [error, setError] = useState(null);
   const [fresh, setFresh] = useState(new Set());
   const latestId = useRef(0);
+  const [stats, setStats] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [compareData, setCompareData] = useState(null);
+  const [compareBusy, setCompareBusy] = useState(false);
+
+  useEffect(() => {
+    api('/submissions/stats')
+      .then(setStats)
+      .catch(() => {});
+  }, []);
+
+  const toggleSelectCompare = (sid) => {
+    setSelectedIds((prev) => {
+      if (prev.includes(sid)) return prev.filter((x) => x !== sid);
+      if (prev.length >= 2) return [prev[1], sid];
+      return [...prev, sid];
+    });
+  };
+
+  const runCompare = async () => {
+    if (selectedIds.length !== 2) return;
+    setCompareBusy(true);
+    setError(null);
+    try {
+      const res = await api(`/submissions/compare?a=${selectedIds[0]}&b=${selectedIds[1]}`);
+      setCompareData(res);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setCompareBusy(false);
+    }
+  };
 
   const setFilter = (key, val) => {
     const next = new URLSearchParams(params);
@@ -183,11 +215,92 @@ export default function SubmissionsPage() {
 
       <ErrorBox error={error} />
 
+      {/* Public Verdict Distribution Pie/Donut Chart */}
+      {stats && stats.total > 0 && (() => {
+        const VERDICT_COLORS = {
+          AC: '#10b981',
+          WA: '#f43f5e',
+          TLE: '#f59e0b',
+          RTE: '#f97316',
+          CE: '#a855f7',
+          MLE: '#38bdf8',
+        };
+        const entries = Object.entries(stats.verdicts || {}).sort((a, b) => b[1] - a[1]);
+        let cumPct = 0;
+        const stops = entries.map(([v, cnt]) => {
+          const pct = (cnt / stats.total) * 100;
+          const start = cumPct;
+          cumPct += pct;
+          return `${VERDICT_COLORS[v] || '#64748b'} ${start.toFixed(2)}% ${cumPct.toFixed(2)}%`;
+        });
+        return (
+          <div className="card p-4 border border-slate-800 flex flex-wrap items-center gap-6">
+            <div className="relative h-28 w-28 shrink-0">
+              <div
+                className="h-full w-full rounded-full"
+                style={{ background: `conic-gradient(${stops.join(', ')})` }}
+              />
+              <div className="absolute inset-4 rounded-full bg-slate-950 flex flex-col items-center justify-center">
+                <span className="text-sm font-bold font-mono text-slate-100">{stats.total}</span>
+                <span className="text-[10px] text-slate-400">bài nộp</span>
+              </div>
+            </div>
+            <div className="flex-1 min-w-[200px] space-y-2">
+              <div className="text-xs font-bold text-slate-200">📊 Phân bố kết quả toàn hệ thống</div>
+              <div className="flex flex-wrap gap-2.5">
+                {entries.map(([v, cnt]) => {
+                  const pct = ((cnt / stats.total) * 100).toFixed(1);
+                  return (
+                    <div
+                      key={v}
+                      className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-xs"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: VERDICT_COLORS[v] || '#64748b' }}
+                      />
+                      <span className="font-mono font-bold text-slate-200">{v}</span>
+                      <span className="text-slate-400 font-mono">
+                        {cnt} ({pct}%)
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={selectedIds.length !== 2 || compareBusy}
+                  onClick={runCompare}
+                  className="btn-primary text-xs px-3 py-1.5"
+                >
+                  {compareBusy
+                    ? 'Đang so sánh...'
+                    : selectedIds.length === 2
+                    ? `🔀 So sánh #${selectedIds[0]} vs #${selectedIds[1]}`
+                    : `Chọn thêm 1 bài để so sánh (#${selectedIds[0]})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="btn-secondary text-xs px-2 py-1.5"
+                >
+                  Bỏ chọn
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Submissions Table */}
       <div className="card overflow-x-auto border border-slate-800">
         <table className="table-oj">
           <thead>
             <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
+              <th className="w-8 text-center" title="Chọn 2 bài để so sánh">⚖️</th>
               <th className="w-16">#</th>
               <th className="hidden md:table-cell">{t('sub_col_time')}</th>
               <th>{t('sub_col_user')}</th>
@@ -215,6 +328,16 @@ export default function SubmissionsPage() {
                   fresh.has(s.id) ? 'bg-emerald-500/10' : ''
                 }`}
               >
+                {/* Compare Checkbox */}
+                <td className="text-center">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(s.id)}
+                    onChange={() => toggleSelectCompare(s.id)}
+                    title="Chọn để so sánh 2 bài nộp"
+                  />
+                </td>
+
                 {/* Submission ID */}
                 <td className="font-mono text-xs">
                   <Link
@@ -329,6 +452,72 @@ export default function SubmissionsPage() {
         onClose={() => setViewingSubId(null)}
         onDeleted={(sid) => setSubs((prev) => (prev || []).filter((item) => item.id !== sid))}
       />
+
+      {/* Compare 2 Submissions Modal */}
+      {compareData && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setCompareData(null)}
+        >
+          <div
+            className="card w-full max-w-6xl max-h-[90vh] flex flex-col border border-slate-700 bg-slate-900 rounded-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-slate-950/80">
+              <h3 className="font-bold text-sm text-slate-100">
+                🔀 So sánh bài nộp #{compareData.a.id} ({compareData.a.username}) vs #{compareData.b.id} ({compareData.b.username})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCompareData(null)}
+                className="text-slate-400 hover:text-white px-2 py-1"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="grid gap-3 md:grid-cols-2">
+                {[compareData.a, compareData.b].map((sub) => (
+                  <div key={sub.id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-sky-400 font-mono">
+                        #{sub.id} • {sub.username} • [{sub.problem_code}]
+                      </span>
+                      <VerdictBadge verdict={sub.verdict} verdictSource={sub.verdict_source} />
+                    </div>
+                    <pre className="max-h-72 overflow-auto rounded bg-slate-900 p-2.5 font-mono text-[11px] text-slate-200">
+                      {sub.source_code}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1.5">
+                <div className="text-xs font-bold text-slate-300">Unified Diff</div>
+                {compareData.diff_lines?.length ? (
+                  <pre className="max-h-64 overflow-auto font-mono text-[11px] leading-relaxed">
+                    {compareData.diff_lines.map((line, i) => (
+                      <div
+                        key={i}
+                        className={
+                          line.startsWith('+') && !line.startsWith('+++')
+                            ? 'bg-emerald-950/60 text-emerald-300 px-1'
+                            : line.startsWith('-') && !line.startsWith('---')
+                            ? 'bg-rose-950/60 text-rose-300 px-1'
+                            : 'text-slate-400 px-1'
+                        }
+                      >
+                        {line}
+                      </div>
+                    ))}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-emerald-400">Hai bài nộp có mã nguồn giống hệt nhau.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
