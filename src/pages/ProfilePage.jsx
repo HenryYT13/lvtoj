@@ -179,6 +179,12 @@ export default function ProfilePage() {
                 <div className="text-lg font-bold text-amber-300 font-mono">{acRate}%</div>
                 <div className="text-[11px] text-slate-400">{t('prof_stat_ac_rate')}</div>
               </div>
+              <div className="rounded-lg border border-slate-800 bg-slate-950/70 px-4 py-2.5">
+                <div className="text-lg font-bold text-orange-400 font-mono">
+                  🔥 {profile.current_streak || 0} <span className="text-xs font-normal text-slate-400">(max {profile.longest_streak || 0})</span>
+                </div>
+                <div className="text-[11px] text-slate-400">Streak luyện tập (ngày)</div>
+              </div>
             </div>
           </div>
 
@@ -293,6 +299,52 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
+
+          {/* Activity Heatmap (GitHub / LeetCode style) */}
+          {profile.activity_heatmap?.length > 0 && (
+            <div className="card border-slate-800 overflow-hidden">
+              <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-slate-100">🔥 Chuỗi luyện tập &amp; Heatmap (6 tháng qua)</h2>
+                <div className="flex items-center gap-3 text-xs font-mono">
+                  <span className="text-orange-400 font-bold">Streak: {profile.current_streak || 0} ngày</span>
+                  <span className="text-slate-400">Kỷ lục: {profile.longest_streak || 0} ngày</span>
+                </div>
+              </div>
+              <div className="p-5 overflow-x-auto">
+                <div className="inline-grid grid-flow-col grid-rows-7 gap-1">
+                  {profile.activity_heatmap.map((cell) => {
+                    const c = cell.count || 0;
+                    const cls =
+                      c === 0
+                        ? 'bg-slate-800/70'
+                        : cell.ac > 0 && c >= 5
+                        ? 'bg-emerald-400'
+                        : cell.ac > 0 && c >= 2
+                        ? 'bg-emerald-500'
+                        : cell.ac > 0
+                        ? 'bg-emerald-600'
+                        : 'bg-sky-700/70';
+                    return (
+                      <div
+                        key={cell.date}
+                        title={`${cell.date}: ${c} bài nộp (${cell.ac} AC)`}
+                        className={`h-3 w-3 rounded-[2px] ${cls} transition-transform hover:scale-125`}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-slate-400">
+                  <span>Ít</span>
+                  <span className="h-2.5 w-2.5 rounded-[2px] bg-slate-800/70" />
+                  <span className="h-2.5 w-2.5 rounded-[2px] bg-sky-700/70" />
+                  <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-600" />
+                  <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-500" />
+                  <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" />
+                  <span>Nhiều</span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Topic & Difficulty Statistics */}
           {(profile.topic_stats?.length > 0 || profile.difficulty_stats) && (

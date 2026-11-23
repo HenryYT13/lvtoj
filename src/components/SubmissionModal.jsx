@@ -16,6 +16,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [rejudging, setRejudging] = useState(false);
 
   useEffect(() => {
     if (!submissionId) return;
@@ -34,6 +35,20 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
       await navigator.clipboard.writeText(s.source_code);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleRejudge = async () => {
+    if (!s || rejudging) return;
+    setRejudging(true);
+    setError(null);
+    try {
+      const updated = await api(`/submissions/${s.id}/rejudge`, { method: 'POST' });
+      setS((prev) => (prev ? { ...prev, ...updated } : updated));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setRejudging(false);
     }
   };
 
@@ -110,15 +125,26 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                   <span>{t('common_fullscreen')}</span>
                 </Link>
                 {user?.role === 'admin' && (
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    onClick={handleDelete}
-                    className="btn-danger text-xs px-2.5 py-1.5"
-                    title={t('sub_delete_btn')}
-                  >
-                    {deleting ? '...' : `🗑 ${t('sub_delete_btn')}`}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={rejudging}
+                      onClick={handleRejudge}
+                      className="btn-secondary text-xs px-2.5 py-1.5 border-amber-500/40 text-amber-300 hover:bg-amber-950/40"
+                      title="Chấm lại bài nộp này"
+                    >
+                      {rejudging ? '⏳...' : '🔄 Chấm lại'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={handleDelete}
+                      className="btn-danger text-xs px-2.5 py-1.5"
+                      title={t('sub_delete_btn')}
+                    >
+                      {deleting ? '...' : `🗑 ${t('sub_delete_btn')}`}
+                    </button>
+                  </>
                 )}
               </>
             )}

@@ -1888,6 +1888,22 @@ function AdminProblems() {
                   <Link to={`/admin/problems/${p.id}`} className="btn-secondary text-xs px-2.5 py-1">
                     Sửa
                   </Link>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-2.5 py-1 border-amber-500/40 text-amber-300 hover:bg-amber-950/40"
+                    title="Chấm lại toàn bộ bài nộp của bài này"
+                    onClick={async () => {
+                      if (!confirm(`Chấm lại toàn bộ bài nộp của [${p.code}]?`)) return;
+                      try {
+                        const r = await api(`/problems/${p.id}/rejudge`, { method: 'POST' });
+                        alert(`Đã bắt đầu chấm lại ${r.total} bài nộp của [${p.code}]!`);
+                      } catch (e) {
+                        setError(e);
+                      }
+                    }}
+                  >
+                    🔄 Rejudge
+                  </button>
                   <button className="btn-danger text-xs px-2.5 py-1" onClick={() => del(p)}>
                     Xóa
                   </button>

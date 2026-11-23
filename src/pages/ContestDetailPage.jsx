@@ -270,16 +270,33 @@ export default function ContestDetailPage() {
               ⏱ {timeLeft || 'Đang cập nhật...'}
             </div>
             {isAdmin && (
-              <button
-                className={`text-xs px-3 py-1.5 rounded-md font-semibold transition flex items-center gap-1.5 ${
-                  currentTab === 'settings'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
-                }`}
-                onClick={() => setTab(currentTab === 'settings' ? 'problems' : 'settings')}
-              >
-                ⚙️ {currentTab === 'settings' ? 'Đóng chỉnh sửa' : 'Chỉnh sửa kỳ thi'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="text-xs px-3 py-1.5 rounded-md font-semibold bg-amber-950/50 text-amber-300 border border-amber-500/40 hover:bg-amber-900/40 transition"
+                  onClick={async () => {
+                    if (!confirm(`Chấm lại toàn bộ bài nộp trong kỳ thi "${contest.title}"?`)) return;
+                    try {
+                      const r = await api(`/contests/${id}/rejudge`, { method: 'POST' });
+                      alert(`Đã bắt đầu chấm lại ${r.total} bài nộp trong kỳ thi!`);
+                    } catch (e) {
+                      setError(e);
+                    }
+                  }}
+                >
+                  🔄 Rejudge
+                </button>
+                <button
+                  className={`text-xs px-3 py-1.5 rounded-md font-semibold transition flex items-center gap-1.5 ${
+                    currentTab === 'settings'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700'
+                  }`}
+                  onClick={() => setTab(currentTab === 'settings' ? 'problems' : 'settings')}
+                >
+                  ⚙️ {currentTab === 'settings' ? 'Đóng chỉnh sửa' : 'Chỉnh sửa kỳ thi'}
+                </button>
+              </>
             )}
           </div>
         </div>
