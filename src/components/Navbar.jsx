@@ -132,17 +132,17 @@ export default function Navbar() {
               {t('nav_leaderboard')}
             </NavLink>
 
-            <details className="relative group" onMouseLeave={(e) => { e.currentTarget.open = false; }}>
-              <summary className="list-none cursor-pointer px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60">
-                Khác ▾
-              </summary>
-              <div className="absolute left-0 top-full z-50 mt-1 w-48 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl" onClick={(e) => { e.currentTarget.parentElement.open = false; }}>
+            <div className="relative group">
+              <button type="button" className="cursor-pointer px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60">
+                Khác <span className="inline-block transition-transform duration-200 group-hover:rotate-180">▾</span>
+              </button>
+              <div className="absolute left-0 top-full z-50 pt-1 invisible opacity-0 -translate-y-1 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0"><div className="w-48 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl">
                 <NavLink to="/users" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">👥 {t('nav_users')}</NavLink>
                 <NavLink to="/playground" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">🧪 {t('nav_playground')}</NavLink>
                 <NavLink to="/cheatsheet" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📚 Cheatsheet</NavLink>
                 <NavLink to="/status" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📡 Status</NavLink>
-              </div>
-            </details>
+              </div></div>
+            </div>
 
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink

@@ -1913,11 +1913,11 @@ function AdminProblems() {
                     className="btn-secondary text-xs px-2 py-1 border-sky-500/40 text-sky-300"
                     title="Xuất đề bài ra Word (.docx)"
                     onClick={async () => {
-                      const token = sessionStorage.getItem('oj_token');
+                      const token = localStorage.getItem('oj_token');
                       const res = await fetch(`${getApiBase()}/problems/${p.id}/export-docx`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) return;
+                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -1934,11 +1934,11 @@ function AdminProblems() {
                     className="btn-secondary text-xs px-2 py-1 border-emerald-500/40 text-emerald-300"
                     title="Xuất bộ test chuẩn Themis (.zip)"
                     onClick={async () => {
-                      const token = sessionStorage.getItem('oj_token');
+                      const token = localStorage.getItem('oj_token');
                       const res = await fetch(`${getApiBase()}/problems/${p.id}/export-themis`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) return;
+                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -2350,7 +2350,7 @@ function ProblemEditor() {
                   if (!file) return;
                   setBusy(true);
                   try {
-                    const token = sessionStorage.getItem('oj_token');
+                    const token = localStorage.getItem('oj_token');
                     const fd = new FormData();
                     fd.append('file', file);
                     const res = await fetch(`${getApiBase()}/problems/ocr-image`, {
@@ -3262,11 +3262,11 @@ function AdminExams() {
                     type="button"
                     className="btn-secondary text-xs px-2 py-0.5 border-sky-500/40 text-sky-300"
                     onClick={async () => {
-                      const token = sessionStorage.getItem('oj_token');
+                      const token = localStorage.getItem('oj_token');
                       const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-docx`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) return;
+                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -3282,11 +3282,11 @@ function AdminExams() {
                     type="button"
                     className="btn-secondary text-xs px-2 py-0.5 border-emerald-500/40 text-emerald-300"
                     onClick={async () => {
-                      const token = sessionStorage.getItem('oj_token');
+                      const token = localStorage.getItem('oj_token');
                       const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-themis`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) return;
+                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -3763,6 +3763,21 @@ function AdminUsers() {
 
       <ErrorBox error={error} />
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          className="btn-secondary text-xs border-emerald-500/40 text-emerald-300"
+          onClick={() => {
+            const csv = '\uFEFFusername,display_name,team_role\nhs001,Nguyễn Văn A,Khác\nhs002,Trần Thị B,H/S đội tuyển LVT\n';
+            const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mau_tao_tai_khoan.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          ⬇️ Tải CSV mẫu
+        </button>
         <label className="btn-secondary text-xs border-sky-500/40 text-sky-300 cursor-pointer">
           📥 Tạo tài khoản hàng loạt từ CSV (username,display_name,team_role)
           <input
@@ -3772,7 +3787,7 @@ function AdminUsers() {
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
-              const token = sessionStorage.getItem('oj_token');
+              const token = localStorage.getItem('oj_token');
               const fd = new FormData();
               fd.append('file', file);
               const res = await fetch(`${getApiBase()}/users/bulk-import`, {
@@ -4506,7 +4521,7 @@ function AdminBackup() {
     setError(null);
     setMsg('');
     try {
-      const token = sessionStorage.getItem('oj_token');
+      const token = localStorage.getItem('oj_token');
       const res = await fetch(`${getApiBase()}/admin/backup`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -4537,7 +4552,7 @@ function AdminBackup() {
     setError(null);
     setMsg('');
     try {
-      const token = sessionStorage.getItem('oj_token');
+      const token = localStorage.getItem('oj_token');
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch(`${getApiBase()}/admin/restore`, {

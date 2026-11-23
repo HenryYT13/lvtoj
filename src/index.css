@@ -224,3 +224,24 @@ html[data-theme="white"] .statement code {
   background-color: #f1f5f9 !important;
   color: #047857 !important;
 }
+
+/* ---- Global motion ---- */
+a, button, summary, select, textarea, input, label, tr, th, td, li, nav a {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+.card:hover { border-color: rgb(51 65 85); box-shadow: 0 6px 24px -12px rgba(16, 185, 129, 0.25); }
+tbody tr { animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+tbody tr:nth-child(1) { animation-delay: 0ms; } tbody tr:nth-child(2) { animation-delay: 25ms; }
+tbody tr:nth-child(3) { animation-delay: 50ms; } tbody tr:nth-child(4) { animation-delay: 75ms; }
+tbody tr:nth-child(5) { animation-delay: 100ms; } tbody tr:nth-child(6) { animation-delay: 125ms; }
+tbody tr:nth-child(7) { animation-delay: 150ms; } tbody tr:nth-child(8) { animation-delay: 175ms; }
+tbody tr:nth-child(n+9) { animation-delay: 200ms; }
+tbody tr:hover { background-color: rgba(30, 41, 59, 0.5); }
+details[open] > :not(summary) { animation: fadeInUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.card, section > div.card, h1, h2 { animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+button:active:not(:disabled) { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

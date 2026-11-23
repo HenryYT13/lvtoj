@@ -75,6 +75,7 @@ export default function ProblemDetailPage() {
   const { t, lang: uiLang } = useLang();
   const { theme } = useTheme();
   const [problem, setProblem] = useState(null);
+  const [customTemplates, setCustomTemplates] = useState({});
   const [error, setError] = useState(null);
   const [lang, setLang] = useState(() => {
     const saved = localStorage.getItem('oj_lang');
@@ -169,7 +170,6 @@ export default function ProblemDetailPage() {
   const [sharedSols, setSharedSols] = useState(null);
   const [sharedErr, setSharedErr] = useState('');
   const [stmtFontSize, setStmtFontSize] = useState(() => Number(localStorage.getItem('oj_stmt_font_size') || 15));
-  const [customTemplates, setCustomTemplates] = useState({});
   const ideTheme = localStorage.getItem('oj_ide_theme') || (theme === 'white' ? 'vs' : 'vs-dark');
   const ideFont = localStorage.getItem('oj_ide_font') || 'JetBrains Mono';
   const ideFontSize = Number(localStorage.getItem('oj_ide_font_size') || 14);

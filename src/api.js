@@ -22,8 +22,12 @@ try {
 }
 
 export const getApiBase = () => API_BASES[currentHostIndex];
-export const getToken = () => sessionStorage.getItem('oj_token');
-export const setToken = (t) => (t ? sessionStorage.setItem('oj_token', t) : sessionStorage.removeItem('oj_token'));
+export const getToken = () => localStorage.getItem('oj_token') || sessionStorage.getItem('oj_token');
+export const setToken = (t) => {
+  sessionStorage.removeItem('oj_token');
+  if (t) localStorage.setItem('oj_token', t);
+  else localStorage.removeItem('oj_token');
+};
 
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
