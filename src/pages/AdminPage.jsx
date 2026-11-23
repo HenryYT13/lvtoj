@@ -9,6 +9,47 @@ import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 
+const EXAM_ROUND_META = {
+  'Tuyển sinh 10 Chuyên': { label: 'TS10', prefix: 'TS10' },
+  'HSG THCS': { label: 'HSG THCS', prefix: 'HSGT' },
+  'HSG THPT': { label: 'HSG THPT', prefix: 'HSGT' },
+  'HSG Quốc gia': { label: 'HSG Quốc gia', prefix: 'HSGQG' },
+  'Chọn Đội tuyển': { label: 'Chọn ĐT', prefix: 'DTQG' },
+  'Đề luyện Đội tuyển': { label: 'Đề luyện Đội tuyển', prefix: 'DLDT' },
+  'Olympic 30/4': { label: 'Olympic 30/4', prefix: 'OLY304' },
+  'Tin học trẻ': { label: 'Tin học trẻ', prefix: 'THT' },
+  'Duyên hải Bắc Bộ': { label: 'Duyên hải Bắc Bộ', prefix: 'DHBB' },
+  'Trại hè Hùng Vương': { label: 'Trại hè Hùng Vương', prefix: 'THHV' },
+};
+
+function toPascalSlug(text) {
+  const clean = (text || '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const words = clean.match(/[A-Za-z0-9]+/g) || [];
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('') || 'ToanQuoc';
+}
+
+function buildExamTitleAndCode(category, year, organizer, schoolYear) {
+  const meta = EXAM_ROUND_META[category] || { label: category || 'HSG', prefix: 'EXAM' };
+  const m = String(schoolYear || '').match(/(20\d\d)\s*[-–/]\s*(20\d\d)/);
+  const y2 = m ? Number(m[2]) : Number(year || 2026);
+  const y1 = m ? Number(m[1]) : y2 - 1;
+  const syDisplay = `${y1} - ${y2}`;
+  const yrSlug = `${String(y1).slice(-2)}${String(y2).slice(-2)}`;
+  const orgClean = (organizer || 'Toàn quốc').trim();
+  const isGeneric = !orgClean || orgClean === 'Toàn quốc' || orgClean === 'Không xác định';
+  const hasPrefix = /^(Tỉnh|Thành phố|TP\.?|Trường)/i.test(orgClean);
+  const orgDisplay = isGeneric || hasPrefix ? orgClean || 'Toàn quốc' : `Tỉnh / Thành phố ${orgClean}`;
+  const orgSlug = toPascalSlug(orgClean.replace(/^(Tỉnh|Thành phố|TP\.?)\s*/i, ''));
+  return {
+    title: `${meta.label} | ${syDisplay} | ${orgDisplay}`,
+    code: `${meta.prefix}-${orgSlug}-${yrSlug}`,
+  };
+}
+
 const tabCls = ({ isActive }) =>
   `px-3 py-1.5 rounded-md text-sm font-medium transition ${
     isActive ? 'bg-slate-800 text-emerald-400 font-bold' : 'text-slate-400 hover:text-white'
@@ -908,12 +949,23 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     setExams((prev) => {
       const copy = [...prev];
       if (!copy[activeExamIdx]) return prev;
+      const nextInfo = {
+        ...copy[activeExamIdx].exam_info,
+        [field]: val,
+      };
+      if (['category', 'year', 'organizer', 'school_year'].includes(field)) {
+        const auto = buildExamTitleAndCode(
+          nextInfo.category,
+          nextInfo.year,
+          nextInfo.organizer,
+          nextInfo.school_year
+        );
+        nextInfo.title = auto.title;
+        nextInfo.code = auto.code;
+      }
       copy[activeExamIdx] = {
         ...copy[activeExamIdx],
-        exam_info: {
-          ...copy[activeExamIdx].exam_info,
-          [field]: val,
-        },
+        exam_info: nextInfo,
       };
       return copy;
     });
@@ -1089,20 +1141,16 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         body: { problems: problemsPayload },
       });
 
-      const slug = exTitle
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-      const examCode = `${slug}-${exYear}`;
+      const autoExam = buildExamTitleAndCode(exCategory, exYear, exOrg, exam_info?.school_year);
+      const examCode = exam_info?.code || autoExam.code;
+      const finalTitle = exam_info?.title || autoExam.title;
 
       try {
         await api('/exams', {
           method: 'POST',
           body: {
             code: examCode,
-            title: exTitle,
+            title: finalTitle,
             category: exCategory,
             scope: exOrg,
             organizer: exOrg,
