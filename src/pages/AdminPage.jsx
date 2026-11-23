@@ -3234,13 +3234,13 @@ function AdminExams() {
                     <span className="block text-[11px] text-slate-400">Tổ chức: {ex.organizer}</span>
                   )}
                 </td>
-                <td className="text-xs text-slate-300">
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5">{ex.category}</span>
+                <td className="text-xs text-slate-300 whitespace-nowrap">
+                  <span className="rounded bg-slate-800 px-1.5 py-0.5 whitespace-nowrap">{ex.category}</span>
                 </td>
-                <td className="text-xs text-slate-300 font-semibold">{ex.scope}</td>
+                <td className="text-xs text-slate-300 font-semibold whitespace-nowrap">{ex.scope}</td>
                 <td className="text-xs font-mono text-slate-300">{ex.year}</td>
-                <td className="text-xs font-mono text-slate-300">{ex.problem_count} bài</td>
-                <td>
+                <td className="text-xs font-mono text-slate-300 whitespace-nowrap">{ex.problem_count} bài</td>
+                <td className="whitespace-nowrap">
                   {ex.is_public ? (
                     <span className="text-[11px] text-emerald-400 font-bold bg-emerald-950/50 px-1.5 py-0.5 rounded border border-emerald-800/40">
                       Công khai
