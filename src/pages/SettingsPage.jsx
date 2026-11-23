@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner } from '../components/ui';
+import { GOOGLE_FONTS, loadGoogleFont } from '../constants/googleFonts';
 
 const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'python3'];
 
@@ -59,13 +60,27 @@ export default function SettingsPage() {
   });
   const [langMsg, setLangMsg] = useState('');
   const [sessions, setSessions] = useState([]);
+  const [ideTheme, setIdeTheme] = useState(() => localStorage.getItem('oj_ide_theme') || 'vs-dark');
+  const [ideFont, setIdeFont] = useState(() => localStorage.getItem('oj_ide_font') || 'JetBrains Mono');
+  const [ideFontSize, setIdeFontSize] = useState(() => Number(localStorage.getItem('oj_ide_font_size') || 14));
+  const [fontSearch, setFontSearch] = useState('');
+  const [tplLang, setTplLang] = useState('cpp17');
+  const [templates, setTemplates] = useState({});
+  const [tplMsg, setTplMsg] = useState('');
 
   useEffect(() => {
     if (!user) return;
     api('/auth/sessions')
       .then(setSessions)
       .catch(() => {});
+    api('/users/me/templates')
+      .then((d) => setTemplates(d || {}))
+      .catch(() => {});
   }, [user?.id]);
+
+  useEffect(() => {
+    loadGoogleFont(ideFont);
+  }, [ideFont]);
 
   // Custom avatar
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -479,6 +494,118 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* IDE Font (Google Fonts) & Theme */}
+      <div className="card p-5 border border-slate-800 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold text-slate-100">🎨 Giao diện Code Editor (Theme &amp; Google Fonts)</h2>
+          <p className="text-xs text-slate-400">Tuỳ chỉnh theme, font chữ từ Google Fonts và cỡ chữ cho Monaco Editor.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">Theme IDE</label>
+            <select
+              className="input text-xs w-full"
+              value={ideTheme}
+              onChange={(e) => {
+                setIdeTheme(e.target.value);
+                localStorage.setItem('oj_ide_theme', e.target.value);
+              }}
+            >
+              <option value="vs-dark">Dark (VS Dark)</option>
+              <option value="vs">Light (VS Light)</option>
+              <option value="hc-black">High Contrast Black</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">Cỡ chữ ({ideFontSize}px)</label>
+            <input
+              type="range"
+              min={12}
+              max={22}
+              value={ideFontSize}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setIdeFontSize(v);
+                localStorage.setItem('oj_ide_font_size', String(v));
+              }}
+              className="w-full"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">Tìm Google Font</label>
+            <input
+              type="text"
+              className="input text-xs w-full"
+              placeholder="Tìm font (JetBrains, Fira...)"
+              value={fontSearch}
+              onChange={(e) => setFontSearch(e.target.value)}
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs text-slate-400 mb-1">Chọn Google Font ({ideFont})</label>
+          <select
+            className="input text-xs w-full"
+            value={ideFont}
+            onChange={(e) => {
+              setIdeFont(e.target.value);
+              localStorage.setItem('oj_ide_font', e.target.value);
+              loadGoogleFont(e.target.value);
+            }}
+          >
+            {GOOGLE_FONTS.filter((f) => f.toLowerCase().includes(fontSearch.toLowerCase())).map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <div
+            className="mt-2 rounded border border-slate-800 bg-slate-950 p-2.5 text-slate-200"
+            style={{ fontFamily: `"${ideFont}", monospace`, fontSize: `${ideFontSize}px` }}
+          >
+            #include &lt;bits/stdc++.h&gt; // Preview: {ideFont} {ideFontSize}px
+          </div>
+        </div>
+      </div>
+
+      {/* Custom Code Template */}
+      <div className="card p-5 border border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">📝 Custom Template Code cá nhân</h2>
+            <p className="text-xs text-slate-400">Tự động điền sẵn khi bạn mở bài tập mới (để trống để dùng mặc định).</p>
+          </div>
+          <select className="input w-auto text-xs" value={tplLang} onChange={(e) => setTplLang(e.target.value)}>
+            {DEFAULT_LANG_OPTIONS.map((l) => (
+              <option key={l} value={l}>
+                {LANG_LABEL[l] || l}
+              </option>
+            ))}
+          </select>
+        </div>
+        <textarea
+          rows={8}
+          className="input w-full font-mono text-xs"
+          placeholder={`Nhập template mặc định cho ${LANG_LABEL[tplLang] || tplLang}...`}
+          value={templates[tplLang] || ''}
+          onChange={(e) => setTemplates((prev) => ({ ...prev, [tplLang]: e.target.value }))}
+        />
+        <div className="flex items-center justify-between">
+          {tplMsg ? <span className="text-xs text-emerald-400">{tplMsg}</span> : <span />}
+          <button
+            type="button"
+            className="btn-primary text-xs px-4 py-1.5"
+            onClick={async () => {
+              await api('/users/me/templates', { method: 'PUT', body: templates });
+              setTplMsg('✓ Đã lưu template!');
+              setTimeout(() => setTplMsg(''), 3000);
+            }}
+          >
+            💾 Lưu Template
+          </button>
+        </div>
+      </div>
 
       {/* Active Devices & Login Sessions */}
       <div className="card p-5 border border-slate-800 space-y-3">

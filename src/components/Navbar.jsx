@@ -140,6 +140,10 @@ export default function Navbar() {
               {t('nav_playground')}
             </NavLink>
 
+            <NavLink to="/cheatsheet" className={linkCls}>
+              Cheatsheet
+            </NavLink>
+
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink
                 to="/dt-lvt"

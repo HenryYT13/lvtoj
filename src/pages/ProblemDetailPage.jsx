@@ -7,6 +7,7 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { loadGoogleFont } from '../constants/googleFonts';
 
 const LANGUAGES = [
   { id: 'cpp14', label: 'C++14', monaco: 'cpp' },
@@ -115,10 +116,10 @@ export default function ProblemDetailPage() {
   useEffect(() => {
     if (!problem) return;
     const draft = localStorage.getItem(draftKey(problem.id, lang));
-    const initial = draft ?? (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename);
+    const initial = draft ?? (customTemplates[lang]?.trim() ? customTemplates[lang] : (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename));
     setCode(initial);
     if (draft === null) placeCursorInTemplate(initial);
-  }, [problem, lang, placeCursorInTemplate]);
+  }, [problem, lang, customTemplates, placeCursorInTemplate]);
 
   const onCodeChange = (v) => {
     const val = v ?? '';
@@ -166,6 +167,22 @@ export default function ProblemDetailPage() {
   const [hintErr, setHintErr] = useState('');
   const [sharedSols, setSharedSols] = useState(null);
   const [sharedErr, setSharedErr] = useState('');
+  const [stmtFontSize, setStmtFontSize] = useState(() => Number(localStorage.getItem('oj_stmt_font_size') || 15));
+  const [customTemplates, setCustomTemplates] = useState({});
+  const ideTheme = localStorage.getItem('oj_ide_theme') || (theme === 'white' ? 'vs' : 'vs-dark');
+  const ideFont = localStorage.getItem('oj_ide_font') || 'JetBrains Mono';
+  const ideFontSize = Number(localStorage.getItem('oj_ide_font_size') || 14);
+
+  useEffect(() => {
+    loadGoogleFont(ideFont);
+  }, [ideFont]);
+
+  useEffect(() => {
+    if (!user) return;
+    api('/users/me/templates')
+      .then((d) => setCustomTemplates(d || {}))
+      .catch(() => {});
+  }, [user?.id]);
 
   useEffect(() => {
     if (!problem || !user) return;
@@ -365,8 +382,36 @@ export default function ProblemDetailPage() {
             ? <span className="font-mono text-amber-300">{problem.io_filename.toUpperCase()}.INP / {problem.io_filename.toUpperCase()}.OUT</span>
             : 'stdin / stdout'}</span>
           <Tags tags={problem.tags} />
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-[11px] hover:text-white"
+              onClick={() => {
+                const next = Math.max(12, stmtFontSize - 1);
+                setStmtFontSize(next);
+                localStorage.setItem('oj_stmt_font_size', String(next));
+              }}
+              title="Giảm cỡ chữ đề bài"
+            >
+              A-
+            </button>
+            <button
+              type="button"
+              className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-[11px] hover:text-white"
+              onClick={() => {
+                const next = Math.min(24, stmtFontSize + 1);
+                setStmtFontSize(next);
+                localStorage.setItem('oj_stmt_font_size', String(next));
+              }}
+              title="Tăng cỡ chữ đề bài"
+            >
+              A+
+            </button>
+          </div>
         </div>
-        <Markdown>{uiLang === 'en' && problem.statement_md_en ? problem.statement_md_en : problem.statement_md}</Markdown>
+        <div style={{ fontSize: `${stmtFontSize}px` }}>
+          <Markdown>{uiLang === 'en' && problem.statement_md_en ? problem.statement_md_en : problem.statement_md}</Markdown>
+        </div>
 
         {samples.length > 0 && <h2 className="mt-6 mb-2 text-lg font-semibold text-slate-100">{t('pdet_samples')}</h2>}
         {samples.map((s, i) => (
@@ -520,6 +565,27 @@ export default function ProblemDetailPage() {
           </div>
         )}
 
+        {user && !inActiveContest && (
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              className="btn-secondary text-xs px-3 py-1.5 border-rose-500/30 text-rose-300 hover:bg-rose-950/30"
+              onClick={async () => {
+                const reason = prompt(`Báo lỗi đề bài / test mẫu cho [${problem.code}]:`);
+                if (!reason?.trim()) return;
+                try {
+                  await api(`/problems/${problem.id}/report`, { method: 'POST', body: { reason: reason.trim() } });
+                  alert('Đã gửi báo lỗi tới Admin!');
+                } catch (e) {
+                  alert(e?.message || 'Không thể gửi báo lỗi');
+                }
+              }}
+            >
+              🚩 Báo lỗi đề / test mẫu
+            </button>
+          </div>
+        )}
+
         {!inActiveContest && (
           <div className="mt-8 pt-6 border-t border-slate-800">
             <CommentsSection problemId={problem.id} />
@@ -577,7 +643,7 @@ export default function ProblemDetailPage() {
 
         <div className="min-h-[300px] flex-1">
           <Editor
-            theme={theme === 'white' ? 'light' : 'vs-dark'}
+            theme={ideTheme}
             language={LANGUAGES.find((l) => l.id === lang)?.monaco}
             value={code}
             onChange={onCodeChange}
@@ -595,7 +661,14 @@ export default function ProblemDetailPage() {
                 });
               }
             }}
-            options={{ fontSize: 14, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true, tabSize: 4 }}
+            options={{
+              fontSize: ideFontSize,
+              fontFamily: `"${ideFont}", monospace`,
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              tabSize: 4,
+            }}
             loading={<Spinner />}
           />
         </div>

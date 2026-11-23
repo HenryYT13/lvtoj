@@ -185,6 +185,37 @@ export default function ProfilePage() {
                 </div>
                 <div className="text-[11px] text-slate-400">Streak luyện tập (ngày)</div>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const w = window.open('', '_blank', 'width=800,height=600');
+                  if (!w) return;
+                  w.document.write(`
+                    <html><head><title>Phiếu thành tích - ${profile.username}</title>
+                    <style>body{font-family:system-ui,sans-serif;padding:40px;background:#f8fafc;color:#0f172a}
+                    .cert{border:4px double #0284c7;padding:36px;border-radius:16px;background:#fff;max-width:680px;margin:auto;text-align:center}
+                    h1{color:#0369a1;margin-bottom:4px} .stats{display:flex;justify-content:space-around;margin:24px 0;padding:16px;background:#f1f5f9;border-radius:10px}
+                    .stat b{font-size:22px;display:block;color:#0f172a}</style></head>
+                    <body><div class="cert">
+                      <h1>🎓 PHIẾU THÀNH TÍCH LVTOJ</h1>
+                      <p>Chứng nhận thành tích luyện tập lập trình thi đấu</p>
+                      <h2>${profile.display_name || profile.username} (@${profile.username})</h2>
+                      <p>Nhóm: <strong>${profile.team_role || 'Thành viên'}</strong></p>
+                      <div class="stats">
+                        <div class="stat"><b>${profile.solved_count}</b>Bài đã giải (AC)</div>
+                        <div class="stat"><b>${profile.total_submissions}</b>Tổng lần nộp</div>
+                        <div class="stat"><b>${profile.longest_streak || 0} ngày</b>Streak kỷ lục</div>
+                        <div class="stat"><b>${profile.badges?.length || 0}</b>Huy hiệu</div>
+                      </div>
+                      <p style="font-size:12px;color:#64748b">Xuất ngày ${new Date().toLocaleDateString('vi-VN')} • LVTOJ Online Judge</p>
+                    </div><script>window.print();</script></body></html>
+                  `);
+                  w.document.close();
+                }}
+                className="btn-secondary text-xs px-3 py-2 border-sky-500/40 text-sky-300"
+              >
+                🎓 Xuất Phiếu thành tích
+              </button>
             </div>
           </div>
 

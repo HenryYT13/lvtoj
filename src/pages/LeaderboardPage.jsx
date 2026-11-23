@@ -12,14 +12,43 @@ export default function LeaderboardPage() {
   const { t } = useLang();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api('/leaderboard').then(setData).catch(setError); }, []);
+  const [mode, setMode] = useState('all'); // 'all' | 'monthly'
+
+  useEffect(() => {
+    setData(null);
+    api(mode === 'monthly' ? '/leaderboard/monthly' : '/leaderboard')
+      .then(setData)
+      .catch(setError);
+  }, [mode]);
 
   const disabled = data && !Array.isArray(data) && data.enabled === false;
   const rows = Array.isArray(data) ? data : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
-      <h1 className="mb-4 text-xl font-semibold text-slate-100">{t('lb_title')}</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold text-slate-100">{t('lb_title')}</h1>
+        <div className="flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setMode('all')}
+            className={`rounded-md px-3 py-1 font-semibold transition ${
+              mode === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🌍 Toàn thời gian
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('monthly')}
+            className={`rounded-md px-3 py-1 font-semibold transition ${
+              mode === 'monthly' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🏆 Vinh danh tháng này
+          </button>
+        </div>
+      </div>
       <ErrorBox error={error} />
       {disabled ? (
         <div className="card p-6 text-center text-sm text-slate-300 border border-slate-800">

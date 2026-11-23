@@ -2311,6 +2311,59 @@ function ProblemEditor() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              className="btn-secondary text-xs border-amber-500/40 text-amber-300"
+              onClick={async () => {
+                const res = await api('/problems/check-duplicate', {
+                  method: 'POST',
+                  body: { title: form.title, statement_md: form.statement_md },
+                });
+                if (!res?.matches?.length) {
+                  alert('✅ Không phát hiện đề bài trùng lặp.');
+                } else {
+                  alert(
+                    '⚠️ Phát hiện bài có nội dung tương đồng:\n' +
+                      res.matches.map((m) => `- [${m.code}] ${m.title} (${m.similarity}%)`).join('\n')
+                  );
+                }
+              }}
+              title="Kiểm tra xem đề bài có trùng với bài đã có trên hệ thống không"
+            >
+              ⚠️ Kiểm tra trùng
+            </button>
+            <label className="btn-secondary text-xs border-emerald-500/40 text-emerald-300 cursor-pointer">
+              📷 Tách đề từ ảnh
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setBusy(true);
+                  try {
+                    const token = sessionStorage.getItem('oj_token');
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    const res = await fetch(`${getApiBase()}/problems/ocr-image`, {
+                      method: 'POST',
+                      headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      body: fd,
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'Lỗi OCR');
+                    setForm((f) => ({ ...f, statement_md: data.markdown || f.statement_md }));
+                    setMsg('✓ Đã tách đề từ ảnh!');
+                  } catch (err) {
+                    setError(err);
+                  } finally {
+                    setBusy(false);
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
               className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1"
               onClick={() => {
                 const fieldKey = stmtLang === 'en' ? 'statement_md_en' : 'statement_md';
@@ -3236,6 +3289,22 @@ function AdminExams() {
                     📦 Themis
                   </button>
                   <button
+                    type="button"
+                    className="btn-secondary text-xs px-2 py-0.5 border-amber-500/40 text-amber-300"
+                    onClick={async () => {
+                      const mins = prompt(`Chuyển đề "${ex.title}" thành Kỳ thi. Nhập thời lượng (phút):`, '180');
+                      if (!mins) return;
+                      const pwd = prompt('Mật khẩu kỳ thi (để trống nếu công khai):', '') || '';
+                      const c = await api(`/exams/${ex.id}/to-contest`, {
+                        method: 'POST',
+                        body: { duration_minutes: Number(mins) || 180, password: pwd },
+                      });
+                      alert(`✅ Đã tạo kỳ thi "${c.title}" (ID #${c.id})!`);
+                    }}
+                  >
+                    🏆 Tạo Kỳ thi
+                  </button>
+                  <button
                     className="btn-danger text-xs px-2 py-0.5"
                     onClick={() => del(ex.id, ex.title)}
                   >
@@ -3638,6 +3707,7 @@ function AdminUsers() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
+  const [bulkResult, setBulkResult] = useState(null);
 
   const load = () => api('/users').then(setUsers).catch(setError);
   useEffect(() => {
@@ -3671,6 +3741,44 @@ function AdminUsers() {
       </div>
 
       <ErrorBox error={error} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="btn-secondary text-xs border-sky-500/40 text-sky-300 cursor-pointer">
+          📥 Tạo tài khoản hàng loạt từ CSV (username,display_name,team_role)
+          <input
+            type="file"
+            accept=".csv,.txt"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const token = sessionStorage.getItem('oj_token');
+              const fd = new FormData();
+              fd.append('file', file);
+              const res = await fetch(`${getApiBase()}/users/bulk-import`, {
+                method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                body: fd,
+              });
+              const data = await res.json();
+              setBulkResult(data);
+              load();
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </div>
+      {bulkResult && (
+        <div className="card p-3 border border-emerald-500/40 bg-emerald-950/20 text-xs space-y-2">
+          <div className="font-bold text-emerald-300">
+            ✅ Đã tạo {bulkResult.created?.length || 0} tài khoản (bỏ qua {bulkResult.skipped?.length || 0} trùng):
+          </div>
+          {bulkResult.created?.length > 0 && (
+            <pre className="max-h-40 overflow-auto rounded bg-slate-950 p-2 font-mono text-[11px] text-slate-200">
+              {bulkResult.created.map((u) => `${u.username},${u.password},${u.display_name},${u.team_role}`).join('\n')}
+            </pre>
+          )}
+        </div>
+      )}
 
       <div className="card overflow-x-auto border border-slate-800">
         <table className="table-oj">
