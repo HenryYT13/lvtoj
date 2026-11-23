@@ -2255,6 +2255,15 @@ function ProblemEditor() {
           </div>
         </Field>
 
+        <Field label="Hẹn giờ mở đề (UTC)">
+          <input
+            type="datetime-local"
+            className="input"
+            value={form.publish_at ? String(form.publish_at).slice(0, 16) : ''}
+            onChange={(e) => setForm((f) => ({ ...f, publish_at: e.target.value || null }))}
+          />
+        </Field>
+
         <Field label="Giới hạn Role">
           <select
             className="input"
@@ -2836,6 +2845,7 @@ function ContestEditor() {
     end_time: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
     password: '',
     is_public: true,
+    publish_at: null,
     allowed_role: '',
   });
 
@@ -3343,6 +3353,7 @@ function ExamEditor() {
     exam_date: '',
     description: '',
     is_public: true,
+    publish_at: null,
     allowed_role: '',
   });
 
@@ -3370,6 +3381,7 @@ function ExamEditor() {
           exam_date: ex.exam_date || '',
           description: ex.description || '',
           is_public: ex.is_public,
+          publish_at: ex.publish_at || null,
           allowed_role: ex.allowed_role || '',
         });
         setExamProblems(
@@ -3573,6 +3585,15 @@ function ExamEditor() {
             />
             <span>Công khai trong Thư viện đề thi</span>
           </label>
+        </Field>
+
+        <Field label="Hẹn giờ mở đề (UTC)">
+          <input
+            type="datetime-local"
+            className="input"
+            value={form.publish_at ? String(form.publish_at).slice(0, 16) : ''}
+            onChange={(e) => setForm({ ...form, publish_at: e.target.value || null })}
+          />
         </Field>
 
         <Field label="Giới hạn Role vào đề thi">

@@ -144,6 +144,10 @@ export default function Navbar() {
               Cheatsheet
             </NavLink>
 
+            <NavLink to="/status" className={linkCls}>
+              Status
+            </NavLink>
+
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink
                 to="/dt-lvt"

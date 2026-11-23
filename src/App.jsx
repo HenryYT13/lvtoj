@@ -23,6 +23,7 @@ import SettingsPage from './pages/SettingsPage';
 import PlaygroundPage from './pages/PlaygroundPage';
 import UsersPage from './pages/UsersPage';
 import CheatsheetPage from './pages/CheatsheetPage';
+import StatusPage from './pages/StatusPage';
 
 function AdminRoute({ children }) {
   const { user, loading } = useAuth();
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/status" element={<StatusPage />} />
             <Route
               path="/admin/*"
               element={
