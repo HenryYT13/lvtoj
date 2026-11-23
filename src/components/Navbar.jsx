@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
+import NotificationBell from './NotificationBell';
 
 const linkCls = ({ isActive }) =>
   `px-3 py-1.5 rounded-md text-sm font-medium transition ${
@@ -157,6 +158,7 @@ export default function Navbar() {
 
           {/* User profile dropdown / Auth */}
           <div className="ml-auto flex items-center gap-2 text-sm">
+            <NotificationBell />
             {user ? (
               <div className="relative" ref={userRef}>
                 <button

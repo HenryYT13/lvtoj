@@ -40,6 +40,9 @@ export default function ContestsPage() {
       setUnlockErr(null);
       return;
     }
+    if (c.status === 'active' && user && user.role !== 'admin' && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
     nav(`/contests/${c.id}`);
   };
 
@@ -54,7 +57,11 @@ export default function ContestsPage() {
         body: { password },
       });
       const cid = unlockTarget.id;
+      const isAct = unlockTarget.status === 'active';
       setUnlockTarget(null);
+      if (isAct && user && user.role !== 'admin' && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
       nav(`/contests/${cid}`);
     } catch (err) {
       setUnlockErr(err);

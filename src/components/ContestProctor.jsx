@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../api';
+import { useAuth } from '../auth';
+
+export default function ContestProctor() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const nav = useNavigate();
+
+  const [activeContest, setActiveContest] = useState(null);
+  const [needsFullscreen, setNeedsFullscreen] = useState(false);
+  const [kickedMessage, setKickedMessage] = useState('');
+
+  const armedRef = useRef(false);
+  const graceUntilRef = useRef(0);
+  const kickingRef = useRef(false);
+
+  // Extract contest ID from /contests/:id or /problems/:pid?contest=:id
+  const getContestIdFromRoute = () => {
+    const m = location.pathname.match(/^\/contests\/(\d+)/);
+    if (m) return Number(m[1]);
+    if (location.pathname.startsWith('/problems/')) {
+      const sp = new URLSearchParams(location.search);
+      const cid = sp.get('contest');
+      if (cid && /^\d+$/.test(cid)) return Number(cid);
+    }
+    return null;
+  };
+
+  const contestId = getContestIdFromRoute();
+
+  // Check if user is a non-admin participant in an active contest
+  useEffect(() => {
+    let cancelled = false;
+    if (!contestId || !user || user.role === 'admin') {
+      armedRef.current = false;
+      setActiveContest(null);
+      setNeedsFullscreen(false);
+      if (document.fullscreenElement && !contestId) {
+        document.exitFullscreen().catch(() => {});
+      }
+      return;
+    }
+
+    api(`/contests/${contestId}`)
+      .then((c) => {
+        if (cancelled) return;
+        if (c && c.status === 'active' && c.unlocked) {
+          setActiveContest(c);
+          if (document.fullscreenElement) {
+            armedRef.current = true;
+            setNeedsFullscreen(false);
+          } else {
+            // Try automatic fullscreen; if blocked by browser, show fullscreen gate
+            document.documentElement
+              .requestFullscreen()
+              .then(() => {
+                if (!cancelled) {
+                  graceUntilRef.current = Date.now() + 800;
+                  armedRef.current = true;
+                  setNeedsFullscreen(false);
+                }
+              })
+              .catch(() => {
+                if (!cancelled) {
+                  armedRef.current = false;
+                  setNeedsFullscreen(true);
+                }
+              });
+          }
+        } else {
+          armedRef.current = false;
+          setActiveContest(null);
+          setNeedsFullscreen(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          armedRef.current = false;
+          setActiveContest(null);
+          setNeedsFullscreen(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [contestId, user?.id, user?.role]);
+
+  // Monitor fullscreen exit, tab switch, or app switch
+  useEffect(() => {
+    if (!activeContest || !user || user.role === 'admin') return;
+
+    const triggerKick = async (reason) => {
+      if (!armedRef.current || kickingRef.current) return;
+      if (Date.now() < graceUntilRef.current) return;
+      kickingRef.current = true;
+      armedRef.current = false;
+      setNeedsFullscreen(false);
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      try {
+        await api(`/contests/${activeContest.id}/leave?reason=${encodeURIComponent(reason)}`, {
+          method: 'POST',
+        });
+      } catch {
+        // ignore network error
+      }
+      setActiveContest(null);
+      setKickedMessage(`Bạn đã bị thoát khỏi kỳ thi "${activeContest.title}" do: ${reason}`);
+      kickingRef.current = false;
+      nav('/contests', { replace: true });
+    };
+
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && armedRef.current) {
+        triggerKick('Thoát chế độ toàn màn hình');
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden && armedRef.current) {
+        triggerKick('Chuyển tab hoặc ẩn trình duyệt');
+      }
+    };
+
+    const onWindowBlur = () => {
+      if (armedRef.current) {
+        setTimeout(() => {
+          if (armedRef.current && !document.hasFocus()) {
+            triggerKick('Chuyển sang ứng dụng hoặc cửa sổ khác');
+          }
+        }, 150);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onWindowBlur);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [activeContest?.id, user?.id, user?.role]);
+
+  const enterFullscreen = async () => {
+    try {
+      await document.documentElement.requestFullscreen();
+      graceUntilRef.current = Date.now() + 800;
+      armedRef.current = true;
+      setNeedsFullscreen(false);
+    } catch {
+      alert('Trình duyệt từ chối chế độ toàn màn hình. Vui lòng cho phép toàn màn hình để tiếp tục thi.');
+    }
+  };
+
+  const leaveVoluntarily = async () => {
+    if (!activeContest) return;
+    armedRef.current = false;
+    setNeedsFullscreen(false);
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    try {
+      await api(`/contests/${activeContest.id}/leave?reason=${encodeURIComponent('Người dùng tự thoát')}`, {
+        method: 'POST',
+      });
+    } catch {
+      // ignore
+    }
+    setActiveContest(null);
+    nav('/contests', { replace: true });
+  };
+
+  return (
+    <>
+      {needsFullscreen && activeContest && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
+          <div className="max-w-md w-full rounded-2xl border border-amber-500/40 bg-slate-900 p-6 text-center shadow-2xl space-y-4">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-2xl">
+              🔒
+            </div>
+            <h2 className="text-lg font-bold text-white">Chế độ thi toàn màn hình</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Kỳ thi <strong>{activeContest.title}</strong> yêu cầu bật chế độ toàn màn hình. Nếu bạn thoát toàn màn hình
+              hoặc chuyển sang tab/ứng dụng khác, hệ thống sẽ tự động cho bạn thoát khỏi kỳ thi.
+            </p>
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="button"
+                onClick={enterFullscreen}
+                className="btn-primary w-full py-2.5 text-sm font-semibold"
+              >
+                🖥️ Bật Toàn màn hình &amp; Làm bài
+              </button>
+              <button
+                type="button"
+                onClick={leaveVoluntarily}
+                className="btn-secondary w-full py-2 text-xs text-slate-400"
+              >
+                Quay lại danh sách kỳ thi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {kickedMessage && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+          <div className="max-w-md w-full rounded-2xl border border-rose-500/50 bg-slate-900 p-6 text-center shadow-2xl space-y-4">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-2xl">
+              🚨
+            </div>
+            <h2 className="text-lg font-bold text-rose-300">Đã thoát khỏi kỳ thi</h2>
+            <p className="text-sm text-slate-200 leading-relaxed">{kickedMessage}</p>
+            <button
+              type="button"
+              onClick={() => setKickedMessage('')}
+              className="btn-primary w-full py-2 text-sm"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

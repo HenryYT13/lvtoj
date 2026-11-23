@@ -79,6 +79,9 @@ export default function AdminPage() {
         <NavLink to="/admin/comments" className={tabCls}>
           Bình luận
         </NavLink>
+        <NavLink to="/admin/notifications" className={tabCls}>
+          📢 Thông báo
+        </NavLink>
       </div>
 
       <Routes>
@@ -97,6 +100,7 @@ export default function AdminPage() {
         <Route path="submissions" element={<AdminSubmissions />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="comments" element={<AdminComments />} />
+        <Route path="notifications" element={<AdminNotifications />} />
       </Routes>
     </div>
   );
@@ -3913,6 +3917,123 @@ function AdminComments() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ==========================================
+// 7. ADMIN NOTIFICATIONS (Push Broadcast)
+// ==========================================
+function AdminNotifications() {
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [targetRole, setTargetRole] = useState('all');
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [error, setError] = useState(null);
+
+  const sendBroadcast = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    setError(null);
+    setStatusMsg('');
+    try {
+      const res = await api('/notifications/broadcast', {
+        method: 'POST',
+        body: {
+          title: title.trim(),
+          message: message.trim(),
+          target_role: targetRole === 'all' ? null : targetRole,
+          link: link.trim() || null,
+        },
+      });
+      setStatusMsg(`✅ Đã gửi thông báo đẩy tới ${res.sent_count} thành viên!`);
+      setTitle('');
+      setMessage('');
+      setLink('');
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div>
+        <h2 className="text-base font-bold text-slate-100">Gửi thông báo từ Admin (Push Notification)</h2>
+        <p className="text-xs text-slate-400 mt-0.5">
+          Thông báo sẽ hiện ở chuông thông báo trên thanh điều hướng và đẩy Push Notification trình duyệt cho người dùng.
+        </p>
+      </div>
+
+      <ErrorBox error={error} />
+      {statusMsg && (
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-300">
+          {statusMsg}
+        </div>
+      )}
+
+      <form onSubmit={sendBroadcast} className="card p-4 space-y-3 border border-slate-800">
+        <div>
+          <label className="block text-xs font-semibold text-slate-300 mb-1">Tiêu đề thông báo *</label>
+          <input
+            type="text"
+            required
+            className="input w-full text-sm"
+            placeholder="VD: 📢 Lịch thi thử Đội tuyển tuần này"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-300 mb-1">Nội dung chi tiết</label>
+          <textarea
+            rows={4}
+            className="input w-full text-sm"
+            placeholder="Nhập nội dung thông báo..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">Đối tượng nhận</label>
+            <select
+              className="input w-full text-sm"
+              value={targetRole}
+              onChange={(e) => setTargetRole(e.target.value)}
+            >
+              <option value="all">Tất cả thành viên</option>
+              <option value="H/S đội tuyển LVT">H/S đội tuyển LVT</option>
+              <option value="H/S lớp 10">H/S lớp 10</option>
+              <option value="H/S lớp 11">H/S lớp 11</option>
+              <option value="H/S lớp 12">H/S lớp 12</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">Đường dẫn khi bấm (tuỳ chọn)</label>
+            <input
+              type="text"
+              className="input w-full text-sm font-mono"
+              placeholder="VD: /contests hoặc /exams"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="pt-1 flex justify-end">
+          <button type="submit" disabled={busy} className="btn-primary px-5 py-2 text-xs font-semibold">
+            {busy ? 'Đang gửi...' : '🚀 Gửi thông báo ngay'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

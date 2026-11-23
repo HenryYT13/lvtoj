@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ForcePasswordChangeModal from './components/ForcePasswordChangeModal';
+import ContestProctor from './components/ContestProctor';
 import { useAuth } from './auth';
 import { useLang } from './i18n';
 import ProblemsPage from './pages/ProblemsPage';
@@ -73,6 +74,7 @@ export default function App() {
         <Footer />
       </main>
       <ForcePasswordChangeModal />
+      <ContestProctor />
     </div>
   );
 }
