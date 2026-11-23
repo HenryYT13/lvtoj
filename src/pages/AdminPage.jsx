@@ -1107,6 +1107,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       const exYear = exam_info?.year || 2025;
       const exOrg = exam_info?.organizer || 'Toàn quốc';
       const exTitle = exam_info?.title || `${exCategory} ${exOrg} ${exYear}`;
+      const exAllowedRole =
+        exam_info?.allowed_role || (exCategory === 'Đề luyện Đội tuyển' ? 'H/S đội tuyển LVT' : undefined);
 
       const problemsPayload = problems.map((p) => {
         const rawIo = p.io_filename || p.code || '';
@@ -1124,6 +1126,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           difficulty: p.difficulty || 'easy',
           points: p.points || 100.0,
           is_public: true,
+          allowed_role: exAllowedRole,
           io_filename: cleanIo || undefined,
           time_limit_ms: 1000,
           memory_limit_mb: 1024,
@@ -1156,6 +1159,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             organizer: exOrg,
             year: exYear,
             is_public: true,
+            allowed_role: exAllowedRole,
             description: `Đề thi ${exCategory} năm ${exYear} - ${exOrg}`,
             problems: (createdProbs || []).map((cp, cpIdx) => ({
               problem_id: cp.id,
