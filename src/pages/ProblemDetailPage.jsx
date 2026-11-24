@@ -439,7 +439,7 @@ export default function ProblemDetailPage() {
               </button>
 
               {meatballOpen && (
-                <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl space-y-0.5 animate-fade-in-up">
                   {/* 1. Yêu thích */}
                   {user && (
                     <button
