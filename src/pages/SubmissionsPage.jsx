@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
+import { appConfirm } from '../components/AppDialog';
 
 const POLL_MS = 5000;
 
@@ -420,7 +421,7 @@ export default function SubmissionsPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!confirm(t('sub_delete_confirm', { id: s.id }))) return;
+                        if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), 'Xóa bài nộp', { isDanger: true }))) return;
                         await api(`/submissions/${s.id}`, { method: 'DELETE' });
                         setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
                       }}

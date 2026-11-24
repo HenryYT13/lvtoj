@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner } from '../components/ui';
+import { appConfirm } from '../components/AppDialog';
 import { BUILTIN_THEMES, EXTRA_THEMES } from '../constants/ideThemes';
 import { GOOGLE_FONTS, loadGoogleFont } from '../constants/googleFonts';
 
@@ -651,7 +652,7 @@ export default function SettingsPage() {
             type="button"
             className="btn-danger text-xs px-3 py-1"
             onClick={async () => {
-              if (!confirm('Đăng xuất khỏi phiên hiện tại?')) return;
+              if (!(await appConfirm('Đăng xuất khỏi phiên hiện tại?', 'Đăng xuất', { isDanger: true }))) return;
               await api('/auth/sessions/revoke', { method: 'POST' });
               window.location.href = '/login';
             }}

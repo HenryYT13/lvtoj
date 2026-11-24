@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
+import { appConfirm } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 
@@ -66,7 +67,8 @@ export default function DtLvtPage() {
   }, [hasAccess]);
 
   const handleDeleteSub = async (sid) => {
-    if (!confirm(`Xoá bài nộp #${sid}?`)) return;
+    const ok = await appConfirm(`Xoá bài nộp #${sid}?`, 'Xóa bài nộp', { isDanger: true });
+    if (!ok) return;
     try {
       await api(`/submissions/${sid}`, { method: 'DELETE' });
       setSubs((prev) => (prev || []).filter((s) => s.id !== sid));

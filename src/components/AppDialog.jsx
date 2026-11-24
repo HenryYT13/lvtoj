@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 let dialogHandler = null;
+const nativeAlert = typeof window !== 'undefined' ? window.alert.bind(window) : () => {};
+const nativeConfirm = typeof window !== 'undefined' ? window.confirm.bind(window) : () => false;
 
 export const setDialogHandler = (fn) => {
   dialogHandler = fn;
@@ -15,7 +17,7 @@ export const appAlert = (message, title = 'Thông báo', options = {}) => {
       ...options,
     });
   }
-  return Promise.resolve(window.alert(message));
+  return Promise.resolve(nativeAlert(message));
 };
 
 export const appConfirm = (message, title = 'Xác nhận', options = {}) => {
@@ -27,7 +29,7 @@ export const appConfirm = (message, title = 'Xác nhận', options = {}) => {
       ...options,
     });
   }
-  return Promise.resolve(window.confirm(message));
+  return Promise.resolve(nativeConfirm(message));
 };
 
 export function AppDialogProvider({ children }) {

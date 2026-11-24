@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime, isCppLanguage } from '../components/ui';
+import { appConfirm } from '../components/AppDialog';
 
 export default function SubmissionDetailPage() {
   const { id } = useParams();
@@ -58,7 +59,7 @@ export default function SubmissionDetailPage() {
           {user?.role === 'admin' && (
             <button
               onClick={async () => {
-                if (!confirm(t('sub_delete_confirm', { id: s.id }))) return;
+                if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), 'Xóa bài nộp', { isDanger: true }))) return;
                 await api(`/submissions/${s.id}`, { method: 'DELETE' });
                 nav('/submissions');
               }}

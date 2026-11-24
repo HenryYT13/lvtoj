@@ -2508,9 +2508,10 @@ function ProblemEditor() {
             </button>
             {tests.length > 0 && (
               <button
+                type="button"
                 className="btn-danger text-xs px-2 py-1"
-                onClick={() => {
-                  if (confirm('Xóa toàn bộ các test case hiện tại trong danh sách?')) setTests([]);
+                onClick={async () => {
+                  if (await appConfirm('Xóa toàn bộ các test case hiện tại trong danh sách?', 'Xóa tất cả test', { isDanger: true })) setTests([]);
                 }}
               >
                 🗑 Xóa hết

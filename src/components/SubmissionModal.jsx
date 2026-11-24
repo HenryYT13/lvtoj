@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { appConfirm } from './AppDialog';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime, isCppLanguage } from './ui';
@@ -53,7 +54,9 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
   };
 
   const handleDelete = async () => {
-    if (!s || !confirm(`Xoá bài nộp #${s.id}?`)) return;
+    if (!s) return;
+    const ok = await appConfirm(`Xoá bài nộp #${s.id}?`, 'Xóa bài nộp', { isDanger: true });
+    if (!ok) return;
     setDeleting(true);
     try {
       await api(`/submissions/${s.id}`, { method: 'DELETE' });

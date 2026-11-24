@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { CopyButton, ErrorBox, Spinner } from '../components/ui';
+import { appConfirm } from '../components/AppDialog';
 
 const DEFAULT_LANGS = [
   { id: 'cpp14', label: 'C++14', flag: '-std=c++14', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
@@ -216,9 +217,9 @@ export default function PlaygroundPage() {
     (result && result.status !== 'OK')
   );
 
-  const handleReset = () => {
+  const handleReset = async () => {
     const tpl = getTemplate(lang);
-    if (code !== tpl && !window.confirm(t('pg_reset_confirm'))) return;
+    if (code !== tpl && !(await appConfirm(t('pg_reset_confirm'), 'Khôi phục code'))) return;
     onCodeChange(tpl);
     setResult(null);
     setError(null);
