@@ -211,6 +211,26 @@ export default function NotificationBell() {
     api('/notifications/read-all', { method: 'POST' }).catch(() => {});
   };
 
+  const deleteNotif = async (e, nid) => {
+    e.stopPropagation();
+    try {
+      await api(`/notifications/${nid}`, { method: 'DELETE' });
+      const target = items.find((x) => x.id === nid);
+      setItems((prev) => prev.filter((x) => x.id !== nid));
+      if (target && !target.is_read) {
+        setUnread((u) => Math.max(0, u - 1));
+      }
+    } catch {}
+  };
+
+  const deleteAllNotifs = async () => {
+    try {
+      await api('/notifications', { method: 'DELETE' });
+      setItems([]);
+      setUnread(0);
+    } catch {}
+  };
+
   return (
     <div ref={boxRef} className="relative">
       <button
@@ -261,6 +281,16 @@ export default function NotificationBell() {
                   Đọc tất cả
                 </button>
               )}
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={deleteAllNotifs}
+                  className="text-[11px] text-slate-400 hover:text-rose-400 transition"
+                  title="Xóa toàn bộ thông báo"
+                >
+                  Xóa tất cả
+                </button>
+              )}
             </div>
           </div>
 
@@ -275,24 +305,33 @@ export default function NotificationBell() {
               <div className="py-8 text-center text-xs text-slate-500">Chưa có thông báo nào.</div>
             ) : (
               items.map((n) => (
-                <button
+                <div
                   key={n.id}
-                  type="button"
                   onClick={() => markRead(n)}
-                  className={`w-full text-left px-3.5 py-2.5 transition hover:bg-slate-800/70 ${
+                  className={`group relative flex items-start justify-between gap-2.5 px-3.5 py-2.5 cursor-pointer transition hover:bg-slate-800/70 ${
                     !n.is_read ? 'bg-sky-950/25' : ''
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`text-xs font-semibold ${!n.is_read ? 'text-white' : 'text-slate-300'}`}>
-                      {n.title}
-                    </span>
-                    <span className="shrink-0 text-[10px] text-slate-500">{timeAgo(n.created_at)}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`text-xs font-semibold ${!n.is_read ? 'text-white' : 'text-slate-300'}`}>
+                        {n.title}
+                      </span>
+                      <span className="shrink-0 text-[10px] text-slate-500">{timeAgo(n.created_at)}</span>
+                    </div>
+                    {n.message && (
+                      <p className="mt-0.5 text-[11px] text-slate-400 line-clamp-2">{n.message}</p>
+                    )}
                   </div>
-                  {n.message && (
-                    <p className="mt-0.5 text-[11px] text-slate-400 line-clamp-2">{n.message}</p>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={(e) => deleteNotif(e, n.id)}
+                    className="opacity-0 group-hover:opacity-100 hover:text-rose-400 p-1 text-xs text-slate-500 transition shrink-0 rounded hover:bg-slate-700/50"
+                    title="Xóa thông báo này"
+                  >
+                    ✕
+                  </button>
+                </div>
               ))
             )}
           </div>
