@@ -168,12 +168,12 @@ export default function ExamDetailPage() {
                   <tr
                     key={prob.problem_id}
                     className="hover:bg-slate-900/60 transition group cursor-pointer"
-                    onClick={() => nav(`/problems/${prob.code}`)}
+                    onClick={() => nav(`/problems/${prob.code}?exam=${exam.id}`)}
                   >
                     {/* Problem Code */}
                     <td className="py-3.5 px-5 font-mono text-xs font-bold text-sky-400">
                       <Link
-                        to={`/problems/${prob.code}`}
+                        to={`/problems/${prob.code}?exam=${exam.id}`}
                         className="hover:underline flex items-center gap-1.5"
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -185,7 +185,7 @@ export default function ExamDetailPage() {
                     {/* Problem Title */}
                     <td className="py-3.5 px-5 text-slate-200">
                       <Link
-                        to={`/problems/${prob.code}`}
+                        to={`/problems/${prob.code}?exam=${exam.id}`}
                         className="hover:text-sky-300 hover:underline font-semibold"
                         onClick={(e) => e.stopPropagation()}
                       >

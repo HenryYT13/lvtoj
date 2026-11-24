@@ -69,7 +69,8 @@ function useSplitter(initial = 50) {
 export default function ProblemDetailPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const contestId = searchParams.get('contest');
+  const contestId = searchParams.get('contest') || searchParams.get('contest_id');
+  const examId = searchParams.get('exam') || searchParams.get('exam_id');
 
   const { user } = useAuth();
   const { t, lang: uiLang } = useLang();
@@ -161,11 +162,37 @@ export default function ProblemDetailPage() {
   }, [contestId, problem?.id, lang, code]);
 
   const [inActiveContest, setInActiveContest] = useState(false);
+  const isInExamOrContest = Boolean(contestId || examId || inActiveContest);
   const [favourited, setFavourited] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [noteSaved, setNoteSaved] = useState('');
   const [sharedSols, setSharedSols] = useState(null);
   const [sharedErr, setSharedErr] = useState('');
+  const [meatballOpen, setMeatballOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState(null);
+  const meatballRef = useRef(null);
+
+  useEffect(() => {
+    if (!meatballOpen) return;
+    const handleClickOutside = (e) => {
+      if (meatballRef.current && !meatballRef.current.contains(e.target)) {
+        setMeatballOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [meatballOpen]);
+
+  const loadSharedSolutions = () => {
+    if (!problem) return;
+    setSharedErr('');
+    api(`/problems/${problem.id}/shared-solutions${contestId ? `?contest_id=${contestId}` : ''}`)
+      .then(setSharedSols)
+      .catch((err) => {
+        setSharedSols([]);
+        setSharedErr(err?.message || 'Bạn cần đạt AC trước khi xem code chia sẻ.');
+      });
+  };
   const [stmtFontSize, setStmtFontSize] = useState(() => Number(localStorage.getItem('oj_stmt_font_size') || 15));
   const ideTheme = localStorage.getItem('oj_ide_theme') || (theme === 'white' ? 'vs' : 'vs-dark');
   const ideFont = localStorage.getItem('oj_ide_font') || 'JetBrains Mono';
@@ -334,6 +361,17 @@ export default function ProblemDetailPage() {
           </Link>
         </div>
       )}
+      {examId && (
+        <div className="bg-indigo-950/60 border-b border-indigo-800/60 px-4 py-2 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 text-indigo-300">
+            <span>📝</span>
+            <span>Bạn đang làm bài trong Đề thi #{examId}</span>
+          </div>
+          <Link to={`/exams/${examId}`} className="text-indigo-400 hover:underline font-semibold">
+            ← Quay lại đề thi
+          </Link>
+        </div>
+      )}
       {/* Mobile 2-tab switcher */}
       <div className="lg:hidden flex border-b border-slate-800 bg-slate-950 px-3 py-1.5 gap-2">
         <button
@@ -359,23 +397,111 @@ export default function ProblemDetailPage() {
       <div ref={split.ref} className="flex min-h-0 flex-1 flex-col lg:flex-row">
       {/* ---------------- Left: statement ---------------- */}
       <section className={`min-h-0 overflow-y-auto border-slate-800 p-4 sm:p-5 lg:border-r ${mobileTab === 'statement' ? 'block' : 'hidden lg:block'}`} style={{ flexBasis: `${split.pct}%` }}>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="font-mono text-sm text-slate-500">{problem.code}</span>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="font-mono text-xs font-semibold text-slate-500 uppercase tracking-wider">{problem.code}</span>
 
-        {user && (
-            <button
-              type="button"
-              onClick={toggleFav}
-              className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
-                favourited
-                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-amber-300'
-              }`}
-              title={favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}
-            >
-              {favourited ? '⭐ Đã thích' : '☆ Yêu thích'}
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {/* Quick Favorite Star */}
+            {user && (
+              <button
+                type="button"
+                onClick={toggleFav}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition ${
+                  favourited
+                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-amber-300'
+                }`}
+                title={favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}
+              >
+                <span>{favourited ? '⭐' : '☆'}</span>
+                <span className="hidden sm:inline">{favourited ? 'Đã thích' : 'Yêu thích'}</span>
+              </button>
+            )}
+
+            {/* Meatball Menu Button */}
+            <div className="relative" ref={meatballRef}>
+              <button
+                type="button"
+                onClick={() => setMeatballOpen((prev) => !prev)}
+                className={`rounded-md border p-1.5 text-xs transition flex items-center justify-center ${
+                  meatballOpen
+                    ? 'border-slate-600 bg-slate-800 text-slate-100 shadow'
+                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                }`}
+                title="Tùy chọn bài tập"
+              >
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                  <circle cx="5" cy="12" r="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <circle cx="19" cy="12" r="2" />
+                </svg>
+              </button>
+
+              {meatballOpen && (
+                <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                  {/* 1. Yêu thích */}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleFav();
+                        setMeatballOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
+                    >
+                      <span className="text-sm">{favourited ? '⭐' : '☆'}</span>
+                      <span>{favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}</span>
+                    </button>
+                  )}
+
+                  {/* 2. Khảo sát độ khó */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveModal('diff');
+                      setMeatballOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
+                  >
+                    <span className="text-sm">📊</span>
+                    <span>Khảo sát độ khó ({diffVotes.total})</span>
+                  </button>
+
+                  {/* 3. Ghi chú cá nhân */}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveModal('note');
+                        setMeatballOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
+                    >
+                      <span className="text-sm">📝</span>
+                      <span>Ghi chú cá nhân</span>
+                      {noteText && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                    </button>
+                  )}
+
+                  {/* 4. Code AC được chia sẻ (Ẩn khi ở trong đề thi / kỳ thi) */}
+                  {!isInExamOrContest && user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        loadSharedSolutions();
+                        setActiveModal('shared');
+                        setMeatballOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-950/40 transition text-left"
+                    >
+                      <span className="text-sm">🔓</span>
+                      <span>Code AC được chia sẻ</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
         <h1 className="mb-2 text-2xl font-semibold text-slate-100">
           {uiLang === 'en' && problem.title_en ? problem.title_en : problem.title}
@@ -513,19 +639,13 @@ export default function ProblemDetailPage() {
           </div>
         )}
 
-        {user && !inActiveContest && (
+        {user && !isInExamOrContest && (
           <div className="mt-6 pt-5 border-t border-slate-800">
             <details
               className="card border border-slate-800 p-4"
               onToggle={(e) => {
                 if (e.currentTarget.open && sharedSols === null) {
-                  setSharedErr('');
-                  api(`/problems/${problem.id}/shared-solutions${contestId ? `?contest_id=${contestId}` : ''}`)
-                    .then(setSharedSols)
-                    .catch((err) => {
-                      setSharedSols([]);
-                      setSharedErr(err?.message || 'Bạn cần đạt AC trước khi xem code chia sẻ.');
-                    });
+                  loadSharedSolutions();
                 }
               }}
             >
@@ -752,6 +872,146 @@ export default function ProblemDetailPage() {
         </div>
       </section>
     </div>
+
+    {/* ================= Modals from Meatball Menu ================= */}
+    {activeModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+        <div className="relative w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl">
+          {/* Modal Header */}
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              {activeModal === 'diff' && <span>📊 Khảo sát độ khó bài {problem.code}</span>}
+              {activeModal === 'note' && <span>📝 Ghi chú cá nhân (Private) — {problem.code}</span>}
+              {activeModal === 'shared' && <span>🔓 Code AC cộng đồng chia sẻ — {problem.code}</span>}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveModal(null)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Modal Content: Difficulty Survey */}
+          {activeModal === 'diff' && (
+            <div className="space-y-4">
+              <p className="text-xs text-slate-400">
+                Theo bạn, bài toán này có độ khó như thế nào? Ý kiến của bạn giúp cộng đồng đánh giá chính xác độ khó của bài.
+              </p>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  { key: 'easy', label: 'Dễ', icon: '🟢', cls: 'border-emerald-500/50 text-emerald-300 bg-emerald-500/20' },
+                  { key: 'medium', label: 'Trung bình', icon: '🟡', cls: 'border-amber-500/50 text-amber-300 bg-amber-500/20' },
+                  { key: 'hard', label: 'Khó', icon: '🔴', cls: 'border-rose-500/50 text-rose-300 bg-rose-500/20' },
+                ].map((opt) => {
+                  const active = diffVotes.my_vote === opt.key;
+                  const count = diffVotes.counts?.[opt.key] || 0;
+                  const pct = diffVotes.total > 0 ? Math.round((count / diffVotes.total) * 100) : 0;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={!user}
+                      onClick={() => handleVoteDiff(opt.key)}
+                      className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs transition ${
+                        active
+                          ? opt.cls
+                          : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700 hover:bg-slate-800'
+                      } ${!user ? 'opacity-60 cursor-not-allowed' : ''}`}
+                    >
+                      <span className="text-lg mb-1">{opt.icon}</span>
+                      <span className="font-bold">{opt.label}</span>
+                      <span className="text-[11px] text-slate-400 mt-1">{count} ({pct}%)</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!user && (
+                <p className="text-center text-xs text-amber-400/90">
+                  Vui lòng đăng nhập để bình chọn độ khó.
+                </p>
+              )}
+              {voteErr && <p className="text-xs text-rose-400">{voteErr}</p>}
+              <div className="text-right text-xs text-slate-500">
+                Tổng số lượt bình chọn: <strong>{diffVotes.total}</strong>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Content: Private Note */}
+          {activeModal === 'note' && (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-400">
+                Ghi chú riêng tư của bạn cho bài toán này (thuật toán, trường hợp biên, ý tưởng). Chỉ riêng tài khoản của bạn xem được.
+              </p>
+              <textarea
+                rows={6}
+                className="input w-full text-xs font-mono leading-relaxed"
+                placeholder="Viết ghi chú của bạn tại đây..."
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+              />
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  {noteSaved && <span className="text-xs text-emerald-400 font-medium">✓ {noteSaved}</span>}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal(null)}
+                    className="btn-secondary text-xs px-3 py-1.5"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveNote}
+                    className="btn-primary text-xs px-4 py-1.5 font-semibold"
+                  >
+                    💾 Lưu ghi chú
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Content: Shared AC Solutions */}
+          {activeModal === 'shared' && (
+            <div className="space-y-3">
+              {sharedErr && <p className="text-xs text-amber-300">{sharedErr}</p>}
+              {sharedSols && sharedSols.length === 0 && !sharedErr && (
+                <p className="text-xs text-slate-500 py-6 text-center">Chưa có bài nộp AC nào được chia sẻ cho bài này.</p>
+              )}
+              <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
+                {sharedSols?.map((sol) => (
+                  <div key={sol.id} className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-200">
+                        @{sol.username} • <span className="font-mono text-sky-400">{sol.language}</span> • {sol.execution_time_ms} ms
+                      </span>
+                      <CopyButton text={sol.source_code} />
+                    </div>
+                    <pre className="max-h-52 overflow-auto rounded-lg bg-slate-900 p-2.5 font-mono text-[11px] text-slate-200">
+                      {sol.source_code}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="btn-secondary text-xs px-3 py-1.5"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
   </div>
   );
 }
