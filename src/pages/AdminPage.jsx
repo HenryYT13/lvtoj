@@ -1781,6 +1781,7 @@ function AdminProblems() {
   const [error, setError] = useState(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
+  const [batchPartitioning, setBatchPartitioning] = useState(false);
 
   const load = () =>
     api('/problems?include_private=true')
@@ -1808,6 +1809,29 @@ function AdminProblems() {
           Quản lý toàn bộ bài tập trong hệ thống (bao gồm cả bài công khai và bài riêng tư trong kỳ thi).
         </p>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={batchPartitioning}
+            onClick={async () => {
+              if (!confirm('Hệ thống sẽ đọc lại đề bài của TẤT CẢ bài tập và phân test theo Subtask tương ứng. Bạn có chắc chắn muốn thực hiện?')) return;
+              try {
+                setBatchPartitioning(true);
+                const res = await api('/problems/ai-partition-all-subtasks', { method: 'POST' });
+                if (res?.ok) {
+                  alert(`✅ Thành công! Đã cập nhật ${res.updated_problems}/${res.total_problems} bài tập (đã phân ${res.total_assigned_tests} test).`);
+                  load();
+                }
+              } catch (e) {
+                alert('Lỗi: ' + (e.message || 'Không thể thực hiện'));
+              } finally {
+                setBatchPartitioning(false);
+              }
+            }}
+            className="btn-secondary text-xs flex items-center gap-1.5 border-indigo-500/40 text-indigo-300 hover:bg-indigo-950/40"
+            title="Đọc lại đề bài tất cả các bài tập và tự động phân test theo Subtask"
+          >
+            <span>🤖</span> {batchPartitioning ? 'Đang phân tích...' : 'Phân test Subtask tự động (Tất cả bài)'}
+          </button>
           <button
             onClick={() => setShowPdfModal(true)}
             className="btn-secondary text-xs flex items-center gap-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-950/40"
@@ -2020,6 +2044,7 @@ function ProblemEditor() {
   const [subtasksList, setSubtasksList] = useState([]);
   const [revisions, setRevisions] = useState([]);
   const [draggingTestIdx, setDraggingTestIdx] = useState(null);
+  const [aiPartitioning, setAiPartitioning] = useState(false);
 
   const loadRevisions = () => {
     if (isNew) return;
@@ -2383,6 +2408,15 @@ function ProblemEditor() {
             >
               <span>✨ Chuẩn hóa LaTeX</span>
             </button>
+            <a
+              href="/guide"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-secondary text-xs border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/40 font-semibold flex items-center gap-1"
+              title="Mở hướng dẫn định dạng Markdown và công thức toán KaTeX"
+            >
+              <span>📖 Hướng dẫn MD &amp; LaTeX</span>
+            </a>
             <button className="btn-secondary text-xs" onClick={() => setPreview(!preview)}>
               {preview ? 'Chỉnh sửa' : 'Xem trước (Preview)'}
             </button>
@@ -2564,19 +2598,51 @@ function ProblemEditor() {
             <h3 className="font-bold text-slate-100 text-sm">🧩 Phân loại Subtask (Kéo &amp; Thả test vào từng Subtask)</h3>
             <p className="text-[11px] text-slate-400">Kéo từng thẻ Test thả vào cột Subtask tương ứng, sau đó bấm Lưu bài tập.</p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary text-xs px-2.5 py-1"
-            onClick={() => {
-              const nextId = subtasksList.length ? Math.max(...subtasksList.map((s) => Number(s.id) || 0)) + 1 : 1;
-              setSubtasksList((prev) => [
-                ...prev,
-                { id: nextId, name: `Subtask ${nextId}`, percent: prev.length === 0 ? 100 : 0, description: '' },
-              ]);
-            }}
-          >
-            + Thêm Subtask
-          </button>
+          <div className="flex items-center gap-2">
+            {!isNew && (
+              <button
+                type="button"
+                disabled={aiPartitioning}
+                className="rounded border border-indigo-500/40 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs px-2.5 py-1 font-medium transition flex items-center gap-1.5"
+                onClick={async () => {
+                  try {
+                    setAiPartitioning(true);
+                    const res = await api(`/problems/${id}/ai-partition-subtasks`, { method: 'POST' });
+                    if (res?.ok) {
+                      setSubtasksList(res.subtasks || []);
+                      if (res.tests && Array.isArray(res.tests)) {
+                        const subMap = Object.fromEntries(res.tests.map((t) => [t.id, t.subtask]));
+                        setTests((prev) =>
+                          prev.map((t) => (t.id && subMap[t.id] !== undefined ? { ...t, subtask: subMap[t.id] } : t))
+                        );
+                      }
+                      setMsg(`🤖 Đã đọc đề và phân ${res.assigned_tests} test vào ${res.subtasks?.length} subtask!`);
+                    }
+                  } catch (e) {
+                    alert('Lỗi: ' + (e.message || 'Không thể phân subtask'));
+                  } finally {
+                    setAiPartitioning(false);
+                  }
+                }}
+                title="AI đọc lại mục Giới hạn/Subtask trong đề bài và tự động chia test theo tỷ lệ phần trăm"
+              >
+                <span>{aiPartitioning ? '⏳ Đang phân tích...' : '🤖 AI đọc đề & phân test theo subtask'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-secondary text-xs px-2.5 py-1"
+              onClick={() => {
+                const nextId = subtasksList.length ? Math.max(...subtasksList.map((s) => Number(s.id) || 0)) + 1 : 1;
+                setSubtasksList((prev) => [
+                  ...prev,
+                  { id: nextId, name: `Subtask ${nextId}`, percent: prev.length === 0 ? 100 : 0, description: '' },
+                ]);
+              }}
+            >
+              + Thêm Subtask
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

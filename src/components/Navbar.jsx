@@ -139,7 +139,7 @@ export default function Navbar() {
               <div className="absolute left-0 top-full z-50 pt-1 invisible opacity-0 -translate-y-1 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0"><div className="w-48 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl">
                 <NavLink to="/users" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">👥 {t('nav_users')}</NavLink>
                 <NavLink to="/playground" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">🧪 {t('nav_playground')}</NavLink>
-                <NavLink to="/cheatsheet" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📚 Cheatsheet</NavLink>
+                <NavLink to="/guide" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📝 Hướng dẫn MD &amp; LaTeX</NavLink>
                 <NavLink to="/status" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📡 Status</NavLink>
               </div></div>
             </div>
@@ -359,6 +359,9 @@ export default function Navbar() {
             </NavLink>
             <NavLink to="/playground" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
               💻 {t('nav_playground')}
+            </NavLink>
+            <NavLink to="/guide" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              📝 Hướng dẫn MD &amp; LaTeX
             </NavLink>
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink to="/dt-lvt" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-600/30 text-indigo-300 font-semibold' : 'text-indigo-300'}`}>

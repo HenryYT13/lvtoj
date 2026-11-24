@@ -22,7 +22,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import SettingsPage from './pages/SettingsPage';
 import PlaygroundPage from './pages/PlaygroundPage';
 import UsersPage from './pages/UsersPage';
-import CheatsheetPage from './pages/CheatsheetPage';
+import MarkdownLatexGuidePage from './pages/MarkdownLatexGuidePage';
 import StatusPage from './pages/StatusPage';
 
 function AdminRoute({ children }) {
@@ -52,7 +52,8 @@ export default function App() {
             <Route path="/submissions/:id" element={<SubmissionDetailPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/users" element={<UsersPage />} />
-            <Route path="/cheatsheet" element={<CheatsheetPage />} />
+            <Route path="/guide" element={<MarkdownLatexGuidePage />} />
+            <Route path="/cheatsheet" element={<Navigate to="/guide" replace />} />
             <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/user/:username" element={<ProfilePage />} />
             <Route path="/profile" element={<ProfilePage />} />
