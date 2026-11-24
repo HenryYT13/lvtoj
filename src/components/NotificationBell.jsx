@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -19,6 +20,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [blockingNotif, setBlockingNotif] = useState(null);
   const [perm, setPerm] = useState(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
@@ -26,6 +28,27 @@ export default function NotificationBell() {
   const initializedRef = useRef(false);
 
   const storageKey = user ? `lvtoj_last_notif_${user.id}` : null;
+
+  const getSeenBlockingIds = () => {
+    if (!user) return [];
+    try {
+      return JSON.parse(localStorage.getItem(`oj_seen_blocking_notifs_${user.id}`) || '[]');
+    } catch {
+      return [];
+    }
+  };
+
+  const markBlockingIdAsSeen = (id) => {
+    if (!user || !id) return;
+    try {
+      const seen = getSeenBlockingIds();
+      if (!seen.includes(id)) {
+        seen.push(id);
+        if (seen.length > 100) seen.splice(0, seen.length - 100);
+        localStorage.setItem(`oj_seen_blocking_notifs_${user.id}`, JSON.stringify(seen));
+      }
+    } catch {}
+  };
 
   const urlBase64ToUint8Array = (base64String) => {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -90,6 +113,14 @@ export default function NotificationBell() {
       setItems(list);
       setUnread(data?.unread_count || 0);
 
+      // Check for unread notifications that haven't blocked the screen yet
+      const seenIds = getSeenBlockingIds();
+      const unseenUnread = list.filter((x) => !x.is_read && !seenIds.includes(x.id));
+      if (unseenUnread.length > 0) {
+        // Pop up the latest unread notification to block screen
+        setBlockingNotif((prev) => prev || unseenUnread[0]);
+      }
+
       if (storageKey && list.length > 0) {
         const maxId = Math.max(...list.map((x) => x.id));
         const prevStr = localStorage.getItem(storageKey);
@@ -107,6 +138,21 @@ export default function NotificationBell() {
       initializedRef.current = true;
     } catch {
       // ignore polling errors
+    }
+  };
+
+  const dismissBlockingNotif = (andNavigate = false) => {
+    if (!blockingNotif) return;
+    const target = blockingNotif;
+    markBlockingIdAsSeen(target.id);
+    if (!target.is_read) {
+      setItems((prev) => prev.map((x) => (x.id === target.id ? { ...x, is_read: true } : x)));
+      setUnread((u) => Math.max(0, u - 1));
+      api(`/notifications/${target.id}/read`, { method: 'POST' }).catch(() => {});
+    }
+    setBlockingNotif(null);
+    if (andNavigate && target.link) {
+      nav(target.link);
     }
   };
 
@@ -148,13 +194,15 @@ export default function NotificationBell() {
   };
 
   const markRead = async (n) => {
+    // Open full modal for this notification so user can read everything comfortably
+    setBlockingNotif(n);
+    markBlockingIdAsSeen(n.id);
     if (!n.is_read) {
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
       setUnread((u) => Math.max(0, u - 1));
       api(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
     }
     setOpen(false);
-    if (n.link) nav(n.link);
   };
 
   const markAllRead = async () => {
@@ -250,6 +298,71 @@ export default function NotificationBell() {
           </div>
         </div>
       )}
+
+      {/* Blocking Screen Notification Modal (remains saved in notifications list) */}
+      {blockingNotif &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+            <div className="relative w-full max-w-lg rounded-2xl border border-sky-500/40 bg-slate-900/95 p-6 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(14,165,233,0.25)] space-y-4 animate-modal-bounce">
+              <div className="flex items-start gap-3.5">
+                <span className="text-3xl select-none flex-shrink-0 animate-icon-pop">
+                  📢
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-400">
+                      Thông báo hệ thống
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {timeAgo(blockingNotif.created_at)}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-base font-bold text-slate-100 tracking-tight leading-snug">
+                    {blockingNotif.title}
+                  </h3>
+                  {blockingNotif.message && (
+                    <div className="mt-2.5 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap break-words max-h-64 overflow-y-auto pr-1">
+                      {blockingNotif.message}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissBlockingNotif(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all duration-150 active:scale-90 -mr-1 -mt-1"
+                  title="Đóng"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-800/80">
+                <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                  <span>🔔</span> Lưu trong chuông thông báo
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => dismissBlockingNotif(false)}
+                    className="btn-secondary text-xs px-4 py-1.5 font-medium transition-all duration-150 hover:scale-[1.02] active:scale-95"
+                  >
+                    Đã hiểu
+                  </button>
+                  {blockingNotif.link && (
+                    <button
+                      type="button"
+                      onClick={() => dismissBlockingNotif(true)}
+                      className="btn-primary text-xs px-4 py-1.5 font-semibold transition-all duration-150 hover:scale-[1.02] active:scale-95"
+                    >
+                      Xem ngay ➔
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
