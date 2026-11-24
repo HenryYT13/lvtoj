@@ -7,6 +7,7 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { appAlert, appConfirm } from '../components/AppDialog';
 import { applyIdeTheme } from '../constants/ideThemes';
 import { loadGoogleFont } from '../constants/googleFonts';
 
@@ -685,9 +686,9 @@ export default function ProblemDetailPage() {
                 if (!reason?.trim()) return;
                 try {
                   await api(`/problems/${problem.id}/report`, { method: 'POST', body: { reason: reason.trim() } });
-                  alert('Đã gửi báo lỗi tới Admin!');
+                  await appAlert('Đã gửi báo lỗi tới Admin!', 'Báo lỗi bài tập');
                 } catch (e) {
-                  alert(e?.message || 'Không thể gửi báo lỗi');
+                  await appAlert(e?.message || 'Không thể gửi báo lỗi', 'Lỗi');
                 }
               }}
             >
@@ -712,8 +713,8 @@ export default function ProblemDetailPage() {
             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
-            onClick={() => {
-              if (confirm(t('pdet_reset_confirm'))) {
+            onClick={async () => {
+              if (await appConfirm(t('pdet_reset_confirm'), 'Khôi phục code mẫu')) {
                 const tpl = (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename);
                 onCodeChange(tpl);
                 placeCursorInTemplate(tpl);

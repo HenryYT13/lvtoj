@@ -5,6 +5,7 @@ import { api, getApiBase } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime, toLocalDatetimeInput } from '../components/ui';
+import { appAlert, appConfirm } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
@@ -1793,7 +1794,7 @@ function AdminProblems() {
   }, []);
 
   const del = async (p) => {
-    if (!confirm(`Xóa bài ${p.code}? Thao tác này cũng xóa toàn bộ test case và bài nộp liên quan.`)) return;
+    if (!await appConfirm(`Xóa bài ${p.code}? Thao tác này cũng xóa toàn bộ test case và bài nộp liên quan.`, 'Xóa bài tập', { isDanger: true })) return;
     try {
       await api(`/problems/${p.id}`, { method: 'DELETE' });
       load();
@@ -1813,16 +1814,23 @@ function AdminProblems() {
             type="button"
             disabled={batchPartitioning}
             onClick={async () => {
-              if (!confirm('Hệ thống sẽ đọc lại đề bài của TẤT CẢ bài tập và phân test theo Subtask tương ứng. Bạn có chắc chắn muốn thực hiện?')) return;
+              const ok = await appConfirm(
+                'Hệ thống sẽ đọc lại đề bài của TẤT CẢ bài tập và phân test theo Subtask tương ứng. Bạn có chắc chắn muốn thực hiện?',
+                '🤖 Phân test Subtask tự động'
+              );
+              if (!ok) return;
               try {
                 setBatchPartitioning(true);
                 const res = await api('/problems/ai-partition-all-subtasks', { method: 'POST' });
                 if (res?.ok) {
-                  alert(`✅ Thành công! Đã cập nhật ${res.updated_problems}/${res.total_problems} bài tập (đã phân ${res.total_assigned_tests} test).`);
+                  await appAlert(
+                    `✅ Thành công! Đã cập nhật ${res.updated_problems}/${res.total_problems} bài tập (đã phân ${res.total_assigned_tests} test).`,
+                    'Hoàn thành phân test'
+                  );
                   load();
                 }
               } catch (e) {
-                alert('Lỗi: ' + (e.message || 'Không thể thực hiện'));
+                await appAlert('Lỗi: ' + (e.message || 'Không thể thực hiện'), 'Thất bại');
               } finally {
                 setBatchPartitioning(false);
               }
@@ -1921,10 +1929,10 @@ function AdminProblems() {
                     className="btn-secondary text-xs px-2.5 py-1 border-amber-500/40 text-amber-300 hover:bg-amber-950/40"
                     title="Chấm lại toàn bộ bài nộp của bài này"
                     onClick={async () => {
-                      if (!confirm(`Chấm lại toàn bộ bài nộp của [${p.code}]?`)) return;
+                      if (!await appConfirm(`Chấm lại toàn bộ bài nộp của [${p.code}]?`, 'Xác nhận Rejudge')) return;
                       try {
                         const r = await api(`/problems/${p.id}/rejudge`, { method: 'POST' });
-                        alert(`Đã bắt đầu chấm lại ${r.total} bài nộp của [${p.code}]!`);
+                        await appAlert(`Đã bắt đầu chấm lại ${r.total} bài nộp của [${p.code}]!`, 'Đang chấm lại');
                       } catch (e) {
                         setError(e);
                       }
@@ -2611,7 +2619,7 @@ function ProblemEditor() {
                       setMsg(`🤖 Đã đọc đề và phân ${res.assigned_tests} test vào ${res.subtasks?.length} subtask!`);
                     }
                   } catch (e) {
-                    alert('Lỗi: ' + (e.message || 'Không thể phân subtask'));
+                    await appAlert('Lỗi: ' + (e.message || 'Không thể phân subtask'), 'Lỗi phân subtask');
                   } finally {
                     setAiPartitioning(false);
                   }
@@ -2748,7 +2756,7 @@ function ProblemEditor() {
                     type="button"
                     className="btn-secondary text-xs px-2.5 py-1 border-amber-500/40 text-amber-300"
                     onClick={async () => {
-                      if (!confirm(`Khôi phục đề bài về phiên bản #${rev.id}?`)) return;
+                      if (!await appConfirm(`Khôi phục đề bài về phiên bản #${rev.id}?`, 'Xác nhận khôi phục')) return;
                       const updated = await api(`/problems/${id}/revisions/${rev.id}/restore`, { method: 'POST' });
                       setForm((f) => ({
                         ...f,
@@ -2801,7 +2809,7 @@ function AdminContests() {
   }, []);
 
   const del = async (c) => {
-    if (!confirm(`Xóa kỳ thi ${c.title}?`)) return;
+    if (!await appConfirm(`Xóa kỳ thi ${c.title}?`, 'Xóa kỳ thi', { isDanger: true })) return;
     try {
       await api(`/contests/${c.id}`, { method: 'DELETE' });
       load();
@@ -2988,7 +2996,7 @@ function ContestEditor() {
   };
 
   const removeProblem = async (pid) => {
-    if (!confirm('Xóa bài này khỏi kỳ thi?')) return;
+    if (!await appConfirm('Xóa bài này khỏi kỳ thi?', 'Xóa bài khỏi kỳ thi', { isDanger: true })) return;
     try {
       await api(`/contests/${id}/problems/${pid}`, { method: 'DELETE' });
       load();
@@ -3211,7 +3219,7 @@ function AdminExams() {
   }, []);
 
   const del = async (id, title) => {
-    if (!confirm(`Xóa bộ đề thi "${title}"?`)) return;
+    if (!await appConfirm(`Xóa bộ đề thi "${title}"?`, 'Xóa đề thi', { isDanger: true })) return;
     try {
       await api(`/exams/${id}`, { method: 'DELETE' });
       load();
@@ -4242,7 +4250,11 @@ function AdminUsers() {
                       ) : (
                         <button
                           className="btn-secondary text-xs px-2.5 py-1 border-rose-500/40 text-rose-300 hover:bg-rose-950/40 font-semibold"
-                          onClick={() => confirm(`Khóa (ban) tài khoản ${u.username}?`) && act(() => api(`/users/${u.id}/ban`, { method: 'POST' }))}
+                          onClick={async () => {
+                            if (await appConfirm(`Khóa (ban) tài khoản ${u.username}?`, 'Khóa tài khoản', { isDanger: true })) {
+                              act(() => api(`/users/${u.id}/ban`, { method: 'POST' }));
+                            }
+                          }}
                           title="Khóa tài khoản"
                         >
                           Khóa
@@ -4252,7 +4264,7 @@ function AdminUsers() {
                     <button
                       className="btn-secondary text-xs px-2.5 py-1"
                       onClick={async () => {
-                        if (!confirm(`Tạo mật khẩu ngẫu nhiên 32 ký tự mới cho ${u.username}?`)) return;
+                        if (!await appConfirm(`Tạo mật khẩu ngẫu nhiên 32 ký tự mới cho ${u.username}?`, 'Tạo mật khẩu ngẫu nhiên')) return;
                         setError(null);
                         try {
                           const res = await api(`/users/${u.id}/reset-password`, { method: 'POST' });
@@ -4269,7 +4281,11 @@ function AdminUsers() {
                     {u.id !== me.id && (
                       <button
                         className="btn-danger text-xs px-2.5 py-1"
-                        onClick={() => confirm(`Xóa người dùng ${u.username}?`) && act(() => api(`/users/${u.id}`, { method: 'DELETE' }))}
+                        onClick={async () => {
+                          if (await appConfirm(`Xóa người dùng ${u.username}? Thao tác này không thể hoàn tác!`, 'Xóa người dùng', { isDanger: true })) {
+                            act(() => api(`/users/${u.id}`, { method: 'DELETE' }));
+                          }
+                        }}
                       >
                         Xóa
                       </button>
@@ -4400,7 +4416,7 @@ function AdminSubmissions() {
           <button
             className="btn-danger text-xs px-2.5 py-1"
             onClick={async () => {
-              if (!confirm('Bạn có chắc chắn muốn XOÁ TẤT CẢ bài nộp trong hệ thống? Hành động này không thể hoàn tác!')) return;
+              if (!await appConfirm('Bạn có chắc chắn muốn XOÁ TẤT CẢ bài nộp trong hệ thống? Hành động này không thể hoàn tác!', 'Xóa tất cả bài nộp', { isDanger: true })) return;
               await api('/submissions', { method: 'DELETE' });
               setSubs([]);
             }}
@@ -4491,7 +4507,7 @@ function AdminSubmissions() {
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!confirm(`Xoá bài nộp #${s.id}?`)) return;
+                      if (!await appConfirm(`Xoá bài nộp #${s.id}?`, 'Xóa bài nộp', { isDanger: true })) return;
                       await api(`/submissions/${s.id}`, { method: 'DELETE' });
                       setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
                     }}
@@ -4553,7 +4569,7 @@ function AdminComments() {
   };
 
   const remove = async (cid) => {
-    if (!confirm('Từ chối và xoá bình luận này?')) return;
+    if (!await appConfirm('Từ chối và xoá bình luận này?', 'Xóa bình luận', { isDanger: true })) return;
     setBusyId(cid);
     try {
       await api(`/comments/${cid}`, { method: 'DELETE' });
@@ -4782,7 +4798,7 @@ function AdminBackup() {
   const restoreBackup = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!confirm(`CẢNH BÁO: Khôi phục từ "${file.name}" sẽ ghi đè toàn bộ SQLite và PocketBase hiện tại. Tiếp tục?`)) {
+    if (!await appConfirm(`CẢNH BÁO: Khôi phục từ "${file.name}" sẽ ghi đè toàn bộ SQLite và PocketBase hiện tại. Tiếp tục?`, 'Cảnh báo khôi phục DB', { isDanger: true })) {
       e.target.value = '';
       return;
     }

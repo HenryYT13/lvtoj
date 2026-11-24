@@ -4,6 +4,7 @@ import { api, getApiBase, getToken } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime, toLocalDatetimeInput } from '../components/ui';
+import { appAlert, appConfirm } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 
 export default function ContestDetailPage() {
@@ -212,7 +213,7 @@ export default function ContestDetailPage() {
 
   // Remove Password (Make Open Contest)
   const removePassword = async () => {
-    if (!confirm('Bạn có chắc muốn bỏ mật khẩu? Kỳ thi sẽ trở thành tự do cho mọi thí sinh.')) return;
+    if (!await appConfirm('Bạn có chắc muốn bỏ mật khẩu? Kỳ thi sẽ trở thành tự do cho mọi thí sinh.', 'Bỏ mật khẩu kỳ thi')) return;
     setEditBusy(true);
     setEditMsg('');
     setError(null);
@@ -254,7 +255,7 @@ export default function ContestDetailPage() {
 
   // Remove problem from contest
   const removeProblem = async (pid) => {
-    if (!confirm('Xóa bài này khỏi kỳ thi?')) return;
+    if (!await appConfirm('Xóa bài này khỏi kỳ thi?', 'Xóa bài khỏi kỳ thi', { isDanger: true })) return;
     setEditBusy(true);
     setError(null);
     try {
@@ -271,7 +272,7 @@ export default function ContestDetailPage() {
 
   // Delete contest entirely
   const deleteContest = async () => {
-    if (!confirm(`Xóa toàn bộ kỳ thi "${contest.title}"? Thao tác này không thể hoàn tác.`)) return;
+    if (!await appConfirm(`Xóa toàn bộ kỳ thi "${contest.title}"? Thao tác này không thể hoàn tác.`, 'Xóa kỳ thi', { isDanger: true })) return;
     try {
       await api(`/contests/${id}`, { method: 'DELETE' });
       nav('/contests');
@@ -382,10 +383,10 @@ export default function ContestDetailPage() {
                   type="button"
                   className="text-xs px-3 py-1.5 rounded-md font-semibold bg-amber-950/50 text-amber-300 border border-amber-500/40 hover:bg-amber-900/40 transition"
                   onClick={async () => {
-                    if (!confirm(`Chấm lại toàn bộ bài nộp trong kỳ thi "${contest.title}"?`)) return;
+                    if (!await appConfirm(`Chấm lại toàn bộ bài nộp trong kỳ thi "${contest.title}"?`, 'Xác nhận Rejudge')) return;
                     try {
                       const r = await api(`/contests/${id}/rejudge`, { method: 'POST' });
-                      alert(`Đã bắt đầu chấm lại ${r.total} bài nộp trong kỳ thi!`);
+                      await appAlert(`Đã bắt đầu chấm lại ${r.total} bài nộp trong kỳ thi!`, 'Đang chấm lại');
                     } catch (e) {
                       setError(e);
                     }

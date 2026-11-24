@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { ErrorBox, Spinner } from './ui';
+import { appAlert, appConfirm } from './AppDialog';
 
 export default function CommentsSection({ problemId }) {
   const { user } = useAuth();
@@ -64,17 +65,17 @@ export default function CommentsSection({ problemId }) {
       const updated = await api(`/comments/${commentId}/approve`, { method: 'POST' });
       setComments((prev) => prev.map((c) => (c.id === commentId ? updated : c)));
     } catch (err) {
-      alert(err.message || 'Không thể duyệt bình luận');
+      await appAlert(err.message || 'Không thể duyệt bình luận', 'Lỗi duyệt');
     }
   };
 
   const handleDelete = async (commentId) => {
-    if (!window.confirm(t('cmt_delete_confirm'))) return;
+    if (!await appConfirm(t('cmt_delete_confirm'), 'Xóa bình luận', { isDanger: true })) return;
     try {
       await api(`/comments/${commentId}`, { method: 'DELETE' });
       setComments((prev) => prev.filter((c) => c.id !== commentId));
     } catch (err) {
-      alert(err.message || 'Không thể xóa bình luận');
+      await appAlert(err.message || 'Không thể xóa bình luận', 'Lỗi xóa');
     }
   };
 
