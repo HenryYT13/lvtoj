@@ -3415,8 +3415,8 @@ function AdminExams() {
       </div>
 
       {contestModalExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+          <div className="relative w-full max-w-lg rounded-2xl border border-amber-500/40 bg-slate-900/95 p-6 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(245,158,11,0.3)] space-y-4 animate-modal-bounce">
             <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">

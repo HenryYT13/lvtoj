@@ -64,18 +64,30 @@ export function AppDialogProvider({ children }) {
     };
   }, []);
 
+  const isErr = modal?.type === 'error' || modal?.isDanger || modal?.message?.toLowerCase().includes('lỗi');
+  const isSucc = modal?.message?.includes('✅') || modal?.title?.toLowerCase().includes('thành công');
+  const isWarn = modal?.type === 'confirm' || modal?.isDanger;
+
+  const glowCls = isErr
+    ? 'border-rose-500/50 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(244,63,94,0.35)]'
+    : isSucc
+    ? 'border-emerald-500/50 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(16,185,129,0.35)]'
+    : isWarn
+    ? 'border-amber-500/50 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(245,158,11,0.3)]'
+    : 'border-indigo-500/40 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(99,102,241,0.25)]';
+
   return (
     <>
       {children}
       {modal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-start gap-3">
-              <span className="text-2xl mt-0.5 select-none">
-                {modal.isDanger ? '⚠️' : modal.type === 'confirm' ? '❓' : modal.message?.includes('✅') ? '✅' : modal.message?.includes('Lỗi') ? '❌' : 'ℹ️'}
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+          <div className={`relative w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 space-y-4 animate-modal-bounce ${glowCls}`}>
+            <div className="flex items-start gap-3.5">
+              <span className="text-3xl select-none animate-icon-pop flex-shrink-0">
+                {modal.isDanger ? '⚠️' : modal.type === 'confirm' ? '❓' : isSucc ? '✅' : isErr ? '❌' : 'ℹ️'}
               </span>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 tracking-tight">
                   {modal.title}
                 </h3>
                 <div className="mt-2 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
@@ -85,19 +97,20 @@ export function AppDialogProvider({ children }) {
               <button
                 type="button"
                 onClick={() => modal.resolve(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition -mr-1 -mt-1"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all duration-150 active:scale-90 -mr-1 -mt-1"
+                title="Đóng"
               >
                 ✕
               </button>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800/80">
               {modal.type === 'confirm' && (
                 <button
                   type="button"
                   autoFocus
                   onClick={() => modal.resolve(false)}
-                  className="btn-secondary text-xs px-3.5 py-1.5"
+                  className="btn-secondary text-xs px-3.5 py-1.5 transition-all duration-150 hover:scale-[1.02] active:scale-95"
                 >
                   {modal.cancelText}
                 </button>
@@ -106,7 +119,7 @@ export function AppDialogProvider({ children }) {
                 type="button"
                 autoFocus={modal.type !== 'confirm'}
                 onClick={() => modal.resolve(true)}
-                className={`text-xs px-4 py-1.5 font-semibold ${
+                className={`text-xs px-4 py-1.5 font-semibold transition-all duration-150 hover:scale-[1.02] active:scale-95 ${
                   modal.isDanger ? 'btn-danger' : 'btn-primary'
                 }`}
               >
