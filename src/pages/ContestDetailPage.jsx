@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, getApiBase, getToken } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
-import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import { ErrorBox, Markdown, Spinner, VerdictBadge, fmtTime, toLocalDatetimeInput } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
 
 export default function ContestDetailPage() {
@@ -58,8 +58,8 @@ export default function ContestDetailPage() {
           code: c.code,
           title: c.title,
           description: c.description || '',
-          start_time: c.start_time.slice(0, 16),
-          end_time: c.end_time.slice(0, 16),
+          start_time: toLocalDatetimeInput(c.start_time),
+          end_time: toLocalDatetimeInput(c.end_time),
           password: '',
           is_public: c.is_public,
         });

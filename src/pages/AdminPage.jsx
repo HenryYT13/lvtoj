@@ -4,7 +4,7 @@ import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-rout
 import { api, getApiBase } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
-import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime, toLocalDatetimeInput } from '../components/ui';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
@@ -2899,8 +2899,8 @@ function ContestEditor() {
     code: '',
     title: '',
     description: '',
-    start_time: new Date().toISOString().slice(0, 16),
-    end_time: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+    start_time: toLocalDatetimeInput(new Date().toISOString()),
+    end_time: toLocalDatetimeInput(new Date(Date.now() + 86400000).toISOString()),
     password: '',
     is_public: true,
     publish_at: null,
@@ -2924,8 +2924,8 @@ function ContestEditor() {
           code: c.code,
           title: c.title,
           description: c.description,
-          start_time: c.start_time.slice(0, 16),
-          end_time: c.end_time.slice(0, 16),
+          start_time: toLocalDatetimeInput(c.start_time),
+          end_time: toLocalDatetimeInput(c.end_time),
           password: '',
           is_public: c.is_public,
           allowed_role: c.allowed_role || '',
@@ -3220,6 +3220,17 @@ function AdminExams() {
     }
   };
 
+  const [contestModalExam, setContestModalExam] = useState(null);
+  const [contestForm, setContestForm] = useState({
+    duration_minutes: 180,
+    password: '',
+    start_now: true,
+    start_time: '',
+  });
+  const [contestBusy, setContestBusy] = useState(false);
+  const [contestSuccess, setContestSuccess] = useState(null);
+  const [contestError, setContestError] = useState(null);
+
   const filtered = exams?.filter((x) => {
     const s = search.toLowerCase();
     return (
@@ -3360,15 +3371,16 @@ function AdminExams() {
                   <button
                     type="button"
                     className="btn-secondary text-xs px-2 py-0.5 border-amber-500/40 text-amber-300"
-                    onClick={async () => {
-                      const mins = prompt(`Chuyển đề "${ex.title}" thành Kỳ thi. Nhập thời lượng (phút):`, '180');
-                      if (!mins) return;
-                      const pwd = prompt('Mật khẩu kỳ thi (để trống nếu công khai):', '') || '';
-                      const c = await api(`/exams/${ex.id}/to-contest`, {
-                        method: 'POST',
-                        body: { duration_minutes: Number(mins) || 180, password: pwd },
+                    onClick={() => {
+                      setContestModalExam(ex);
+                      setContestForm({
+                        duration_minutes: 180,
+                        password: '',
+                        start_now: true,
+                        start_time: toLocalDatetimeInput(new Date().toISOString()),
                       });
-                      alert(`✅ Đã tạo kỳ thi "${c.title}" (ID #${c.id})!`);
+                      setContestSuccess(null);
+                      setContestError(null);
                     }}
                   >
                     🏆 Tạo Kỳ thi
@@ -3394,6 +3406,172 @@ function AdminExams() {
         </table>
       </div>
 
+      {contestModalExam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="relative w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                  <span>🏆 Tạo Kỳ thi từ Đề thi</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Đề: <span className="font-semibold text-sky-400">{contestModalExam.title}</span> ({contestModalExam.code})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setContestModalExam(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            {contestError && <ErrorBox error={contestError} />}
+
+            {contestSuccess ? (
+              <div className="space-y-4 py-2">
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-4 text-emerald-300 text-sm space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <span>✅ Tạo Kỳ thi thành công!</span>
+                  </div>
+                  <div className="text-xs text-emerald-400/90">
+                    Kỳ thi: <strong>{contestSuccess.title}</strong> (Mã: {contestSuccess.code})
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Link
+                    to={`/contests/${contestSuccess.id}`}
+                    className="btn-primary text-xs px-3 py-1.5"
+                  >
+                    🚀 Vào xem Kỳ thi
+                  </Link>
+                  <Link
+                    to={`/admin/contests/${contestSuccess.id}`}
+                    className="btn-secondary text-xs px-3 py-1.5"
+                  >
+                    ⚙️ Quản lý trong Admin
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setContestModalExam(null)}
+                    className="btn-secondary text-xs px-3 py-1.5"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setContestBusy(true);
+                  setContestError(null);
+                  try {
+                    let st = null;
+                    if (!contestForm.start_now && contestForm.start_time) {
+                      st = new Date(contestForm.start_time).toISOString();
+                    }
+                    const res = await api(`/exams/${contestModalExam.id}/to-contest`, {
+                      method: 'POST',
+                      body: {
+                        duration_minutes: Number(contestForm.duration_minutes) || 180,
+                        password: contestForm.password.trim(),
+                        start_time: st,
+                      },
+                    });
+                    setContestSuccess(res);
+                  } catch (err) {
+                    setContestError(err);
+                  } finally {
+                    setContestBusy(false);
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Thời lượng làm bài (phút):
+                  </label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="1440"
+                    className="input w-full font-mono text-sm"
+                    value={contestForm.duration_minutes}
+                    onChange={(e) => setContestForm({ ...contestForm, duration_minutes: e.target.value })}
+                    required
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">
+                    Mặc định 180 phút (3 tiếng).
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Mật khẩu kỳ thi:
+                  </label>
+                  <input
+                    type="text"
+                    className="input w-full font-mono text-sm"
+                    placeholder="Để trống nếu kỳ thi tự do / công khai"
+                    value={contestForm.password}
+                    onChange={(e) => setContestForm({ ...contestForm, password: e.target.value })}
+                  />
+                  <span className="text-[11px] text-slate-400 mt-1 block">
+                    Nếu đặt mật khẩu, thí sinh cần nhập đúng mật khẩu để mở đề và nộp bài.
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-2.5">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={contestForm.start_now}
+                      onChange={(e) => setContestForm({ ...contestForm, start_now: e.target.checked })}
+                      className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+                    />
+                    <span>Bắt đầu kỳ thi ngay bây giờ</span>
+                  </label>
+
+                  {!contestForm.start_now && (
+                    <div className="pt-2 border-t border-slate-800/80">
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Thời gian bắt đầu cụ thể:
+                      </label>
+                      <input
+                        type="datetime-local"
+                        className="input text-xs w-full font-mono"
+                        value={contestForm.start_time}
+                        onChange={(e) => setContestForm({ ...contestForm, start_time: e.target.value })}
+                        required={!contestForm.start_now}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setContestModalExam(null)}
+                    disabled={contestBusy}
+                    className="btn-secondary text-xs px-3 py-1.5"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={contestBusy}
+                    className="btn-primary text-xs px-4 py-1.5 font-semibold flex items-center gap-1.5"
+                  >
+                    <span>{contestBusy ? '⏳ Đang tạo...' : '🚀 Tạo Kỳ thi ngay'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

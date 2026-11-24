@@ -117,8 +117,24 @@ export const Spinner = ({ className = '' }) => (
 export const ErrorBox = ({ error }) => error ? <div className="rounded-md border border-rose-800 bg-rose-950/50 px-3 py-2 text-sm text-rose-300">{String(error.message || error)}</div> : null;
 
 export const fmtTime = (iso) => {
-  const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
+  if (!iso) return '';
+  const str = String(iso);
+  const d = new Date(str.endsWith('Z') || str.includes('+') ? str : str + 'Z');
   return d.toLocaleString('vi-VN', { hour12: false });
+};
+
+export const toLocalDatetimeInput = (iso) => {
+  if (!iso) return '';
+  const str = String(iso);
+  const d = new Date(str.endsWith('Z') || str.includes('+') ? str : str + 'Z');
+  if (isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  const year = d.getFullYear();
+  const month = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const hours = pad(d.getHours());
+  const mins = pad(d.getMinutes());
+  return `${year}-${month}-${day}T${hours}:${mins}`;
 };
 export const LANG_LABEL = {
   cpp14: 'C++14',
