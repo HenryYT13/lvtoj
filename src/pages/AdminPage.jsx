@@ -289,8 +289,8 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="card w-full max-w-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+      <div className="card w-full max-w-2xl border border-emerald-500/40 bg-slate-900/95 p-6 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(16,185,129,0.25)] rounded-2xl space-y-4 max-h-[90vh] overflow-y-auto animate-modal-bounce">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
@@ -566,8 +566,8 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="card w-full max-w-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+      <div className="card w-full max-w-3xl border border-emerald-500/40 bg-slate-900/95 p-6 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(16,185,129,0.25)] rounded-2xl space-y-4 max-h-[92vh] flex flex-col animate-modal-bounce">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
@@ -1254,9 +1254,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const totalProblemCount = exams.reduce((sum, e) => sum + (e.problems?.length || 0), 0);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 animate-modal-backdrop overflow-y-auto">
       <div
-        className={`card w-full max-w-5xl border border-slate-700 bg-slate-900 p-4 sm:p-5 shadow-2xl space-y-3 flex flex-col overflow-hidden ${
+        className={`card w-full max-w-5xl border border-indigo-500/40 bg-slate-900/95 p-4 sm:p-5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(99,102,241,0.25)] rounded-2xl space-y-3 flex flex-col overflow-hidden animate-modal-bounce ${
           exams.length > 0 ? 'h-[92vh] max-h-[94vh]' : 'max-h-[90vh]'
         }`}
       >
@@ -4301,8 +4301,8 @@ function AdminUsers() {
 
       {resetPwdInfo &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-            <div className="card w-full max-w-md border border-emerald-500/40 bg-slate-900 p-5 shadow-2xl space-y-4 animate-scale-in">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+            <div className="card w-full max-w-md border border-emerald-500/40 bg-slate-900/95 p-5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(16,185,129,0.3)] space-y-4 rounded-2xl animate-modal-bounce">
               <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-2.5">
                 <div>
                   <h3 className="text-base font-bold text-slate-100">🔑 Mật khẩu tạm thời (32 ký tự)</h3>

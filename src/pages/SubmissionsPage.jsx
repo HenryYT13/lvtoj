@@ -457,11 +457,11 @@ export default function SubmissionsPage() {
       {/* Compare 2 Submissions Modal */}
       {compareData && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop"
           onClick={() => setCompareData(null)}
         >
           <div
-            className="card w-full max-w-6xl max-h-[90vh] flex flex-col border border-slate-700 bg-slate-900 rounded-xl overflow-hidden"
+            className="card w-full max-w-6xl max-h-[90vh] flex flex-col border border-indigo-500/30 bg-slate-900 rounded-2xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(99,102,241,0.25)] animate-modal-bounce"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-slate-950/80">

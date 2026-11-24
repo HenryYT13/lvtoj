@@ -173,10 +173,10 @@ export default function ContestsPage() {
 
       {/* Password Unlock Modal */}
       {unlockTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
           <form
             onSubmit={submitUnlock}
-            className="card w-full max-w-md border border-slate-700 bg-slate-900 p-6 space-y-4 shadow-xl"
+            className="card w-full max-w-md border border-amber-500/40 bg-slate-900/95 p-6 space-y-4 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(245,158,11,0.25)] rounded-2xl animate-modal-bounce"
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-slate-100 flex items-center gap-2">

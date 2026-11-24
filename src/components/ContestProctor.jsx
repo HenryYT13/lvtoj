@@ -235,9 +235,9 @@ export default function ContestProctor() {
   return (
     <>
       {needsFullscreen && activeContest && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4">
-          <div className="max-w-md w-full rounded-2xl border border-amber-500/40 bg-slate-900 p-6 text-center shadow-2xl space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-2xl">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+          <div className="max-w-md w-full rounded-2xl border border-amber-500/40 bg-slate-900/95 p-6 text-center shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(245,158,11,0.25)] space-y-4 animate-modal-bounce">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-2xl animate-icon-pop">
               🔒
             </div>
             <h2 className="text-lg font-bold text-white">Chế độ thi toàn màn hình</h2>
@@ -266,9 +266,9 @@ export default function ContestProctor() {
       )}
 
       {kickedMessage && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
-          <div className="max-w-md w-full rounded-2xl border border-rose-500/50 bg-slate-900 p-6 text-center shadow-2xl space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-2xl">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+          <div className="max-w-md w-full rounded-2xl border border-rose-500/50 bg-slate-900/95 p-6 text-center shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(244,63,94,0.3)] space-y-4 animate-modal-bounce">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-2xl animate-icon-pop">
               🚨
             </div>
             <h2 className="text-lg font-bold text-rose-300">Đã thoát khỏi kỳ thi</h2>

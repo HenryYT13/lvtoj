@@ -768,7 +768,13 @@ export default function ProblemDetailPage() {
                 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
                   runJudgeRef.current?.('sample');
                 });
+                editor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyCode.Enter, () => {
+                  runJudgeRef.current?.('sample');
+                });
                 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {
+                  runJudgeRef.current?.('submit');
+                });
+                editor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {
                   runJudgeRef.current?.('submit');
                 });
               }
@@ -876,8 +882,8 @@ export default function ProblemDetailPage() {
 
     {/* ================= Modals from Meatball Menu ================= */}
     {activeModal && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-150">
-        <div className="relative w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+        <div className="relative w-full max-w-lg rounded-2xl border border-indigo-500/40 bg-slate-900/95 p-5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(99,102,241,0.25)] animate-modal-bounce">
           {/* Modal Header */}
           <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">

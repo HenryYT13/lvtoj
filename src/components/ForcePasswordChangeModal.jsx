@@ -41,10 +41,10 @@ export default function ForcePasswordChangeModal() {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
       <form
         onSubmit={submit}
-        className="card w-full max-w-md border border-amber-500/40 bg-slate-900 p-6 shadow-2xl space-y-4 animate-scale-in"
+        className="card w-full max-w-md border border-amber-500/40 bg-slate-900/95 p-6 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_35px_-5px_rgba(245,158,11,0.3)] space-y-4 rounded-2xl animate-modal-bounce"
       >
         <div className="border-b border-slate-800 pb-3">
           <h3 className="text-base font-bold text-amber-300 flex items-center gap-2">

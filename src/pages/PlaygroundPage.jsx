@@ -102,7 +102,14 @@ export default function PlaygroundPage() {
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
 
+  const editorRef = useRef(null);
   const runRef = useRef(null);
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const stdinRef = useRef(stdin);
+  stdinRef.current = stdin;
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => {
     api('/playground/languages')
@@ -143,16 +150,18 @@ export default function PlaygroundPage() {
   }, []);
 
   const handleRun = useCallback(async () => {
-    if (running || !code.trim()) return;
+    if (running) return;
+    const currentCode = (editorRef.current ? editorRef.current.getValue() : codeRef.current) || '';
+    if (!currentCode.trim()) return;
     setRunning(true);
     setError(null);
     try {
       const res = await api('/playground/run', {
         method: 'POST',
         body: {
-          language: lang,
-          source_code: code,
-          stdin,
+          language: langRef.current,
+          source_code: currentCode,
+          stdin: stdinRef.current,
           time_limit_ms: 2000,
           memory_limit_mb: 256,
         },
@@ -178,7 +187,7 @@ export default function PlaygroundPage() {
     } finally {
       setRunning(false);
     }
-  }, [running, code, lang, stdin, t, showToast]);
+  }, [running, t, showToast]);
 
   useEffect(() => {
     runRef.current = handleRun;
@@ -186,13 +195,14 @@ export default function PlaygroundPage() {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.keyCode === 13)) {
         e.preventDefault();
+        e.stopPropagation();
         runRef.current?.();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
   if (authLoading) return <div className="p-10 text-center"><Spinner /></div>;
@@ -327,9 +337,16 @@ export default function PlaygroundPage() {
             value={code}
             onChange={onCodeChange}
             onMount={(editor, monaco) => {
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-                runRef.current?.();
-              });
+              editorRef.current = editor;
+              if (monaco) {
+                // Support both Cmd+Enter (Mac) and Ctrl+Enter (Win/Linux)
+                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+                  runRef.current?.();
+                });
+                editor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyCode.Enter, () => {
+                  runRef.current?.();
+                });
+              }
             }}
             options={{
               fontSize,
