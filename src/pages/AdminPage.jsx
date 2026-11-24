@@ -4656,6 +4656,22 @@ function AdminNotifications() {
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState(null);
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [loadingBroadcasts, setLoadingBroadcasts] = useState(false);
+
+  const loadBroadcasts = async () => {
+    setLoadingBroadcasts(true);
+    try {
+      const res = await api('/notifications/admin/broadcasts');
+      setBroadcasts(res?.items || []);
+    } catch {} finally {
+      setLoadingBroadcasts(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBroadcasts();
+  }, []);
 
   const sendBroadcast = async (e) => {
     e.preventDefault();
@@ -4677,8 +4693,28 @@ function AdminNotifications() {
       setTitle('');
       setMessage('');
       setLink('');
+      loadBroadcasts();
     } catch (err) {
       setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteBroadcast = async (b) => {
+    const ok = await appConfirm(
+      `Bạn có chắc chắn muốn xóa thông báo "${b.title}" khỏi hệ thống của TẤT CẢ (${b.recipient_count}) người nhận?`,
+      'Xóa thông báo',
+      { isDanger: true }
+    );
+    if (!ok) return;
+    try {
+      setBusy(true);
+      const res = await api(`/notifications/admin/broadcast/${b.sample_id}`, { method: 'DELETE' });
+      setStatusMsg(`✅ Đã xóa thông báo "${b.title}" (${res?.deleted_count || 0} bản ghi)!`);
+      loadBroadcasts();
+    } catch (e) {
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -4695,6 +4731,7 @@ function AdminNotifications() {
       setBusy(true);
       const res = await api('/notifications/admin/clear-all', { method: 'DELETE' });
       setStatusMsg(`✅ Đã xoá toàn bộ ${res?.deleted_count || 0} thông báo của tất cả thành viên (đồng bộ SQLite & PocketBase)!`);
+      loadBroadcasts();
     } catch (e) {
       setError(e);
     } finally {
@@ -4787,6 +4824,62 @@ function AdminNotifications() {
           </button>
         </div>
       </form>
+
+      {/* Broadcast History Table */}
+      <div className="space-y-3 pt-4 border-t border-slate-800">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+            <span>📋</span> Lịch sử thông báo đã phát ({broadcasts.length})
+          </h3>
+          <button
+            type="button"
+            onClick={loadBroadcasts}
+            className="text-xs text-sky-400 hover:text-sky-300"
+          >
+            Làm mới
+          </button>
+        </div>
+
+        {broadcasts.length === 0 ? (
+          <div className="card p-6 text-center text-xs text-slate-500">
+            {loadingBroadcasts ? 'Đang tải...' : 'Chưa có thông báo nào trong hệ thống.'}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {broadcasts.map((b) => (
+              <div
+                key={b.sample_id}
+                className="card p-4 flex items-start justify-between gap-4 border border-slate-800 bg-slate-900/60 hover:border-slate-700 transition"
+              >
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-slate-100">{b.title}</span>
+                    <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300 font-semibold">
+                      {b.recipient_count} người nhận
+                    </span>
+                    <span className="text-[11px] text-slate-500">{fmtTime(b.created_at)}</span>
+                  </div>
+                  {b.message && (
+                    <p className="text-xs text-slate-300 line-clamp-3 whitespace-pre-wrap leading-relaxed">{b.message}</p>
+                  )}
+                  {b.link && (
+                    <p className="text-[11px] text-sky-400 font-mono">Link: {b.link}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleDeleteBroadcast(b)}
+                  className="btn-danger text-xs px-3 py-1.5 shrink-0 flex items-center gap-1.5"
+                  title="Xóa thông báo này cho tất cả người nhận"
+                >
+                  <span>🗑</span> Xóa
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -326,10 +326,10 @@ export default function NotificationBell() {
                   <button
                     type="button"
                     onClick={(e) => deleteNotif(e, n.id)}
-                    className="opacity-0 group-hover:opacity-100 hover:text-rose-400 p-1 text-xs text-slate-500 transition shrink-0 rounded hover:bg-slate-700/50"
+                    className="p-1 text-xs text-slate-500 hover:text-rose-400 transition shrink-0 rounded hover:bg-rose-500/10"
                     title="Xóa thông báo này"
                   >
-                    ✕
+                    🗑
                   </button>
                 </div>
               ))
@@ -376,9 +376,21 @@ export default function NotificationBell() {
               </div>
 
               <div className="flex items-center justify-between pt-3 border-t border-slate-800/80">
-                <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                  <span>🔔</span> Lưu trong chuông thông báo
-                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const id = blockingNotif.id;
+                    dismissBlockingNotif(false);
+                    try {
+                      await api(`/notifications/${id}`, { method: 'DELETE' });
+                      setItems((prev) => prev.filter((x) => x.id !== id));
+                    } catch {}
+                  }}
+                  className="text-xs text-rose-400 hover:text-rose-300 transition flex items-center gap-1 px-2 py-1 rounded hover:bg-rose-500/10"
+                  title="Xóa thông báo này"
+                >
+                  <span>🗑</span> Xóa thông báo này
+                </button>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
