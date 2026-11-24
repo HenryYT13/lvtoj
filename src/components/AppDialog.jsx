@@ -1,70 +1,100 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 let dialogHandler = null;
-const nativeAlert = typeof window !== 'undefined' ? window.alert.bind(window) : () => {};
-const nativeConfirm = typeof window !== 'undefined' ? window.confirm.bind(window) : () => false;
+const pendingQueue = [];
 
 export const setDialogHandler = (fn) => {
   dialogHandler = fn;
+  if (fn && pendingQueue.length > 0) {
+    const next = pendingQueue.shift();
+    fn(next.req).then(next.resolve, next.reject);
+  }
+};
+
+const dispatchDialog = (req) => {
+  if (dialogHandler) {
+    return dialogHandler(req);
+  }
+  return new Promise((resolve, reject) => {
+    pendingQueue.push({ req, resolve, reject });
+  });
 };
 
 export const appAlert = (message, title = 'Thông báo', options = {}) => {
-  if (dialogHandler) {
-    return dialogHandler({
-      message: String(message ?? ''),
-      title: title || 'Thông báo',
-      type: 'alert',
-      ...options,
-    });
-  }
-  return Promise.resolve(nativeAlert(message));
+  return dispatchDialog({
+    message: String(message ?? ''),
+    title: title || 'Thông báo',
+    type: 'alert',
+    ...options,
+  });
 };
 
 export const appConfirm = (message, title = 'Xác nhận', options = {}) => {
-  if (dialogHandler) {
-    return dialogHandler({
-      message: String(message ?? ''),
-      title: title || 'Xác nhận',
-      type: 'confirm',
-      ...options,
-    });
-  }
-  return Promise.resolve(nativeConfirm(message));
+  return dispatchDialog({
+    message: String(message ?? ''),
+    title: title || 'Xác nhận',
+    type: 'confirm',
+    ...options,
+  });
 };
+
+export const appPrompt = (message, defaultValue = '', title = 'Nhập dữ liệu', options = {}) => {
+  return dispatchDialog({
+    message: String(message ?? ''),
+    defaultValue: String(defaultValue ?? ''),
+    title: title || 'Nhập dữ liệu',
+    type: 'prompt',
+    ...options,
+  });
+};
+
+// Polyfill window.alert at module load time so native browser popup NEVER shows up
+if (typeof window !== 'undefined') {
+  window.alert = (msg) => {
+    appAlert(String(msg ?? ''));
+  };
+}
 
 export function AppDialogProvider({ children }) {
   const [modal, setModal] = useState(null);
+  const [promptVal, setPromptVal] = useState('');
+  const inputRef = useRef(null);
 
   useEffect(() => {
-    // Register dialog handler
-    setDialogHandler(({ message, title, type, confirmText, cancelText, isDanger }) => {
+    setDialogHandler(({ message, title, type, confirmText, cancelText, defaultValue, isDanger }) => {
       return new Promise((resolve) => {
+        setPromptVal(defaultValue || '');
         setModal({
           message,
-          title: title || (type === 'confirm' ? 'Xác nhận' : 'Thông báo'),
+          title: title || (type === 'confirm' ? 'Xác nhận' : type === 'prompt' ? 'Nhập thông tin' : 'Thông báo'),
           type: type || 'alert',
-          confirmText: confirmText || (type === 'confirm' ? 'Xác nhận' : 'Đã hiểu'),
+          confirmText: confirmText || (type === 'confirm' ? 'Xác nhận' : type === 'prompt' ? 'Đồng ý' : 'Đã hiểu'),
           cancelText: cancelText || 'Hủy',
           isDanger: Boolean(isDanger),
           resolve: (val) => {
             setModal(null);
             resolve(val);
+            // Process next queued dialog if any
+            if (pendingQueue.length > 0 && dialogHandler) {
+              const next = pendingQueue.shift();
+              dialogHandler(next.req).then(next.resolve, next.reject);
+            }
           },
         });
       });
     });
 
-    // Also polyfill window.alert to route to in-app modal so no browser popup appears
-    const originalAlert = window.alert;
-    window.alert = (msg) => {
-      appAlert(String(msg ?? ''));
-    };
-
     return () => {
-      setDialogHandler(null);
-      window.alert = originalAlert;
+      // Do not clear dialogHandler on fast refresh / unmount to avoid dropping pending popups
     };
   }, []);
+
+  useEffect(() => {
+    if (modal?.type === 'prompt' && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [modal]);
 
   const isErr = modal?.type === 'error' || modal?.isDanger || modal?.message?.toLowerCase().includes('lỗi');
   const isSucc = modal?.message?.includes('✅') || modal?.title?.toLowerCase().includes('thành công');
@@ -82,11 +112,18 @@ export function AppDialogProvider({ children }) {
     <>
       {children}
       {modal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              modal.resolve(modal.type === 'prompt' ? null : false);
+            }
+          }}
+        >
           <div className={`relative w-full max-w-md rounded-2xl border bg-slate-900/95 p-6 space-y-4 animate-modal-bounce ${glowCls}`}>
             <div className="flex items-start gap-3.5">
               <span className="text-3xl select-none animate-icon-pop flex-shrink-0">
-                {modal.isDanger ? '⚠️' : modal.type === 'confirm' ? '❓' : isSucc ? '✅' : isErr ? '❌' : 'ℹ️'}
+                {modal.isDanger ? '⚠️' : modal.type === 'confirm' ? '❓' : modal.type === 'prompt' ? '✏️' : isSucc ? '✅' : isErr ? '❌' : 'ℹ️'}
               </span>
               <div className="flex-1 min-w-0">
                 <h3 className="text-base font-bold text-slate-100 flex items-center gap-2 tracking-tight">
@@ -98,7 +135,7 @@ export function AppDialogProvider({ children }) {
               </div>
               <button
                 type="button"
-                onClick={() => modal.resolve(false)}
+                onClick={() => modal.resolve(modal.type === 'prompt' ? null : false)}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all duration-150 active:scale-90 -mr-1 -mt-1"
                 title="Đóng"
               >
@@ -106,12 +143,29 @@ export function AppDialogProvider({ children }) {
               </button>
             </div>
 
+            {modal.type === 'prompt' && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  modal.resolve(promptVal);
+                }}
+                className="space-y-3"
+              >
+                <input
+                  ref={inputRef}
+                  type="text"
+                  className="input w-full text-xs font-mono"
+                  value={promptVal}
+                  onChange={(e) => setPromptVal(e.target.value)}
+                />
+              </form>
+            )}
+
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800/80">
-              {modal.type === 'confirm' && (
+              {(modal.type === 'confirm' || modal.type === 'prompt') && (
                 <button
                   type="button"
-                  autoFocus
-                  onClick={() => modal.resolve(false)}
+                  onClick={() => modal.resolve(modal.type === 'prompt' ? null : false)}
                   className="btn-secondary text-xs px-3.5 py-1.5 transition-all duration-150 hover:scale-[1.02] active:scale-95"
                 >
                   {modal.cancelText}
@@ -119,8 +173,8 @@ export function AppDialogProvider({ children }) {
               )}
               <button
                 type="button"
-                autoFocus={modal.type !== 'confirm'}
-                onClick={() => modal.resolve(true)}
+                autoFocus={modal.type !== 'prompt'}
+                onClick={() => modal.resolve(modal.type === 'prompt' ? promptVal : true)}
                 className={`text-xs px-4 py-1.5 font-semibold transition-all duration-150 hover:scale-[1.02] active:scale-95 ${
                   modal.isDanger ? 'btn-danger' : 'btn-primary'
                 }`}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { appAlert } from './AppDialog';
 
 export default function ContestProctor() {
   const { user } = useAuth();
@@ -210,7 +211,7 @@ export default function ContestProctor() {
       armedRef.current = true;
       setNeedsFullscreen(false);
     } catch {
-      alert('Trình duyệt từ chối chế độ toàn màn hình. Vui lòng cho phép toàn màn hình để tiếp tục thi.');
+      appAlert('Trình duyệt từ chối chế độ toàn màn hình. Vui lòng cho phép toàn màn hình để tiếp tục thi.', 'Yêu cầu toàn màn hình', { isDanger: true });
     }
   };
 

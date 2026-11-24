@@ -7,7 +7,7 @@ import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
 import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
-import { appAlert, appConfirm } from '../components/AppDialog';
+import { appAlert, appConfirm, appPrompt } from '../components/AppDialog';
 import { applyIdeTheme } from '../constants/ideThemes';
 import { loadGoogleFont } from '../constants/googleFonts';
 
@@ -682,7 +682,7 @@ export default function ProblemDetailPage() {
               type="button"
               className="btn-secondary text-xs px-3 py-1.5 border-rose-500/30 text-rose-300 hover:bg-rose-950/30"
               onClick={async () => {
-                const reason = prompt(`Báo lỗi đề bài / test mẫu cho [${problem.code}]:`);
+                const reason = await appPrompt(`Báo lỗi đề bài / test mẫu cho [${problem.code}]:`, '', 'Báo lỗi bài tập');
                 if (!reason?.trim()) return;
                 try {
                   await api(`/problems/${problem.id}/report`, { method: 'POST', body: { reason: reason.trim() } });

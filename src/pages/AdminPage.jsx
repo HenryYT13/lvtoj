@@ -5,7 +5,7 @@ import { api, getApiBase } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge, fmtTime, toLocalDatetimeInput } from '../components/ui';
-import { appAlert, appConfirm } from '../components/AppDialog';
+import { appAlert, appConfirm, appPrompt } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
@@ -558,7 +558,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
     if (!generatedTests?.length) return;
     const selected = generatedTests.filter((_, i) => selectedIndices.has(i));
     if (!selected.length) {
-      alert('Vui lòng chọn ít nhất 1 test case để nạp.');
+      appAlert('Vui lòng chọn ít nhất 1 test case để nạp.', 'Chưa chọn test');
       return;
     }
     onApplyTests(selected, mode);
@@ -1949,7 +1949,7 @@ function AdminProblems() {
                       const res = await fetch(`${getApiBase()}/problems/${p.id}/export-docx`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
+                      if (!res.ok) { appAlert('Xuất DOCX thất bại (' + res.status + ')', 'Lỗi xuất file'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -1970,7 +1970,7 @@ function AdminProblems() {
                       const res = await fetch(`${getApiBase()}/problems/${p.id}/export-themis`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
+                      if (!res.ok) { appAlert('Xuất bộ test Themis thất bại (' + res.status + ')', 'Lỗi xuất file'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -2360,11 +2360,13 @@ function ProblemEditor() {
                   body: { title: form.title, statement_md: form.statement_md },
                 });
                 if (!res?.matches?.length) {
-                  alert('✅ Không phát hiện đề bài trùng lặp.');
+                  await appAlert('✅ Không phát hiện đề bài trùng lặp.', 'Kiểm tra trùng lặp');
                 } else {
-                  alert(
+                  await appAlert(
                     '⚠️ Phát hiện bài có nội dung tương đồng:\n' +
-                      res.matches.map((m) => `- [${m.code}] ${m.title} (${m.similarity}%)`).join('\n')
+                      res.matches.map((m) => `- [${m.code}] ${m.title} (${m.similarity}%)`).join('\n'),
+                    'Phát hiện trùng lặp',
+                    { isDanger: true }
                   );
                 }
               }}
@@ -3345,7 +3347,7 @@ function AdminExams() {
                       const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-docx`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
+                      if (!res.ok) { appAlert('Xuất DOCX thất bại (' + res.status + ')', 'Lỗi xuất file'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -3365,7 +3367,7 @@ function AdminExams() {
                       const res = await fetch(`${getApiBase()}/exams/${ex.id}/export-themis`, {
                         headers: token ? { Authorization: `Bearer ${token}` } : {},
                       });
-                      if (!res.ok) { alert('Xuất DOCX thất bại (' + res.status + ')'); return; }
+                      if (!res.ok) { appAlert('Xuất bộ test Themis thất bại (' + res.status + ')', 'Lỗi xuất file'); return; }
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
@@ -3692,7 +3694,7 @@ function ExamEditor() {
     if (!selectedProbId) return;
     const pid = Number(selectedProbId);
     if (examProblems.some((x) => x.problem_id === pid)) {
-      alert('Bài này đã có trong đề thi rồi!');
+      appAlert('Bài này đã có trong đề thi rồi!', 'Thông báo');
       return;
     }
     const target = allProblems.find((x) => x.id === pid);
@@ -4226,11 +4228,11 @@ function AdminUsers() {
                       ) : (
                         <button
                           className="btn-secondary text-xs px-2 py-1 border-orange-500/40 text-orange-300 hover:bg-orange-950/40"
-                          onClick={() => {
-                            const h = prompt(`Nhập số giờ khoá tạm thời cho ${u.username} (ví dụ: 2 hoặc 0.5):`, '1');
+                          onClick={async () => {
+                            const h = await appPrompt(`Nhập số giờ khoá tạm thời cho ${u.username} (ví dụ: 2 hoặc 0.5):`, '1', 'Khoá tạm thời');
                             if (h === null) return;
                             const hours = parseFloat(h);
-                            if (isNaN(hours) || hours <= 0) return alert('Số giờ phải > 0');
+                            if (isNaN(hours) || hours <= 0) return appAlert('Số giờ phải > 0', 'Lỗi nhập liệu');
                             act(() => api(`/users/${u.id}/temp-lock`, { method: 'POST', body: { hours } }));
                           }}
                           title="Khoá tạm thời (chỉ xem đề, không test/nộp bài)"
