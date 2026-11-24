@@ -2464,14 +2464,6 @@ function ProblemEditor() {
             />
           </label>
         </div>
-        <label className="flex items-center gap-2 text-xs text-sky-300 cursor-pointer py-1">
-          <input
-            type="checkbox"
-            checked={Boolean(form.ai_hint_enabled)}
-            onChange={(e) => setForm((f) => ({ ...f, ai_hint_enabled: e.target.checked }))}
-          />
-          <span>🤖 Bật AI Hint (chỉ gợi ý hướng làm theo từng Subtask, không lộ code)</span>
-        </label>
         <textarea
           className="input min-h-[160px] font-mono text-xs leading-relaxed"
           value={form.editorial_md || ''}
