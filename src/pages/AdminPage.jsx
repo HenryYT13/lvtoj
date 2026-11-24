@@ -4684,13 +4684,42 @@ function AdminNotifications() {
     }
   };
 
+  const handleClearAll = async () => {
+    const ok = await appConfirm(
+      'Hệ thống sẽ xoá toàn bộ thông báo của TẤT CẢ thành viên khỏi SQLite và PocketBase. Bạn có chắc chắn muốn thực hiện?',
+      'Xóa tất cả thông báo hệ thống',
+      { isDanger: true }
+    );
+    if (!ok) return;
+    try {
+      setBusy(true);
+      const res = await api('/notifications/admin/clear-all', { method: 'DELETE' });
+      setStatusMsg(`✅ Đã xoá toàn bộ ${res?.deleted_count || 0} thông báo của tất cả thành viên (đồng bộ SQLite & PocketBase)!`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4 max-w-2xl">
-      <div>
-        <h2 className="text-base font-bold text-slate-100">Gửi thông báo từ Admin (Push Notification)</h2>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Thông báo sẽ hiện ở chuông thông báo trên thanh điều hướng và đẩy Push Notification trình duyệt cho người dùng.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-100">Gửi thông báo từ Admin (Push Notification)</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Thông báo sẽ hiện ở chuông thông báo trên thanh điều hướng và đẩy Push Notification trình duyệt cho người dùng.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleClearAll}
+          className="btn-danger text-xs px-3 py-1.5 shrink-0"
+          title="Xóa toàn bộ thông báo cho tất cả người dùng"
+        >
+          🗑 Xoá thông báo tất cả thành viên
+        </button>
       </div>
 
       <ErrorBox error={error} />
