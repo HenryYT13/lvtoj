@@ -9,7 +9,15 @@ export default function Footer() {
         <p className="leading-relaxed">
           <span className="font-semibold text-sky-400">LVTOJ</span> — {t('footer_desc')}
         </p>
-        <div className="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1 text-[11px] text-slate-500 font-mono">
+          <Link to="/eula" className="text-slate-400 hover:text-emerald-400 hover:underline font-sans font-medium transition-colors">
+            {t('footer_eula')}
+          </Link>
+          <span>•</span>
+          <Link to="/terms" className="text-slate-400 hover:text-emerald-400 hover:underline font-sans font-medium transition-colors">
+            {t('footer_terms')}
+          </Link>
+          <span>•</span>
           <Link to="/privacy" className="text-emerald-400 hover:underline font-sans font-medium">
             {t('footer_privacy')}
           </Link>

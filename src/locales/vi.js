@@ -17,6 +17,8 @@ const vi = {
   nav_theme: 'Giao diện (Theme)',
   nav_language: 'Ngôn ngữ (Language)',
   footer_desc: 'Nền tảng học tập & ôn luyện lập trình thuật toán (Competitive Programming) dành cho học sinh.',
+  footer_eula: 'Thỏa thuận EULA',
+  footer_terms: 'Điều khoản dịch vụ',
   footer_privacy: 'Chính sách riêng tư',
   not_found: '404 — Không tìm thấy trang',
 

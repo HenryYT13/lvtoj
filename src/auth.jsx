@@ -14,11 +14,36 @@ export function AuthProvider({ children }) {
 
   const login = async (username, password) => {
     const r = await api('/auth/login', { method: 'POST', form: { username, password } });
-    setToken(r.access_token); setUser(r.user); return r.user;
+    if (r.two_factor_required) {
+      return r;
+    }
+    setToken(r.access_token);
+    setUser(r.user);
+    return r.user;
   };
   const loginWithGoogle = async (credential) => {
     const r = await api('/auth/google/login', { method: 'POST', body: { credential } });
-    setToken(r.access_token); setUser(r.user); return r.user;
+    if (r.two_factor_required) {
+      return r;
+    }
+    setToken(r.access_token);
+    setUser(r.user);
+    return r.user;
+  };
+  const verify2FALogin = async (tempToken, code) => {
+    const r = await api('/auth/2fa/verify-login', {
+      method: 'POST',
+      body: { temp_token: tempToken, code },
+    });
+    setToken(r.access_token);
+    setUser(r.user);
+    return r.user;
+  };
+  const resendZaloOTP = async (tempToken) => {
+    return await api('/auth/2fa/resend-zalo-otp', {
+      method: 'POST',
+      body: { temp_token: tempToken },
+    });
   };
   const register = async (username, password, acceptedPrivacy = false) => {
     const r = await api('/auth/register', { method: 'POST', body: { username, password, accepted_privacy: acceptedPrivacy } });
@@ -43,7 +68,24 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, loginWithGoogle, register, registerWithGoogle, logout, refreshUser }}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider
+      value={{
+        user,
+        loading,
+        login,
+        loginWithGoogle,
+        verify2FALogin,
+        resendZaloOTP,
+        register,
+        registerWithGoogle,
+        logout,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthCtx.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthCtx);

@@ -19,6 +19,8 @@ import AuthPage from './pages/AuthPage';
 import DtLvtPage from './pages/DtLvtPage';
 import ProfilePage from './pages/ProfilePage';
 import PrivacyPage from './pages/PrivacyPage';
+import TermsPage from './pages/TermsPage';
+import EulaPage from './pages/EulaPage';
 import SettingsPage from './pages/SettingsPage';
 import PlaygroundPage from './pages/PlaygroundPage';
 import UsersPage from './pages/UsersPage';
@@ -59,6 +61,9 @@ export default function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/tos" element={<Navigate to="/terms" replace />} />
+            <Route path="/eula" element={<EulaPage />} />
             <Route path="/status" element={<StatusPage />} />
             <Route
               path="/admin/*"

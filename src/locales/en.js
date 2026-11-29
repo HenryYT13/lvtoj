@@ -17,6 +17,8 @@ const en = {
   nav_theme: 'Theme',
   nav_language: 'Language',
   footer_desc: 'Competitive Programming learning & practice platform for students.',
+  footer_eula: 'EULA License',
+  footer_terms: 'Terms of Service',
   footer_privacy: 'Privacy Policy',
   not_found: '404 — Page not found',
 

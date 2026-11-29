@@ -98,6 +98,48 @@ export default function SettingsPage() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const gsiBtnRef = useRef(null);
 
+  // 2FA state
+  const [twoFactorStatus, setTwoFactorStatus] = useState(null);
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [twoFactorMsg, setTwoFactorMsg] = useState('');
+  const [twoFactorErr, setTwoFactorErr] = useState(null);
+
+  // TOTP setup
+  const [totpSetup, setTotpSetup] = useState(null); // { secret, otpauth_url, qr_code_svg }
+  const [totpCode, setTotpCode] = useState('');
+  const [totpBusy, setTotpBusy] = useState(false);
+
+  // Zalo setup
+  const [zaloSetup, setZaloSetup] = useState(null); // { link_code, bot_name, bot_available, webhook_url }
+  const [zaloChatId, setZaloChatId] = useState('');
+  const [zaloDirectStep, setZaloDirectStep] = useState(1);
+  const [zaloOtpCode, setZaloOtpCode] = useState('');
+  const [zaloBusy, setZaloBusy] = useState(false);
+
+  // Backup codes modal
+  const [backupCodesList, setBackupCodesList] = useState(null);
+
+  // Disable 2FA modal
+  const [showDisableModal, setShowDisableModal] = useState(false);
+  const [disableAuthValue, setDisableAuthValue] = useState('');
+  const [disableBusy, setDisableBusy] = useState(false);
+
+  const fetch2FAStatus = async () => {
+    try {
+      const res = await api('/auth/2fa/status');
+      setTwoFactorStatus(res);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    if (tab === 'security') {
+      fetch2FAStatus();
+    }
+  }, [user?.id, tab]);
+
   useEffect(() => {
     if (user) {
       setDisplayName(user.display_name || '');
@@ -210,6 +252,170 @@ export default function SettingsPage() {
     } finally {
       setSavingPwd(false);
     }
+  };
+
+  const handleStartTotpSetup = async () => {
+    setTotpBusy(true);
+    setTwoFactorErr(null);
+    setTwoFactorMsg('');
+    try {
+      const res = await api('/auth/2fa/totp/setup', { method: 'POST' });
+      setTotpSetup(res);
+      setTotpCode('');
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleVerifyTotp = async (e) => {
+    e.preventDefault();
+    if (!totpCode.trim()) return;
+    setTotpBusy(true);
+    setTwoFactorErr(null);
+    try {
+      const res = await api('/auth/2fa/totp/enable', {
+        method: 'POST',
+        body: { code: totpCode.trim() },
+      });
+      setTotpSetup(null);
+      setTotpCode('');
+      if (res.backup_codes) {
+        setBackupCodesList(res.backup_codes);
+      }
+      setTwoFactorMsg(res.message || 'Kích hoạt Authenticator 2FA thành công!');
+      await fetch2FAStatus();
+      await refreshUser?.();
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const handleStartZaloSetup = async () => {
+    setZaloBusy(true);
+    setTwoFactorErr(null);
+    setTwoFactorMsg('');
+    try {
+      const res = await api('/auth/2fa/zalo/setup', { method: 'POST' });
+      setZaloSetup(res);
+      setZaloDirectStep(1);
+      setZaloOtpCode('');
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setZaloBusy(false);
+    }
+  };
+
+  const handleSendZaloDirectLink = async (e) => {
+    e.preventDefault();
+    if (!zaloChatId.trim()) return;
+    setZaloBusy(true);
+    setTwoFactorErr(null);
+    try {
+      const res = await api('/auth/2fa/zalo/direct-link', {
+        method: 'POST',
+        body: { chat_id: zaloChatId.trim() },
+      });
+      setTwoFactorMsg(res.message);
+      if (res.demo_code) {
+        setZaloOtpCode(res.demo_code);
+      }
+      setZaloDirectStep(2);
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setZaloBusy(false);
+    }
+  };
+
+  const handleVerifyZaloDirectLink = async (e) => {
+    e.preventDefault();
+    if (!zaloOtpCode.trim()) return;
+    setZaloBusy(true);
+    setTwoFactorErr(null);
+    try {
+      const res = await api('/auth/2fa/zalo/verify-direct-link', {
+        method: 'POST',
+        body: { temp_token: zaloChatId.trim(), code: zaloOtpCode.trim() },
+      });
+      setZaloSetup(null);
+      setZaloChatId('');
+      setZaloOtpCode('');
+      setZaloDirectStep(1);
+      if (res.backup_codes) {
+        setBackupCodesList(res.backup_codes);
+      }
+      setTwoFactorMsg(res.message || 'Kích hoạt Bot Zalo 2FA thành công!');
+      await fetch2FAStatus();
+      await refreshUser?.();
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setZaloBusy(false);
+    }
+  };
+
+  const handleDisable2FA = async (e) => {
+    e.preventDefault();
+    if (!disableAuthValue.trim()) return;
+    setDisableBusy(true);
+    setTwoFactorErr(null);
+    try {
+      await api('/auth/2fa/disable', {
+        method: 'POST',
+        body: { password: disableAuthValue.trim(), code: disableAuthValue.trim() },
+      });
+      setShowDisableModal(false);
+      setDisableAuthValue('');
+      setTwoFactorMsg('Đã tắt tính năng xác thực hai bước.');
+      await fetch2FAStatus();
+      await refreshUser?.();
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setDisableBusy(false);
+    }
+  };
+
+  const handleRegenerateBackupCodes = async () => {
+    const val = window.prompt('Nhập mật khẩu hoặc mã 2FA 6 số để tạo lại mã khôi phục:');
+    if (!val) return;
+    setTwoFactorLoading(true);
+    setTwoFactorErr(null);
+    try {
+      const res = await api('/auth/2fa/regenerate-backup-codes', {
+        method: 'POST',
+        body: { code: val.trim() },
+      });
+      setBackupCodesList(res.backup_codes);
+      setTwoFactorMsg('Đã tạo lại 8 mã khôi phục dự phòng mới thành công.');
+      await fetch2FAStatus();
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
+  const downloadBackupCodes = (codes) => {
+    const content =
+      `LVTOJ - 2FA Emergency Backup Recovery Codes\n` +
+      `Tài khoản: ${user?.username}\n` +
+      `Thời gian tạo: ${new Date().toLocaleString('vi-VN')}\n\n` +
+      `Lưu ý: Mỗi mã chỉ sử dụng được 1 lần duy nhất để đăng nhập khi mất thiết bị:\n` +
+      codes.map((c, i) => `${i + 1}. ${c}`).join('\n') +
+      `\n`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lvtoj-2fa-backup-codes-${user?.username}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleAvatarUpload = async (e) => {
@@ -517,6 +723,443 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* 2FA Section */}
+      <div className="card p-5 border border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xl">
+              🛡️
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-100">Xác thực hai bước (Two-Factor Authentication - 2FA)</h2>
+                {twoFactorStatus?.two_factor_enabled ? (
+                  <span className="rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                    ✓ Đang kích hoạt
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                    Chưa kích hoạt
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Tăng cường bảo mật đăng nhập với ứng dụng Authenticator (Google / Microsoft / Authy) hoặc Bot Zalo.
+              </p>
+            </div>
+          </div>
+
+          {twoFactorStatus?.two_factor_enabled && (
+            <button
+              type="button"
+              className="btn-secondary text-xs text-rose-400 hover:text-rose-300 hover:border-rose-500/50"
+              onClick={() => {
+                setShowDisableModal(true);
+                setDisableAuthValue('');
+                setTwoFactorErr(null);
+              }}
+            >
+              🛑 Tắt 2FA
+            </button>
+          )}
+        </div>
+
+        <ErrorBox error={twoFactorErr} />
+        {twoFactorMsg && (
+          <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+            ✓ {twoFactorMsg}
+          </div>
+        )}
+
+        {/* Channels Grid */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {/* Channel 1: Authenticator App */}
+          <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 space-y-3 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">📱</span>
+                  <span className="font-bold text-sm text-slate-200">Ứng dụng Authenticator (TOTP)</span>
+                </div>
+                {twoFactorStatus?.totp_enabled ? (
+                  <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-800/50 px-2 py-0.5 rounded">
+                    Đã bật
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-500 bg-slate-900 px-1.5 py-0.5 rounded">
+                    Khuyên dùng
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Tạo mã xác thực 6 chữ số theo thời gian (chuẩn RFC 6238) hoạt động offline trên Google Authenticator, Microsoft Authenticator, Authy, Apple Passwords.
+              </p>
+            </div>
+
+            <div>
+              {twoFactorStatus?.totp_enabled ? (
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800/60">
+                  <span>Trạng thái: Hoạt động bình thường</span>
+                  <button
+                    type="button"
+                    className="text-emerald-400 hover:underline text-xs"
+                    onClick={handleStartTotpSetup}
+                    disabled={totpBusy}
+                  >
+                    Đổi thiết bị
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary w-full text-xs py-2 mt-2"
+                  onClick={handleStartTotpSetup}
+                  disabled={totpBusy}
+                >
+                  {totpBusy ? 'Đang chuẩn bị…' : '🔑 Thiết lập ứng dụng TOTP'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Channel 2: Zalo Bot */}
+          <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 space-y-3 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">💬</span>
+                  <span className="font-bold text-sm text-slate-200">Bot Zalo (python-zalo-bot)</span>
+                </div>
+                {twoFactorStatus?.zalo_2fa_enabled ? (
+                  <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-800/50 px-2 py-0.5 rounded">
+                    Đã liên kết
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-sky-400 bg-sky-950/40 border border-sky-800/50 px-1.5 py-0.5 rounded">
+                    Tiện lợi
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Nhận mã OTP 6 số đăng nhập tức thì gửi trực tiếp vào tin nhắn Zalo cá nhân thông qua Bot tự động LVTOJ.
+              </p>
+            </div>
+
+            <div>
+              {twoFactorStatus?.zalo_2fa_enabled ? (
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800/60">
+                  <span>ID Zalo: {twoFactorStatus?.zalo_chat_id_masked || 'Đã liên kết'}</span>
+                  <button
+                    type="button"
+                    className="text-emerald-400 hover:underline text-xs"
+                    onClick={handleStartZaloSetup}
+                    disabled={zaloBusy}
+                  >
+                    Liên kết lại
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-secondary w-full text-xs py-2 mt-2 text-sky-300 border-sky-500/30 hover:border-sky-500/60"
+                  onClick={handleStartZaloSetup}
+                  disabled={zaloBusy}
+                >
+                  {zaloBusy ? 'Đang xử lý…' : '🔗 Liên kết với Bot Zalo'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Active 2FA Backup codes info */}
+        {twoFactorStatus?.two_factor_enabled && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="text-base">🔑</span>
+              <div>
+                <span className="font-semibold text-slate-200">Mã khôi phục khẩn cấp (Backup Codes):</span>{' '}
+                <span className="text-slate-400">
+                  Còn{' '}
+                  <strong className="text-emerald-400 font-mono">
+                    {twoFactorStatus?.remaining_backup_codes ?? 0}
+                  </strong>
+                  /8 mã dùng 1 lần để đăng nhập khi mất điện thoại.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary text-xs px-2.5 py-1"
+              onClick={handleRegenerateBackupCodes}
+              disabled={twoFactorLoading}
+            >
+              🔄 Tạo lại mã dự phòng
+            </button>
+          </div>
+        )}
+
+        {/* Inline TOTP Setup Panel */}
+        {totpSetup && (
+          <div className="rounded-xl border border-emerald-500/40 bg-slate-950 p-5 space-y-4 animate-fade-in-up">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h3 className="text-sm font-bold text-emerald-400 flex items-center gap-2">
+                <span>📱</span> Thiết lập ứng dụng Authenticator
+              </h3>
+              <button
+                type="button"
+                className="text-slate-400 hover:text-slate-200 text-xs"
+                onClick={() => setTotpSetup(null)}
+              >
+                ✕ Đóng
+              </button>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-[180px_1fr] items-center">
+              <div className="flex flex-col items-center justify-center p-2 bg-white rounded-xl shadow-lg w-[170px] h-[170px] mx-auto">
+                <div
+                  className="w-full h-full flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                  dangerouslySetInnerHTML={{ __html: totpSetup.qr_code_svg }}
+                />
+              </div>
+
+              <div className="space-y-3 text-xs text-slate-300">
+                <ol className="list-decimal pl-4 space-y-1.5 text-slate-300">
+                  <li>Mở ứng dụng <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong> hoặc <strong>Authy</strong> trên điện thoại.</li>
+                  <li>Chọn <strong>Quét mã QR</strong> và hướng camera vào mã QR bên cạnh.</li>
+                  <li>Hoặc nhập thủ công mã khóa bí mật này vào ứng dụng:</li>
+                </ol>
+
+                <div className="flex items-center gap-2">
+                  <code className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono font-bold text-amber-300 tracking-wider text-xs select-all">
+                    {totpSetup.secret}
+                  </code>
+                  <button
+                    type="button"
+                    className="btn-secondary text-[11px] px-2.5 py-1"
+                    onClick={() => {
+                      navigator.clipboard.writeText(totpSetup.secret);
+                      setTwoFactorMsg('Đã sao chép khóa bí mật vào bộ nhớ tạm!');
+                      setTimeout(() => setTwoFactorMsg(''), 3000);
+                    }}
+                  >
+                    📋 Sao chép
+                  </button>
+                </div>
+
+                <form onSubmit={handleVerifyTotp} className="pt-2 flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    className="input font-mono text-center tracking-widest text-base font-bold w-36"
+                    placeholder="000000"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                  <button type="submit" className="btn-primary text-xs py-2 px-4" disabled={totpBusy}>
+                    {totpBusy ? 'Đang kiểm tra…' : '✓ Xác nhận & Bật 2FA'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Zalo Setup Panel */}
+        {zaloSetup && (
+          <div className="rounded-xl border border-sky-500/40 bg-slate-950 p-5 space-y-4 animate-fade-in-up">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h3 className="text-sm font-bold text-sky-400 flex items-center gap-2">
+                <span>💬</span> Liên kết xác thực qua Bot Zalo
+              </h3>
+              <button
+                type="button"
+                className="text-slate-400 hover:text-slate-200 text-xs"
+                onClick={() => setZaloSetup(null)}
+              >
+                ✕ Đóng
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs text-slate-300 leading-relaxed">
+              <div className="rounded-lg bg-slate-900/60 border border-slate-800 p-3 space-y-2">
+                <span className="font-bold text-slate-200">Cách 1: Gửi tin nhắn lệnh tới Bot Zalo</span>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>Mở ứng dụng Zalo và tìm kiếm Bot <strong>{zaloSetup.bot_name}</strong>.</li>
+                  <li>
+                    Gửi tin nhắn với nội dung mã kết nối sau:
+                    <div className="mt-1 flex items-center gap-2">
+                      <code className="px-3 py-1 rounded bg-slate-950 border border-slate-700 font-mono font-bold text-sky-300 select-all text-xs">
+                        /link {zaloSetup.link_code}
+                      </code>
+                      <button
+                        type="button"
+                        className="btn-secondary text-[11px] px-2.5 py-0.5"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`/link ${zaloSetup.link_code}`);
+                          setTwoFactorMsg('Đã sao chép lệnh /link vào bộ nhớ tạm!');
+                          setTimeout(() => setTwoFactorMsg(''), 3000);
+                        }}
+                      >
+                        📋 Sao chép
+                      </button>
+                    </div>
+                  </li>
+                  <li>Bot Zalo sẽ tự động nhận diện và hoàn tất kích hoạt 2FA.</li>
+                </ol>
+              </div>
+
+              <div className="rounded-lg bg-slate-900/60 border border-slate-800 p-3 space-y-2">
+                <span className="font-bold text-slate-200">Cách 2: Nhập Zalo Chat ID trực tiếp để nhận mã OTP</span>
+                {zaloDirectStep === 1 ? (
+                  <form onSubmit={handleSendZaloDirectLink} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      className="input text-xs flex-1 min-w-[200px]"
+                      placeholder="Nhập Zalo Chat ID / User ID của bạn"
+                      value={zaloChatId}
+                      onChange={(e) => setZaloChatId(e.target.value)}
+                      required
+                    />
+                    <button type="submit" className="btn-primary text-xs py-2" disabled={zaloBusy}>
+                      {zaloBusy ? 'Đang gửi…' : '📤 Gửi mã OTP xác nhận'}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyZaloDirectLink} className="flex flex-wrap items-center gap-2 animate-fade-in-up">
+                    <input
+                      type="text"
+                      className="input font-mono text-center tracking-widest text-sm font-bold w-36"
+                      placeholder="000000"
+                      maxLength={6}
+                      value={zaloOtpCode}
+                      onChange={(e) => setZaloOtpCode(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <button type="submit" className="btn-primary text-xs py-2" disabled={zaloBusy}>
+                      {zaloBusy ? 'Đang kích hoạt…' : '✓ Xác nhận mã & Bật 2FA Zalo'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary text-xs py-2"
+                      onClick={() => setZaloDirectStep(1)}
+                    >
+                      Nhập lại ID
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Modal hiển thị 8 mã backup codes */}
+      {backupCodesList && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
+          <div className="card w-full max-w-md p-6 space-y-4 border-emerald-500/40 shadow-2xl animate-fade-in-up">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+              <span className="text-2xl">🎉</span>
+              <div>
+                <h3 className="text-base font-bold text-slate-100">Mã Khôi Phục Dự Phòng (Backup Codes)</h3>
+                <p className="text-xs text-slate-400">Lưu trữ các mã này ở nơi bí mật và an toàn</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-amber-300 leading-relaxed bg-amber-950/30 border border-amber-700/50 rounded-lg p-2.5">
+              ⚠️ Mỗi mã chỉ có thể sử dụng <strong>1 lần duy nhất</strong> để đăng nhập nếu bạn bị mất điện thoại hoặc không truy cập được ứng dụng Authenticator/Zalo.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 p-3 bg-slate-950 rounded-lg border border-slate-800 font-mono text-center font-bold text-emerald-400 text-sm">
+              {backupCodesList.map((c, i) => (
+                <div key={i} className="py-1 px-2 bg-slate-900 rounded border border-slate-800/80">
+                  {c}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2 justify-end pt-2">
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={() => {
+                  navigator.clipboard.writeText(backupCodesList.join('\n'));
+                  alert('Đã sao chép 8 mã khôi phục vào bộ nhớ tạm!');
+                }}
+              >
+                📋 Sao chép tất cả
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={() => downloadBackupCodes(backupCodesList)}
+              >
+                💾 Tải tệp .txt
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs"
+                onClick={() => setBackupCodesList(null)}
+              >
+                Đã lưu an toàn ✓
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận tắt 2FA */}
+      {showDisableModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in">
+          <form onSubmit={handleDisable2FA} className="card w-full max-w-sm p-6 space-y-4 border-rose-500/40 shadow-2xl animate-fade-in-up">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+              <span className="text-2xl">⚠️</span>
+              <div>
+                <h3 className="text-base font-bold text-slate-100">Tắt xác thực hai bước (2FA)</h3>
+                <p className="text-xs text-slate-400">Tài khoản của bạn sẽ giảm độ an toàn</p>
+              </div>
+            </div>
+
+            <ErrorBox error={twoFactorErr} />
+
+            <div>
+              <label className="block text-xs text-slate-300 mb-1">
+                Nhập mật khẩu hiện tại hoặc mã 2FA 6 số để xác nhận:
+              </label>
+              <input
+                type="password"
+                className="input"
+                placeholder="Mật khẩu hoặc mã 6 số"
+                value={disableAuthValue}
+                onChange={(e) => setDisableAuthValue(e.target.value)}
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={() => {
+                  setShowDisableModal(false);
+                  setDisableAuthValue('');
+                  setTwoFactorErr(null);
+                }}
+              >
+                Hủy
+              </button>
+              <button type="submit" className="btn-danger text-xs px-3 py-1.5" disabled={disableBusy}>
+                {disableBusy ? 'Đang tắt…' : 'Xác nhận tắt 2FA'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
 </>
 )}

@@ -7,7 +7,7 @@ import { useTheme } from '../theme';
 import { ErrorBox } from '../components/ui';
 
 export default function AuthPage({ mode }) {
-  const { login, loginWithGoogle, register, registerWithGoogle } = useAuth();
+  const { login, loginWithGoogle, verify2FALogin, resendZaloOTP, register, registerWithGoogle } = useAuth();
   const { t, lang } = useLang();
   const { theme } = useTheme();
   const nav = useNavigate();
@@ -23,12 +23,29 @@ export default function AuthPage({ mode }) {
   const gsiRef = useRef(null);
   const isLogin = mode === 'login';
 
+  // 2FA state
+  const [twoFactorPending, setTwoFactorPending] = useState(null); // { tempToken, methods, zaloMasked }
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorErr, setTwoFactorErr] = useState(null);
+  const [twoFactorMsg, setTwoFactorMsg] = useState('');
+  const [zaloCooldown, setZaloCooldown] = useState(0);
+
   useEffect(() => {
     setError(null);
     setPendingMsg(null);
     setGooglePending(null);
+    setTwoFactorPending(null);
     api('/auth/google/config').then(setGoogleCfg).catch(() => {});
   }, [mode]);
+
+  useEffect(() => {
+    if (zaloCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setZaloCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [zaloCooldown]);
 
   useEffect(() => {
     if (!googleCfg?.enabled || !googleCfg?.client_id || !gsiRef.current) return;
@@ -44,7 +61,15 @@ export default function AuthPage({ mode }) {
           setError(null);
           try {
             if (isLogin) {
-              await loginWithGoogle(res.credential);
+              const resLogin = await loginWithGoogle(res.credential);
+              if (resLogin?.two_factor_required) {
+                setTwoFactorPending({
+                  tempToken: resLogin.temp_token,
+                  methods: resLogin.methods || [],
+                  zaloMasked: resLogin.zalo_chat_id_masked,
+                });
+                return;
+              }
               nav('/problems');
             } else {
               const info = await api('/auth/google/verify', {
@@ -114,7 +139,15 @@ export default function AuthPage({ mode }) {
     setPendingMsg(null);
     try {
       if (isLogin) {
-        await login(username, password);
+        const resLogin = await login(username, password);
+        if (resLogin?.two_factor_required) {
+          setTwoFactorPending({
+            tempToken: resLogin.temp_token,
+            methods: resLogin.methods || [],
+            zaloMasked: resLogin.zalo_chat_id_masked,
+          });
+          return;
+        }
         nav('/problems');
       } else {
         if (!acceptedPrivacy) {
@@ -141,6 +174,144 @@ export default function AuthPage({ mode }) {
       setBusy(false);
     }
   };
+
+  const submit2FA = async (e) => {
+    e.preventDefault();
+    if (!twoFactorCode.trim() || !twoFactorPending?.tempToken) return;
+    setTwoFactorBusy(true);
+    setTwoFactorErr(null);
+    setTwoFactorMsg('');
+    try {
+      await verify2FALogin(twoFactorPending.tempToken, twoFactorCode.trim());
+      nav('/problems');
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  const handleResendZalo = async () => {
+    if (zaloCooldown > 0 || !twoFactorPending?.tempToken) return;
+    setTwoFactorBusy(true);
+    setTwoFactorErr(null);
+    try {
+      const res = await resendZaloOTP(twoFactorPending.tempToken);
+      setTwoFactorMsg(res?.message || 'Đã gửi lại mã OTP qua Zalo');
+      setZaloCooldown(60);
+    } catch (err) {
+      setTwoFactorErr(err);
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
+  if (twoFactorPending) {
+    return (
+      <div className="flex justify-center px-4 py-14 animate-fade-in-up">
+        <form onSubmit={submit2FA} className="card w-full max-w-sm space-y-4 p-6 shadow-xl">
+          <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xl">
+              🛡️
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-slate-100">
+                {lang === 'en' ? 'Two-Factor Authentication' : 'Xác thực hai bước (2FA)'}
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                {lang === 'en' ? 'Protect your account security' : 'Bảo vệ an toàn tài khoản của bạn'}
+              </p>
+            </div>
+          </div>
+
+          <ErrorBox error={twoFactorErr} />
+          {twoFactorMsg && (
+            <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+              ✓ {twoFactorMsg}
+            </div>
+          )}
+
+          <div className="space-y-1 text-xs text-slate-300 leading-relaxed">
+            {twoFactorPending.methods.includes('zalo') && twoFactorPending.methods.includes('totp') ? (
+              <p>
+                {lang === 'en'
+                  ? 'Enter the 6-digit code from your Authenticator app or the OTP code sent to your Zalo:'
+                  : 'Nhập mã 6 số từ ứng dụng Authenticator hoặc mã OTP vừa được gửi qua Zalo:'}
+              </p>
+            ) : twoFactorPending.methods.includes('zalo') ? (
+              <p>
+                {lang === 'en'
+                  ? `An OTP code has been sent to your Zalo (${twoFactorPending.zaloMasked || ''}). Please check your messages:`
+                  : `Mã OTP đã được gửi đến Zalo của bạn (${twoFactorPending.zaloMasked || ''}). Vui lòng kiểm tra tin nhắn:`}
+              </p>
+            ) : (
+              <p>
+                {lang === 'en'
+                  ? 'Enter the 6-digit code from your Authenticator app (Google / Microsoft / Authy) or an Emergency Backup Code:'
+                  : 'Nhập mã 6 số từ ứng dụng Authenticator (Google / Microsoft / Authy) hoặc Mã khôi phục dự phòng:'}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs text-slate-400 font-medium">
+              {lang === 'en' ? '2FA Code / Backup Code' : 'Mã xác thực 2FA / Mã dự phòng'}
+            </label>
+            <input
+              type="text"
+              className="input text-center font-mono tracking-widest text-lg font-bold"
+              placeholder="000000"
+              maxLength={19}
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value.toUpperCase())}
+              autoFocus
+              required
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              {lang === 'en' ? 'Accepts 6-digit OTP or XXXX-XXXX backup code' : 'Hỗ trợ mã 6 số hoặc mã dự phòng XXXX-XXXX'}
+            </p>
+          </div>
+
+          <button className="btn-primary w-full py-2 font-semibold" disabled={twoFactorBusy}>
+            {twoFactorBusy
+              ? '…'
+              : lang === 'en'
+              ? 'Verify & Sign In'
+              : 'Xác thực & Đăng nhập'}
+          </button>
+
+          {twoFactorPending.methods.includes('zalo') && (
+            <button
+              type="button"
+              className="btn-secondary w-full text-xs py-1.5"
+              disabled={twoFactorBusy || zaloCooldown > 0}
+              onClick={handleResendZalo}
+            >
+              {zaloCooldown > 0
+                ? `⏳ ${lang === 'en' ? 'Resend in' : 'Gửi lại sau'} ${zaloCooldown}s`
+                : lang === 'en'
+                ? '💬 Resend OTP via Zalo'
+                : '💬 Gửi lại mã OTP qua Zalo'}
+            </button>
+          )}
+
+          <div className="pt-2 border-t border-slate-800 text-center">
+            <button
+              type="button"
+              className="text-xs text-slate-400 hover:text-slate-200 transition"
+              onClick={() => {
+                setTwoFactorPending(null);
+                setTwoFactorCode('');
+                setTwoFactorErr(null);
+              }}
+            >
+              ← {lang === 'en' ? 'Back to Login' : 'Quay lại đăng nhập'}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex justify-center px-4 py-14 animate-fade-in-up">
@@ -214,8 +385,16 @@ export default function AuthPage({ mode }) {
               />
               <span>{t('auth_privacy_agree')}</span>
             </label>
-            <div className="pl-6">
-              <Link to="/privacy" target="_blank" className="text-[11px] text-emerald-400 hover:underline">
+            <div className="pl-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <Link to="/eula" target="_blank" className="text-slate-400 hover:text-emerald-400 hover:underline">
+                EULA ↗
+              </Link>
+              <span className="text-slate-600">•</span>
+              <Link to="/terms" target="_blank" className="text-slate-400 hover:text-emerald-400 hover:underline">
+                {t('footer_terms')} ↗
+              </Link>
+              <span className="text-slate-600">•</span>
+              <Link to="/privacy" target="_blank" className="text-emerald-400 hover:underline font-medium">
                 {t('auth_privacy_link')} ↗
               </Link>
             </div>
