@@ -9,7 +9,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!getToken()) return;
-    api('/auth/me').then(setUser).catch(() => setToken(null)).finally(() => setLoading(false));
+    api('/auth/me')
+      .then(setUser)
+      .catch((err) => {
+        if (err?.status === 401) {
+          setToken(null);
+        }
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const login = async (username, password) => {

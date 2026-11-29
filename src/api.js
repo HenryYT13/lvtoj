@@ -14,13 +14,6 @@ try {
   // Ignore storage errors in restricted contexts
 }
 
-// Clear any legacy persistent token so shared/cloned browser profiles cannot reuse old logins
-try {
-  localStorage.removeItem('oj_token');
-} catch {
-  // Ignore
-}
-
 export const getApiBase = () => API_BASES[currentHostIndex];
 export const getToken = () => localStorage.getItem('oj_token') || sessionStorage.getItem('oj_token');
 export const setToken = (t) => {
