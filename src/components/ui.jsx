@@ -141,6 +141,7 @@ export const LANG_LABEL = {
   cpp17: 'C++17',
   cpp20: 'C++20',
   cpp26: 'C++26',
+  cpp26_themis: 'C++26-Themis',
   python3: 'Python 3',
 };
 export const isCppLanguage = (lang) => typeof lang === 'string' && lang.startsWith('cpp');

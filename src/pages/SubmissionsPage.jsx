@@ -196,6 +196,7 @@ export default function SubmissionsPage() {
             <option value="cpp17">C++17</option>
             <option value="cpp20">C++20</option>
             <option value="cpp26">C++26</option>
+            <option value="cpp26_themis">C++26-Themis</option>
             <option value="python3">Python 3</option>
           </select>
         </div>

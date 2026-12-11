@@ -16,6 +16,7 @@ const LANGUAGES = [
   { id: 'cpp17', label: 'C++17', monaco: 'cpp' },
   { id: 'cpp20', label: 'C++20', monaco: 'cpp' },
   { id: 'cpp26', label: 'C++26', monaco: 'cpp' },
+  { id: 'cpp26_themis', label: 'C++26-Themis', monaco: 'cpp' },
   { id: 'python3', label: 'Python 3', monaco: 'python' },
 ];
 
@@ -41,6 +42,7 @@ const TEMPLATES = {
   cpp17: cppTemplate,
   cpp20: cppTemplate,
   cpp26: cppTemplate,
+  cpp26_themis: cppTemplate,
   python3: (io) => {
     const slug = io ? io.trim().toUpperCase() : '';
     return slug

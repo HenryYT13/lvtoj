@@ -15,7 +15,7 @@ export default function PrivacyPage() {
               LEGAL DOCUMENT • PRIVACY POLICY
             </div>
             <h1 className="text-2xl font-bold text-slate-100">Privacy Policy — LVT Online Judge (LVTOJ)</h1>
-            <p className="text-xs text-slate-400 mt-1">Effective Date: November 2026 • Applies to all users of LVTOJ</p>
+            <p className="text-xs text-slate-400 mt-1">Effective Date: December 6, 2026 (Version 2026-12-06) • Applies to all users of LVTOJ</p>
           </div>
 
           <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
@@ -71,18 +71,29 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
-            <h2 className="text-base font-bold text-emerald-400">5. Parental / Guardian Consent (Minors)</h2>
-            <p>
-              Students under 18 years of age must obtain permission from a parent or legal guardian before creating an account on LVTOJ. Every new registration requires explicit confirmation of this Privacy Policy and parental/guardian consent, and remains inactive until reviewed and approved by an Administrator.
-            </p>
+            <h2 className="text-base font-bold text-emerald-400">5. Children&apos;s Privacy (&lt;16), Minors (16–17), and Unknown Age</h2>
+            <ul className="list-disc pl-6 space-y-1.5">
+              <li>
+                <strong>Children Under 16 (Law on Children 2016 &amp; Law 91/2025/QH15 Art. 24):</strong> LVTOJ may be used by students under 16 for programming education. We do <strong>not</strong> collect dates of birth or government ID documents. Under-16 accounts require self-declared parent/guardian permission acknowledgment during registration and default to a <strong>private profile</strong> (hidden from public directory). Publishing or disclosing private life/personal secrets of children aged 7+ requires consent of both the child and their legal representative.
+              </li>
+              <li>
+                <strong>Minors Aged 16–17 (Civil Code 2015 Art. 21):</strong> Users aged 16–17 are not classified as children under the Law on Children, but remain minors under Vietnamese civil law with capacity for ordinary educational study activities. They receive full minor privacy protections and may independently exercise data-export and privacy settings.
+              </li>
+              <li>
+                <strong>Unknown Age Accounts:</strong> Legacy or undeclared accounts are never silently treated as adults and retain privacy-protective defaults (no ad tracking, no public email exposure, private source code by default).
+              </li>
+              <li>
+                <strong>External Processors &amp; Cross-Border Transfers:</strong> Student comments and login moderation run locally on our server. When optional features are used, data may be processed by Google OAuth (sign-in), Zalo Bot (2FA OTP), Discord (admin moderation alerts), or Groq/DeepSeek (admin-only exam PDF/test extraction after PII stripping).
+              </li>
+            </ul>
           </section>
 
           <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
-            <h2 className="text-base font-bold text-emerald-400">6. Your Rights &amp; Data Retention</h2>
+            <h2 className="text-base font-bold text-emerald-400">6. Your Rights, Guardian Requests &amp; Data Retention</h2>
             <ul className="list-disc pl-6 space-y-1.5">
-              <li><strong>Access &amp; Correction:</strong> You can view your submissions and profile at any time, update your display name or &quot;About Me&quot; bio, and request a username change via Settings.</li>
-              <li><strong>Manage 2FA &amp; Linked Accounts:</strong> You can enable, disable, or reconfigure 2FA (TOTP or Zalo Bot) and unlink your Google account at any time in <em>Settings</em>.</li>
-              <li><strong>Deletion:</strong> Students or parents/guardians may request deletion of specific submissions, comments, or the entire account along with all associated personal data by contacting the platform Administrator.</li>
+              <li><strong>Access &amp; Data Export:</strong> You can view your submissions, consent history, and download a full JSON export of your personal/educational data anytime in <em>Settings → Privacy &amp; Data</em>.</li>
+              <li><strong>Consent Withdrawal &amp; Stop Processing:</strong> Users or legal representatives/guardians of minors may withdraw optional consent or request cessation of processing via <em>Settings → Privacy &amp; Data</em>.</li>
+              <li><strong>Self-Service Account Deletion:</strong> Users may permanently delete their account and personal data in <em>Settings → Privacy &amp; Data</em> (requiring password confirmation). Automated encrypted backups rotate out within a maximum of <strong>30 days</strong>.</li>
             </ul>
           </section>
 
@@ -105,7 +116,7 @@ export default function PrivacyPage() {
             VĂN BẢN PHÁP LÝ • PRIVACY POLICY
           </div>
           <h1 className="text-2xl font-bold text-slate-100">Chính sách Quyền riêng tư (Privacy Policy) — LVTOJ</h1>
-          <p className="text-xs text-slate-400 mt-1">Hiệu lực từ: Tháng 11/2026 • Áp dụng cho toàn bộ người dùng LVT Online Judge</p>
+          <p className="text-xs text-slate-400 mt-1">Hiệu lực từ: 06/12/2026 (Phiên bản 2026-12-06) • Tuân thủ Luật 91/2025/QH15 &amp; Nghị định 356/2025/NĐ-CP</p>
         </div>
 
         <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
@@ -161,18 +172,29 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
-          <h2 className="text-base font-bold text-emerald-400">5. Quyền riêng tư trẻ em &amp; Sự đồng ý của Phụ huynh / Người giám hộ</h2>
-          <p>
-            Học sinh dưới 18 tuổi khi tạo tài khoản trên LVTOJ bắt buộc phải được <strong>phụ huynh hoặc người giám hộ hợp pháp cho phép</strong>. Khi đăng ký, người dùng phải tích xác nhận đồng ý với Chính sách Quyền riêng tư, Điều khoản Dịch vụ và xác nhận đã có sự cho phép của phụ huynh/người giám hộ. Tài khoản mới chỉ được kích hoạt sau khi Quản trị viên xét duyệt thủ công.
-          </p>
+          <h2 className="text-base font-bold text-emerald-400">5. Bảo vệ Dữ liệu Trẻ em (&lt;16), Người chưa thành niên (16–17) &amp; Độ tuổi chưa khai báo</h2>
+          <ul className="list-disc pl-6 space-y-1.5">
+            <li>
+              <strong>Trẻ em dưới 16 tuổi (Luật Trẻ em 2016 &amp; Điều 24 Luật 91/2025/QH15):</strong> LVTOJ có thể được học sinh dưới 16 tuổi sử dụng cho mục đích học tập lập trình. Hệ thống <strong>không</strong> thu thập ngày sinh hay giấy tờ tùy thân. Tài khoản tự khai báo dưới 16 tuổi cần xác nhận có sự đồng ý của cha mẹ/người giám hộ khi đăng ký và được mặc định đặt ở chế độ <strong>hồ sơ riêng tư</strong> (ẩn khỏi danh sách thành viên công khai). Việc công bố, tiết lộ thông tin đời sống riêng tư hoặc bí mật cá nhân của trẻ em từ đủ 07 tuổi trở lên chỉ thực hiện khi có sự đồng ý của cả trẻ em và người đại diện theo pháp luật.
+            </li>
+            <li>
+              <strong>Người từ đủ 16 đến dưới 18 tuổi (Điều 21 Bộ luật Dân sự 2015):</strong> Nhóm tuổi này không còn là trẻ em theo Luật Trẻ em nhưng vẫn là người chưa thành niên theo pháp luật dân sự, có năng lực tự tham gia giao dịch học tập thông thường phù hợp lứa tuổi và vẫn được áp dụng đầy đủ các biện pháp bảo vệ quyền riêng tư (ẩn email Google, ẩn mã nguồn bài nộp mặc định).
+            </li>
+            <li>
+              <strong>Tài khoản chưa rõ độ tuổi:</strong> Các tài khoản cũ hoặc chưa khai báo độ tuổi không bị mặc định coi là người thành niên và luôn được bảo vệ theo chế độ riêng tư tối thiểu.
+            </li>
+            <li>
+              <strong>Xử lý qua bên thứ ba:</strong> Bình luận và kiểm duyệt tên đăng nhập chạy cục bộ trên máy chủ nội bộ. Các dịch vụ ngoài chỉ phát sinh khi dùng tính năng tương ứng: Google OAuth (đăng nhập), Zalo Bot (OTP 2FA), Discord (cảnh báo kiểm duyệt cho Admin), hoặc Groq/DeepSeek (chỉ dùng cho Admin tách đề/sinh test sau khi đã lọc PII).
+            </li>
+          </ul>
         </section>
 
         <section className="space-y-2 text-sm text-slate-300 leading-relaxed">
-          <h2 className="text-base font-bold text-emerald-400">6. Quyền của người dùng &amp; Thời gian lưu trữ</h2>
+          <h2 className="text-base font-bold text-emerald-400">6. Quyền của chủ thể dữ liệu, Người giám hộ &amp; Lưu trữ</h2>
           <ul className="list-disc pl-6 space-y-1.5">
-            <li><strong>Xem &amp; Chỉnh sửa:</strong> Bạn có thể xem lại toàn bộ bài nộp, chỉnh sửa tên hiển thị, nội dung <em>About Me</em> và gửi yêu cầu đổi <code>username</code> trong mục <em>Cài đặt</em>.</li>
-            <li><strong>Quản lý 2FA &amp; Tài khoản liên kết:</strong> Bạn có thể chủ động bật, tắt hoặc cấu hình lại 2FA (TOTP hoặc Zalo Bot) cũng như hủy liên kết Google bất kỳ lúc nào tại trang <em>Cài đặt</em>.</li>
-            <li><strong>Quyền yêu cầu xoá dữ liệu:</strong> Học sinh hoặc phụ huynh có quyền yêu cầu Quản trị viên xoá bài nộp, xoá bình luận hoặc xoá vĩnh viễn tài khoản cùng toàn bộ dữ liệu liên quan bất kỳ lúc nào.</li>
+            <li><strong>Quyền truy cập &amp; Xuất dữ liệu:</strong> Bạn có thể xem lịch sử đồng ý và tải xuống toàn bộ dữ liệu cá nhân/học tập định dạng JSON bất kỳ lúc nào tại mục <em>Cài đặt → Quyền riêng tư &amp; Dữ liệu</em>.</li>
+            <li><strong>Rút lại sự đồng ý &amp; Ngừng xử lý:</strong> Học sinh hoặc cha mẹ/người giám hộ hợp pháp có thể gửi yêu cầu rút lại sự đồng ý hoặc ngừng xử lý dữ liệu trực tiếp trong <em>Cài đặt → Quyền riêng tư &amp; Dữ liệu</em>.</li>
+            <li><strong>Quyền tự xóa tài khoản:</strong> Bạn có thể tự thực hiện xóa vĩnh viễn tài khoản và dữ liệu cá nhân trong <em>Cài đặt</em> (yêu cầu xác thực lại mật khẩu). Các bản sao lưu dự phòng tự động sẽ hết hạn sau tối đa <strong>30 ngày</strong>.</li>
           </ul>
         </section>
 

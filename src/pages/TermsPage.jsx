@@ -34,7 +34,7 @@ export default function TermsPage() {
             <h2 className="text-base font-bold text-emerald-400">2. Account Registration, Approval &amp; Security</h2>
             <ul className="list-disc pl-6 space-y-1.5">
               <li>
-                <strong>Eligibility &amp; Parental Consent:</strong> LVTOJ is primarily designed for students, educators, and competitive programmers. Students under 18 years old must obtain authorization from a parent or legal guardian prior to registering an account.
+                <strong>Eligibility &amp; Age Groups:</strong> LVTOJ is an educational programming platform open to students, teachers, and learners. Users <strong>under 16</strong> must confirm parent or legal guardian permission before registering; users aged <strong>16–17</strong> have independent capacity for ordinary educational study under the Vietnamese Civil Code 2015 while retaining minor privacy protections.
               </li>
               <li>
                 <strong>Admin Verification:</strong> To maintain a clean and safe learning environment, newly registered accounts are subject to manual review and approval by an Administrator before full access is granted.
@@ -158,7 +158,7 @@ export default function TermsPage() {
           <h2 className="text-base font-bold text-emerald-400">2. Đăng ký Tài khoản, Phê duyệt &amp; Bảo mật</h2>
           <ul className="list-disc pl-6 space-y-1.5">
             <li>
-              <strong>Độ tuổi &amp; Sự đồng ý của Phụ huynh:</strong> LVTOJ phục vụ mục đích giáo dục cho học sinh, sinh viên và giáo viên. Học sinh dưới 18 tuổi khi đăng ký phải được sự đồng ý của cha mẹ hoặc người giám hộ hợp pháp.
+              <strong>Độ tuổi &amp; Người giám hộ:</strong> LVTOJ là nền tảng giáo dục lập trình dành cho học sinh và người học. Học sinh <strong>dưới 16 tuổi</strong> khi đăng ký cần xác nhận có sự đồng ý của cha mẹ hoặc người giám hộ hợp pháp; người từ đủ <strong>16 đến dưới 18 tuổi</strong> có năng lực tự tham gia hoạt động học tập thông thường theo Bộ luật Dân sự 2015 và vẫn được áp dụng các biện pháp bảo vệ người chưa thành niên.
             </li>
             <li>
               <strong>Kiểm duyệt Tài khoản mới:</strong> Để đảm bảo môi trường học đường an toàn, tài khoản mới tạo sẽ ở trạng thái chờ Quản trị viên duyệt trước khi có thể đăng nhập và nộp bài.

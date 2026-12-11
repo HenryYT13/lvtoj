@@ -15,6 +15,9 @@ export default function AuthPage({ mode }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [ageBand, setAgeBand] = useState('unknown');
+  const [guardianAcknowledged, setGuardianAcknowledged] = useState(false);
   const [error, setError] = useState(null);
   const [pendingMsg, setPendingMsg] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -150,19 +153,36 @@ export default function AuthPage({ mode }) {
         }
         nav('/problems');
       } else {
-        if (!acceptedPrivacy) {
-          setError(t('auth_privacy_required'));
+        if (!acceptedPrivacy || !acceptedTerms) {
+          setError(
+            lang === 'en'
+              ? 'Please accept both the Privacy Policy and the Terms of Service.'
+              : 'Vui lòng đồng ý với cả Chính sách Quyền riêng tư và Điều khoản Dịch vụ.'
+          );
           setBusy(false);
           return;
         }
+        if (ageBand === 'under_16' && !guardianAcknowledged) {
+          setError(
+            lang === 'en'
+              ? 'Users under 16 must confirm parent or legal guardian permission.'
+              : 'Người dùng dưới 16 tuổi cần xác nhận có sự đồng ý của cha mẹ hoặc người giám hộ hợp pháp.'
+          );
+          setBusy(false);
+          return;
+        }
+        const consentMeta = { acceptedTerms, ageBand, guardianAcknowledged };
         const res = googlePending
-          ? await registerWithGoogle(googlePending.credential, username, password, acceptedPrivacy)
-          : await register(username, password, acceptedPrivacy);
+          ? await registerWithGoogle(googlePending.credential, username, password, acceptedPrivacy, consentMeta)
+          : await register(username, password, acceptedPrivacy, consentMeta);
         if (res?.pending || !res?.access_token) {
           setPendingMsg(res?.message || t('auth_pending_default'));
           setUsername('');
           setPassword('');
           setAcceptedPrivacy(false);
+          setAcceptedTerms(false);
+          setAgeBand('unknown');
+          setGuardianAcknowledged(false);
           setGooglePending(null);
         } else {
           nav('/problems');
@@ -374,7 +394,40 @@ export default function AuthPage({ mode }) {
         </div>
 
         {!isLogin && (
-          <div className="rounded-md border border-slate-800 bg-slate-950/60 p-3 space-y-1.5">
+          <div className="rounded-md border border-slate-800 bg-slate-950/60 p-3 space-y-2.5">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                {lang === 'en' ? 'Age group (privacy protection, no birth date required)' : 'Nhóm độ tuổi (để áp dụng bảo vệ quyền riêng tư, không thu thập ngày sinh)'}
+              </label>
+              <select
+                className="input text-xs py-1.5"
+                value={ageBand}
+                onChange={(e) => {
+                  setAgeBand(e.target.value);
+                  if (e.target.value !== 'under_16') setGuardianAcknowledged(false);
+                }}
+              >
+                <option value="unknown">{lang === 'en' ? 'Prefer not to say (privacy-protective defaults)' : 'Không khai báo (mặc định bảo vệ riêng tư)'}</option>
+                <option value="under_16">{lang === 'en' ? 'Under 16 years old' : 'Dưới 16 tuổi'}</option>
+                <option value="16_17">{lang === 'en' ? '16 to 17 years old' : 'Từ đủ 16 đến dưới 18 tuổi'}</option>
+                <option value="18_plus">{lang === 'en' ? '18 years or older' : 'Từ đủ 18 tuổi trở lên'}</option>
+              </select>
+              {ageBand === 'under_16' && (
+                <p className="mt-1 text-[11px] text-amber-300/90 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Under-16 accounts default to private profile (hidden from public directory).'
+                    : 'Tài khoản dưới 16 tuổi sẽ mặc định ẩn hồ sơ khỏi danh sách thành viên công khai.'}
+                </p>
+              )}
+              {ageBand === '16_17' && (
+                <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Users aged 16–17 have independent educational study capacity under Civil Code 2015, with full minor privacy protections.'
+                    : 'Người từ đủ 16 đến dưới 18 tuổi có năng lực tự tham gia học tập theo Bộ luật Dân sự 2015 và vẫn được bảo vệ quyền riêng tư người chưa thành niên.'}
+                </p>
+              )}
+            </div>
+
             <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 leading-relaxed">
               <input
                 type="checkbox"
@@ -383,21 +436,50 @@ export default function AuthPage({ mode }) {
                 required
                 className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
               />
-              <span>{t('auth_privacy_agree')}</span>
+              <span>
+                {lang === 'en' ? 'I have read and accept the ' : 'Tôi đã đọc và đồng ý với '}
+                <Link to="/privacy" target="_blank" className="text-emerald-400 hover:underline font-medium">
+                  {t('auth_privacy_link')} ↗
+                </Link>
+              </span>
             </label>
-            <div className="pl-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-              <Link to="/eula" target="_blank" className="text-slate-400 hover:text-emerald-400 hover:underline">
-                EULA ↗
-              </Link>
-              <span className="text-slate-600">•</span>
-              <Link to="/terms" target="_blank" className="text-slate-400 hover:text-emerald-400 hover:underline">
-                {t('footer_terms')} ↗
-              </Link>
-              <span className="text-slate-600">•</span>
-              <Link to="/privacy" target="_blank" className="text-emerald-400 hover:underline font-medium">
-                {t('auth_privacy_link')} ↗
-              </Link>
-            </div>
+
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 leading-relaxed">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                required
+                className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+              />
+              <span>
+                {lang === 'en' ? 'I agree to the ' : 'Tôi đồng ý với '}
+                <Link to="/terms" target="_blank" className="text-emerald-400 hover:underline font-medium">
+                  {t('footer_terms')} ↗
+                </Link>
+                {lang === 'en' ? ' and ' : ' và '}
+                <Link to="/eula" target="_blank" className="text-slate-300 hover:text-emerald-400 hover:underline">
+                  EULA ↗
+                </Link>
+              </span>
+            </label>
+
+            {ageBand === 'under_16' && (
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-amber-200 leading-relaxed border-t border-slate-800/80 pt-2">
+                <input
+                  type="checkbox"
+                  checked={guardianAcknowledged}
+                  onChange={(e) => setGuardianAcknowledged(e.target.checked)}
+                  required
+                  className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+                />
+                <span>
+                  {lang === 'en'
+                    ? 'Self-declared confirmation: My parent or legal guardian has reviewed and consented to my registration on LVTOJ.'
+                    : 'Tự xác nhận: Cha mẹ hoặc người giám hộ hợp pháp của tôi đã xem xét và đồng ý cho tôi đăng ký học tập trên LVTOJ.'}
+                </span>
+              </label>
+            )}
           </div>
         )}
 

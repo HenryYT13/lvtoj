@@ -52,18 +52,36 @@ export function AuthProvider({ children }) {
       body: { temp_token: tempToken },
     });
   };
-  const register = async (username, password, acceptedPrivacy = false) => {
-    const r = await api('/auth/register', { method: 'POST', body: { username, password, accepted_privacy: acceptedPrivacy } });
+  const register = async (username, password, acceptedPrivacy = false, consentMeta = {}) => {
+    const r = await api('/auth/register', {
+      method: 'POST',
+      body: {
+        username,
+        password,
+        accepted_privacy: acceptedPrivacy,
+        accepted_terms: consentMeta.acceptedTerms ?? true,
+        age_band: consentMeta.ageBand || 'unknown',
+        guardian_acknowledged: Boolean(consentMeta.guardianAcknowledged),
+      },
+    });
     if (r.access_token) {
       setToken(r.access_token);
       setUser(r.user);
     }
     return r;
   };
-  const registerWithGoogle = async (credential, username, password, acceptedPrivacy = false) => {
+  const registerWithGoogle = async (credential, username, password, acceptedPrivacy = false, consentMeta = {}) => {
     const r = await api('/auth/google/register', {
       method: 'POST',
-      body: { credential, username, password, accepted_privacy: acceptedPrivacy },
+      body: {
+        credential,
+        username,
+        password,
+        accepted_privacy: acceptedPrivacy,
+        accepted_terms: consentMeta.acceptedTerms ?? true,
+        age_band: consentMeta.ageBand || 'unknown',
+        guardian_acknowledged: Boolean(consentMeta.guardianAcknowledged),
+      },
     });
     return r;
   };

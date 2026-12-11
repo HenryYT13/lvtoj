@@ -9,7 +9,7 @@ import { appConfirm } from '../components/AppDialog';
 import { BUILTIN_THEMES, EXTRA_THEMES } from '../constants/ideThemes';
 import { GOOGLE_FONTS, loadGoogleFont } from '../constants/googleFonts';
 
-const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'python3'];
+const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'cpp26_themis', 'python3'];
 
 function resizeImageToDataUrl(file, maxSize = 256) {
   return new Promise((resolve, reject) => {
@@ -118,6 +118,35 @@ export default function SettingsPage() {
 
   // Backup codes modal
   const [backupCodesList, setBackupCodesList] = useState(null);
+
+  // Privacy & Data Rights state
+  const [ageBand, setAgeBand] = useState('unknown');
+  const [publicProfile, setPublicProfile] = useState(true);
+  const [privacyMsg, setPrivacyMsg] = useState('');
+  const [privacyErr, setPrivacyErr] = useState(null);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [consents, setConsents] = useState([]);
+  const [privacyRequests, setPrivacyRequests] = useState([]);
+  const [reqType, setReqType] = useState('guardian_inquiry');
+  const [reqRole, setReqRole] = useState('user');
+  const [reqContact, setReqContact] = useState('');
+  const [reqDetails, setReqDetails] = useState('');
+  const [delConfirmUsername, setDelConfirmUsername] = useState('');
+  const [delPassword, setDelPassword] = useState('');
+  const [delReason, setDelReason] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setAgeBand(user.age_band || 'unknown');
+    setPublicProfile(user.public_profile !== false);
+  }, [user?.id, user?.age_band, user?.public_profile]);
+
+  useEffect(() => {
+    if (!user || tab !== 'privacy') return;
+    api('/users/me/consents').then(setConsents).catch(() => {});
+    api('/users/me/privacy-requests').then(setPrivacyRequests).catch(() => {});
+  }, [user?.id, tab]);
 
   // Disable 2FA modal
   const [showDisableModal, setShowDisableModal] = useState(false);
@@ -486,10 +515,15 @@ export default function SettingsPage() {
       </div>
 
 <div className="grid gap-6 md:grid-cols-[200px_1fr]">
-      <nav className="flex md:flex-col gap-1">
-        {[['account','👤 Tài khoản'],['ide','🎨 Giao diện & IDE'],['security','🔐 Bảo mật & Thiết bị']].map(([k,l]) => (
+      <nav className="flex md:flex-col gap-1 overflow-x-auto pb-1">
+        {[
+          ['account', '👤 Tài khoản'],
+          ['ide', '🎨 Giao diện & IDE'],
+          ['security', '🔐 Bảo mật & Thiết bị'],
+          ['privacy', '🛡️ Quyền riêng tư & Dữ liệu'],
+        ].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={`text-left rounded-lg px-3 py-2 text-sm transition ${tab===k ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}`}>{l}</button>
+            className={`text-left whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${tab===k ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}`}>{l}</button>
         ))}
       </nav>
       <div className="space-y-6 min-w-0">
@@ -1336,6 +1370,300 @@ export default function SettingsPage() {
             ))
           )}
         </div>
+      </div>
+</>
+)}
+
+{tab === 'privacy' && (
+<>
+      <ErrorBox error={privacyErr} />
+      {privacyMsg && (
+        <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">
+          ✓ {privacyMsg}
+        </div>
+      )}
+
+      {/* 1. Age Group & Public Profile Privacy */}
+      <div className="card p-5 border-slate-800 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-100">🛡️ Phân nhóm độ tuổi &amp; Hiển thị hồ sơ</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Hệ thống không thu thập ngày sinh hay giấy tờ tùy thân. Tài khoản dưới 16 tuổi hoặc không khai báo luôn được áp dụng mặc định bảo vệ quyền riêng tư.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">Nhóm độ tuổi</label>
+            <select
+              className="input text-xs"
+              value={ageBand}
+              onChange={(e) => setAgeBand(e.target.value)}
+            >
+              <option value="unknown">Không khai báo (Mặc định bảo vệ riêng tư)</option>
+              <option value="under_16">Dưới 16 tuổi (Trẻ em - Luật Trẻ em 2016)</option>
+              <option value="16_17">Từ đủ 16 đến dưới 18 tuổi (Người chưa thành niên)</option>
+              <option value="18_plus">Từ đủ 18 tuổi trở lên</option>
+            </select>
+          </div>
+          <div className="flex items-center pt-4">
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={publicProfile}
+                onChange={(e) => setPublicProfile(e.target.checked)}
+                className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-500"
+              />
+              <span>
+                Cho phép hiển thị hồ sơ cá nhân công khai trong danh sách thành viên (<code>/users</code>).
+                <span className="block text-[11px] text-slate-500 mt-0.5">
+                  Tắt tùy chọn này để giữ hồ sơ ở chế độ riêng tư (chỉ bạn và Quản trị viên xem được).
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={privacyBusy}
+          className="btn-primary text-xs px-4 py-2"
+          onClick={async () => {
+            setPrivacyBusy(true);
+            setPrivacyErr(null);
+            setPrivacyMsg('');
+            try {
+              await api('/users/me/privacy', {
+                method: 'PATCH',
+                body: { age_band: ageBand, public_profile: publicProfile },
+              });
+              await refreshUser?.();
+              const c = await api('/users/me/consents').catch(() => []);
+              setConsents(c);
+              setPrivacyMsg('Đã lưu cài đặt quyền riêng tư.');
+            } catch (e) {
+              setPrivacyErr(e);
+            } finally {
+              setPrivacyBusy(false);
+            }
+          }}
+        >
+          {privacyBusy ? 'Đang lưu...' : 'Lưu cài đặt quyền riêng tư'}
+        </button>
+      </div>
+
+      {/* 2. Data Export */}
+      <div className="card p-5 border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-100">📦 Xuất dữ liệu cá nhân (Quyền truy cập &amp; sao lưu)</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Tải xuống toàn bộ thông tin tài khoản, lịch sử đồng ý, bài nộp, ghi chú và bình luận của bạn dưới dạng JSON.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary text-xs px-3 py-2"
+            onClick={async () => {
+              setPrivacyErr(null);
+              try {
+                const data = await api('/users/me/data-export');
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `lvtoj-data-export-${user.username}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                setPrivacyMsg('Đã xuất dữ liệu cá nhân thành công.');
+              } catch (e) {
+                setPrivacyErr(e);
+              }
+            }}
+          >
+            ⬇️ Tải xuống dữ liệu (JSON)
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Consent Withdrawal & Guardian Requests */}
+      <div className="card p-5 border-slate-800 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-100">📝 Yêu cầu Quyền riêng tư / Phụ huynh &amp; Người giám hộ</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Học sinh hoặc cha mẹ / người giám hộ hợp pháp có thể gửi yêu cầu rút lại sự đồng ý, ngừng xử lý dữ liệu hoặc hỗ trợ quyền chủ thể dữ liệu theo Luật 91/2025/QH15.
+          </p>
+        </div>
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPrivacyBusy(true);
+            setPrivacyErr(null);
+            setPrivacyMsg('');
+            try {
+              await api('/users/me/privacy-requests', {
+                method: 'POST',
+                body: {
+                  request_type: reqType,
+                  requester_role: reqRole,
+                  guardian_contact: reqContact.trim() || null,
+                  details: reqDetails.trim(),
+                },
+              });
+              setReqDetails('');
+              setReqContact('');
+              const list = await api('/users/me/privacy-requests').catch(() => []);
+              setPrivacyRequests(list);
+              await refreshUser?.();
+              setPrivacyMsg('Đã gửi yêu cầu quyền riêng tư thành công.');
+            } catch (err) {
+              setPrivacyErr(err);
+            } finally {
+              setPrivacyBusy(false);
+            }
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Loại yêu cầu</label>
+              <select className="input text-xs" value={reqType} onChange={(e) => setReqType(e.target.value)}>
+                <option value="guardian_inquiry">Yêu cầu từ Cha mẹ / Người giám hộ</option>
+                <option value="withdraw_consent">Rút lại sự đồng ý xử lý dữ liệu</option>
+                <option value="stop_processing">Yêu cầu ngừng xử lý / hạn chế hiển thị</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Người gửi yêu cầu</label>
+              <select className="input text-xs" value={reqRole} onChange={(e) => setReqRole(e.target.value)}>
+                <option value="user">Chính chủ tài khoản (Học sinh / Người dùng)</option>
+                <option value="guardian">Cha mẹ / Người giám hộ hợp pháp</option>
+              </select>
+            </div>
+          </div>
+          {reqRole === 'guardian' && (
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Email hoặc số điện thoại liên hệ của người giám hộ (không cần tải giấy tờ tùy thân)</label>
+              <input
+                className="input text-xs"
+                value={reqContact}
+                onChange={(e) => setReqContact(e.target.value)}
+                placeholder="vd: phuhuynh@example.com"
+              />
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">Nội dung chi tiết</label>
+            <textarea
+              className="input text-xs min-h-[70px]"
+              value={reqDetails}
+              onChange={(e) => setReqDetails(e.target.value)}
+              placeholder="Mô tả yêu cầu của bạn hoặc người giám hộ..."
+            />
+          </div>
+          <button type="submit" disabled={privacyBusy} className="btn-secondary text-xs px-3 py-1.5">
+            Gửi yêu cầu
+          </button>
+        </form>
+
+        {privacyRequests.length > 0 && (
+          <div className="border-t border-slate-800 pt-3 space-y-2">
+            <div className="text-xs font-semibold text-slate-300">Lịch sử yêu cầu của bạn</div>
+            {privacyRequests.map((r) => (
+              <div key={r.id} className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs flex flex-wrap justify-between gap-2">
+                <div>
+                  <span className="font-mono text-emerald-400">{r.request_type}</span> ({r.requester_role})
+                  {r.details && <p className="text-slate-400 mt-0.5">{r.details}</p>}
+                  {r.admin_note && <p className="text-sky-300 mt-0.5">Phản hồi: {r.admin_note}</p>}
+                </div>
+                <span className="font-mono text-[11px] text-slate-400 uppercase">{r.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {consents.length > 0 && (
+          <div className="border-t border-slate-800 pt-3 space-y-1.5">
+            <div className="text-xs font-semibold text-slate-300">Nhật ký đồng ý (Consent Log)</div>
+            <div className="max-h-40 overflow-y-auto space-y-1">
+              {consents.map((c) => (
+                <div key={c.id} className="text-[11px] font-mono text-slate-400 flex justify-between border-b border-slate-900 pb-1">
+                  <span>{c.purpose} (v{c.policy_version}) — {c.granted ? 'GRANTED' : 'WITHDRAWN'} [{c.method}]</span>
+                  <span>{new Date(c.created_at.endsWith('Z') ? c.created_at : c.created_at + 'Z').toLocaleString('vi-VN')}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Account Deletion */}
+      <div className="card p-5 border-red-900/50 bg-red-950/10 space-y-3">
+        <div>
+          <h2 className="text-base font-bold text-red-400">🗑️ Xóa tài khoản vĩnh viễn</h2>
+          <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+            Khi xóa tài khoản: hồ sơ cá nhân, phiên đăng nhập, liên kết Google, cài đặt 2FA, ghi chú, bình luận và các bài nộp của bạn sẽ bị xóa khỏi cơ sở dữ liệu chính ngay lập tức. Các bản sao lưu dự phòng tự động có thể mất tối đa <strong>30 ngày</strong> để tự động hết hạn.
+          </p>
+        </div>
+        {user.role === 'admin' ? (
+          <p className="text-xs text-amber-300">Tài khoản Admin không thể tự xóa trực tiếp tại đây.</p>
+        ) : (
+          <form
+            className="space-y-2.5 max-w-md"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!(await appConfirm('Hành động này không thể hoàn tác. Bạn chắc chắn muốn xóa vĩnh viễn tài khoản?', 'Xác nhận xóa tài khoản', { isDanger: true }))) return;
+              setDelBusy(true);
+              setPrivacyErr(null);
+              try {
+                await api('/users/me/delete-account', {
+                  method: 'POST',
+                  body: {
+                    confirm_username: delConfirmUsername.trim(),
+                    password: delPassword || null,
+                    reason: delReason.trim(),
+                  },
+                });
+                localStorage.removeItem('oj_token');
+                sessionStorage.removeItem('oj_token');
+                window.location.href = '/login';
+              } catch (err) {
+                setPrivacyErr(err);
+              } finally {
+                setDelBusy(false);
+              }
+            }}
+          >
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Nhập lại tên đăng nhập (<code>{user.username}</code>) để xác nhận</label>
+              <input
+                className="input text-xs"
+                value={delConfirmUsername}
+                onChange={(e) => setDelConfirmUsername(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Mật khẩu hiện tại</label>
+              <input
+                type="password"
+                className="input text-xs"
+                value={delPassword}
+                onChange={(e) => setDelPassword(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-400">Lý do (tùy chọn)</label>
+              <input
+                className="input text-xs"
+                value={delReason}
+                onChange={(e) => setDelReason(e.target.value)}
+              />
+            </div>
+            <button type="submit" disabled={delBusy} className="btn-danger text-xs px-4 py-2">
+              {delBusy ? 'Đang xóa...' : 'Xác nhận xóa tài khoản'}
+            </button>
+          </form>
+        )}
       </div>
 </>
 )}
