@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
-import { api } from '../api';
+import { api, getApiBase, getToken } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
@@ -133,7 +133,15 @@ export default function PlaygroundPage() {
   const activeFile = files.find((f) => f.id === activeFileId) || files[0];
   const code = activeFile?.content ?? '';
   const [stdin, setStdin] = useState(() => localStorage.getItem(STDIN_KEY) ?? '');
-  const [ioTab, setIoTab] = useState('input'); // 'input' | 'output' | 'errors'
+  const [ioTab, setIoTab] = useState('input'); // 'input' | 'output' | 'errors' | 'terminal'
+
+  // Interactive Terminal state
+  const [termRunning, setTermRunning] = useState(false);
+  const [termLines, setTermLines] = useState('');
+  const [termInput, setTermInput] = useState('');
+  const [termStatus, setTermStatus] = useState('');
+  const wsRef = useRef(null);
+  const termEndRef = useRef(null);
 
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
@@ -288,6 +296,134 @@ export default function PlaygroundPage() {
     setToast({ text, ok });
     setTimeout(() => setToast(null), 3200);
   }, []);
+
+  useEffect(() => {
+    if (ioTab === 'terminal' && termEndRef.current) {
+      termEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [termLines, ioTab]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        wsRef.current?.close();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
+  const stopInteractiveTerm = useCallback(() => {
+    if (wsRef.current) {
+      try {
+        if (wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: 'kill' }));
+        }
+        wsRef.current.close();
+      } catch {
+        /* ignore */
+      }
+      wsRef.current = null;
+    }
+    setTermRunning(false);
+    setTermStatus('Stopped');
+  }, []);
+
+  const startInteractiveTerm = useCallback(() => {
+    const curFile = activeFileRef.current;
+    if (curFile && !isRunnableFile(curFile.name)) {
+      showToast(`File "${curFile.name}" là file dữ liệu. Hãy chọn file .cpp hoặc .py để chạy Terminal!`, false);
+      return;
+    }
+    const currentCode = (editorRef.current ? editorRef.current.getValue() : codeRef.current) || '';
+    if (!currentCode.trim()) return;
+
+    if (wsRef.current) {
+      try {
+        wsRef.current.close();
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const isPy = curFile?.name?.toLowerCase().endsWith('.py');
+    const targetLang = isPy ? 'python3' : (langRef.current === 'python3' ? 'cpp17' : langRef.current);
+    const extraFiles = {};
+    for (const f of filesRef.current || []) {
+      if (!curFile || f.id !== curFile.id) {
+        if (!isRunnableFile(f.name) || f.name.toLowerCase().endsWith('.h') || f.name.toLowerCase().endsWith('.hpp')) {
+          extraFiles[f.name] = f.content || '';
+        }
+      }
+    }
+
+    setIoTab('terminal');
+    setTermRunning(true);
+    setTermStatus('Connecting...');
+    setTermLines(`$ compile & run ${curFile?.name || 'main'} (${targetLang})\n`);
+
+    const wsBase = getApiBase().replace(/^http/, 'ws');
+    const token = getToken() || '';
+    const ws = new WebSocket(`${wsBase}/playground/ws/run?token=${encodeURIComponent(token)}`);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      ws.send(
+        JSON.stringify({
+          language: targetLang,
+          source_code: currentCode,
+          filename: curFile?.name || undefined,
+          extra_files: extraFiles,
+          memory_limit_mb: 256,
+          session_timeout_sec: 60,
+        })
+      );
+    };
+
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'status') {
+          setTermStatus(msg.message || msg.status || '');
+        } else if (msg.type === 'output') {
+          setTermLines((prev) => prev + (msg.data || ''));
+        } else if (msg.type === 'ce') {
+          setTermLines((prev) => prev + `\n[Compilation Error]\n${msg.compile_output || ''}\n`);
+          setTermStatus('CE');
+          setTermRunning(false);
+        } else if (msg.type === 'error') {
+          setTermLines((prev) => prev + `\n[Error] ${msg.message || 'Unknown error'}\n`);
+          setTermStatus('Error');
+          setTermRunning(false);
+        } else if (msg.type === 'exit') {
+          setTermLines((prev) => prev + `\n[Process exited with code ${msg.exit_code} in ${msg.execution_time_ms} ms]\n`);
+          setTermStatus(`Exited (${msg.exit_code})`);
+          setTermRunning(false);
+        }
+      } catch {
+        /* ignore malformed ws frame */
+      }
+    };
+
+    ws.onerror = () => {
+      setTermLines((prev) => prev + '\n[WebSocket connection error]\n');
+      setTermStatus('Disconnected');
+      setTermRunning(false);
+    };
+
+    ws.onclose = () => {
+      setTermRunning(false);
+      wsRef.current = null;
+    };
+  }, [showToast]);
+
+  const sendTermInput = (e) => {
+    e.preventDefault();
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    const line = termInput + '\n';
+    wsRef.current.send(JSON.stringify({ type: 'input', data: line }));
+    setTermInput('');
+  };
 
   const handleRun = useCallback(async () => {
     if (running) return;
@@ -474,6 +610,15 @@ export default function PlaygroundPage() {
             </button>
             <button
               type="button"
+              className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-500/15"
+              disabled={!code.trim()}
+              onClick={termRunning ? stopInteractiveTerm : startInteractiveTerm}
+              title="Chạy tương tác qua Terminal (gõ input trực tiếp theo thời gian thực)"
+            >
+              {termRunning ? '■ Dừng Terminal' : `💻 Terminal (${activeFile?.name || curLang.filename})`}
+            </button>
+            <button
+              type="button"
               className="btn-primary text-xs font-semibold"
               disabled={running || !code.trim()}
               onClick={handleRun}
@@ -617,6 +762,18 @@ export default function PlaygroundPage() {
               <span>{t('pg_tab_errors')}</span>
               {hasErrors && <span className="h-2 w-2 rounded-full bg-rose-500" />}
             </button>
+            <button
+              type="button"
+              onClick={() => setIoTab('terminal')}
+              className={`flex items-center gap-1.5 rounded-t-md px-3 py-1.5 text-xs font-semibold transition border-b-2 ${
+                ioTab === 'terminal'
+                  ? 'border-sky-500 text-sky-400 bg-slate-950/70'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>💻 Terminal</span>
+              {termRunning && <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />}
+            </button>
 
             {ioTab === 'output' && result?.stdout && (
               <div className="ml-auto pr-1">
@@ -683,6 +840,69 @@ export default function PlaygroundPage() {
                     {t('pg_errors_empty')}
                   </p>
                 )}
+              </div>
+            )}
+
+            {ioTab === 'terminal' && (
+              <div className="flex h-full flex-col gap-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>
+                    Trạng thái:{' '}
+                    <strong className={termRunning ? 'text-emerald-400' : 'text-slate-300'}>
+                      {termStatus || (termRunning ? 'Running' : 'Idle')}
+                    </strong>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {!termRunning ? (
+                      <button
+                        type="button"
+                        onClick={startInteractiveTerm}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-300 hover:bg-emerald-500/25"
+                      >
+                        ▶ Chạy lại
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={stopInteractiveTerm}
+                        className="rounded border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-rose-300 hover:bg-rose-500/25"
+                      >
+                        ■ Dừng
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTermLines('')}
+                      className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-300 hover:bg-slate-800"
+                    >
+                      🧹 Xóa
+                    </button>
+                  </div>
+                </div>
+
+                <pre className="flex-1 min-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-800 bg-black/90 p-3 font-mono text-xs text-emerald-300 leading-relaxed">
+                  {termLines || 'Bấm "💻 Terminal" để biên dịch và chạy chương trình ở chế độ tương tác (nhập dữ liệu trực tiếp)...'}
+                  <span ref={termEndRef} />
+                </pre>
+
+                <form onSubmit={sendTermInput} className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-emerald-400 font-bold">&gt;</span>
+                  <input
+                    type="text"
+                    className="input flex-1 font-mono text-xs py-1.5"
+                    value={termInput}
+                    onChange={(e) => setTermInput(e.target.value)}
+                    disabled={!termRunning}
+                    placeholder={termRunning ? 'Nhập dữ liệu rồi nhấn Enter để gửi vào stdin...' : 'Chương trình chưa chạy'}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!termRunning}
+                    className="btn-primary text-xs px-3 py-1.5"
+                  >
+                    Gửi
+                  </button>
+                </form>
               </div>
             )}
           </div>
