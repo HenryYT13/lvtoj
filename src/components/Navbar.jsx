@@ -295,7 +295,11 @@ export default function Navbar() {
                         type="button"
                         onClick={() => {
                           setUserOpen(false);
-                          logout();
+                          logout().then(ok => {
+                            if (!ok) window.alert(lang === 'vi'
+                              ? 'Đã đăng xuất trên máy này. Chưa xác nhận được việc thu hồi phiên trên máy chủ.'
+                              : 'Signed out locally. Server session revocation could not be confirmed.');
+                          });
                           nav('/problems');
                         }}
                         className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition"

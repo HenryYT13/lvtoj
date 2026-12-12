@@ -8,11 +8,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(!!getToken());
 
   useEffect(() => {
-    if (!getToken()) return;
+    const initial = getToken();
+    if (!initial) return;
     api('/auth/me')
-      .then(setUser)
+      .then(u => { if (getToken() === initial) setUser(u); })
       .catch((err) => {
-        if (err?.status === 401) {
+        if (getToken() === initial && err?.status === 401) {
           setToken(null);
         }
       })
@@ -59,7 +60,7 @@ export function AuthProvider({ children }) {
         username,
         password,
         accepted_privacy: acceptedPrivacy,
-        accepted_terms: consentMeta.acceptedTerms ?? true,
+        accepted_terms: consentMeta.acceptedTerms ?? false,
         age_band: consentMeta.ageBand || 'unknown',
         guardian_acknowledged: Boolean(consentMeta.guardianAcknowledged),
       },
@@ -78,14 +79,19 @@ export function AuthProvider({ children }) {
         username,
         password,
         accepted_privacy: acceptedPrivacy,
-        accepted_terms: consentMeta.acceptedTerms ?? true,
+        accepted_terms: consentMeta.acceptedTerms ?? false,
         age_band: consentMeta.ageBand || 'unknown',
         guardian_acknowledged: Boolean(consentMeta.guardianAcknowledged),
       },
     });
     return r;
   };
-  const logout = () => { setToken(null); setUser(null); };
+  const logout = () => {
+    const revoke = api('/auth/sessions/revoke', { method: 'POST' });
+    setToken(null);
+    setUser(null);
+    return revoke.then(() => true, err => err?.status === 401);
+  };
   const refreshUser = async () => {
     if (!getToken()) return null;
     const u = await api('/auth/me');
