@@ -6,7 +6,7 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import { CopyButton, ErrorBox, Spinner } from '../components/ui';
-import { appConfirm } from '../components/AppDialog';
+import { appConfirm, appPrompt } from '../components/AppDialog';
 
 const DEFAULT_LANGS = [
   { id: 'cpp14', label: 'C++14', flag: '-std=c++14', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
@@ -46,8 +46,39 @@ else:
 
 const getTemplate = (langId) => (langId === 'python3' ? PY_DEFAULT : CPP_DEFAULT);
 const codeKey = (langId) => `oj_playground_code_${langId}`;
+const FILES_KEY = 'oj_playground_files_v1';
+const ACTIVE_FILE_KEY = 'oj_playground_active_file_v1';
 const STDIN_KEY = 'oj_playground_stdin';
 const FONT_KEY = 'oj_playground_fontsize';
+
+const getMonacoLangByFilename = (name, fallbackLang) => {
+  const low = (name || '').toLowerCase();
+  if (low.endsWith('.py')) return 'python';
+  if (low.endsWith('.cpp') || low.endsWith('.cc') || low.endsWith('.cxx') || low.endsWith('.c') || low.endsWith('.h') || low.endsWith('.hpp')) return 'cpp';
+  if (low.endsWith('.inp') || low.endsWith('.out') || low.endsWith('.txt')) return 'plaintext';
+  return fallbackLang === 'python3' ? 'python' : 'cpp';
+};
+
+const isRunnableFile = (name) => {
+  const low = (name || '').toLowerCase();
+  return low.endsWith('.cpp') || low.endsWith('.cc') || low.endsWith('.cxx') || low.endsWith('.c') || low.endsWith('.py');
+};
+
+const loadInitialFiles = (defaultLang) => {
+  try {
+    const raw = localStorage.getItem(FILES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    /* ignore */
+  }
+  const initLang = DEFAULT_LANGS.some((l) => l.id === defaultLang) ? defaultLang : 'cpp17';
+  const initName = initLang === 'python3' ? 'main.py' : 'main.cpp';
+  const initContent = localStorage.getItem(codeKey(initLang)) ?? getTemplate(initLang);
+  return [{ id: 'f_1', name: initName, language: initLang, content: initContent }];
+};
 
 const STATUS_BADGE = {
   READY: 'border-slate-700 bg-slate-800/70 text-slate-300',
@@ -94,7 +125,13 @@ export default function PlaygroundPage() {
     return DEFAULT_LANGS.some((l) => l.id === saved) ? saved : 'cpp17';
   });
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem(FONT_KEY)) || 14);
-  const [code, setCode] = useState(() => localStorage.getItem(codeKey(lang)) ?? getTemplate(lang));
+  const [files, setFiles] = useState(() => loadInitialFiles(lang));
+  const [activeFileId, setActiveFileId] = useState(() => {
+    const savedId = localStorage.getItem(ACTIVE_FILE_KEY);
+    return savedId || 'f_1';
+  });
+  const activeFile = files.find((f) => f.id === activeFileId) || files[0];
+  const code = activeFile?.content ?? '';
   const [stdin, setStdin] = useState(() => localStorage.getItem(STDIN_KEY) ?? '');
   const [ioTab, setIoTab] = useState('input'); // 'input' | 'output' | 'errors'
 
@@ -105,6 +142,10 @@ export default function PlaygroundPage() {
 
   const editorRef = useRef(null);
   const runRef = useRef(null);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const activeFileRef = useRef(activeFile);
+  activeFileRef.current = activeFile;
   const codeRef = useRef(code);
   codeRef.current = code;
   const stdinRef = useRef(stdin);
@@ -126,18 +167,116 @@ export default function PlaygroundPage() {
   }, []);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(FILES_KEY, JSON.stringify(files));
+    } catch {
+      /* ignore */
+    }
+  }, [files]);
+
+  useEffect(() => {
+    if (activeFile?.id) {
+      localStorage.setItem(ACTIVE_FILE_KEY, activeFile.id);
+    }
+  }, [activeFile?.id]);
+
+  useEffect(() => {
     localStorage.setItem('oj_lang', lang);
-    setCode(localStorage.getItem(codeKey(lang)) ?? getTemplate(lang));
   }, [lang]);
 
   useEffect(() => {
     localStorage.setItem(FONT_KEY, String(fontSize));
   }, [fontSize]);
 
+  const selectFile = (file) => {
+    setActiveFileId(file.id);
+    const low = (file.name || '').toLowerCase();
+    if (low.endsWith('.py')) {
+      setLang('python3');
+    } else if (low.endsWith('.cpp') || low.endsWith('.cc') || low.endsWith('.cxx') || low.endsWith('.c')) {
+      setLang(file.language && file.language !== 'python3' ? file.language : (lang === 'python3' ? 'cpp17' : lang));
+    }
+  };
+
+  const handleLanguageChange = (newLang) => {
+    setLang(newLang);
+    if (activeFile && isRunnableFile(activeFile.name)) {
+      setFiles((prev) =>
+        prev.map((f) => (f.id === activeFile.id ? { ...f, language: newLang } : f))
+      );
+    }
+  };
+
   const onCodeChange = (val) => {
     const v = val ?? '';
-    setCode(v);
+    if (!activeFile) return;
+    setFiles((prev) =>
+      prev.map((f) => (f.id === activeFile.id ? { ...f, content: v } : f))
+    );
     localStorage.setItem(codeKey(lang), v);
+  };
+
+  const handleCreateFile = async () => {
+    const rawName = await appPrompt(
+      'Nhập tên file mới (vd: bai1.cpp, solve.py, BAI1.INP, helper.h):',
+      'Tạo file mới',
+      'bai1.cpp'
+    );
+    const name = (rawName || '').trim().replace(/[/\\]/g, '');
+    if (!name) return;
+    if (files.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
+      showToast(`File "${name}" đã tồn tại`, false);
+      return;
+    }
+    const low = name.toLowerCase();
+    const fileLang = low.endsWith('.py') ? 'python3' : (lang === 'python3' ? 'cpp17' : lang);
+    const defaultContent = low.endsWith('.py')
+      ? PY_DEFAULT
+      : (low.endsWith('.cpp') || low.endsWith('.cc') || low.endsWith('.cxx') || low.endsWith('.c'))
+      ? CPP_DEFAULT
+      : '';
+    const newFile = {
+      id: `f_${Date.now()}`,
+      name,
+      language: fileLang,
+      content: defaultContent,
+    };
+    setFiles((prev) => [...prev, newFile]);
+    setActiveFileId(newFile.id);
+    if (isRunnableFile(name)) {
+      setLang(fileLang);
+    }
+  };
+
+  const handleRenameFile = async (file) => {
+    const rawName = await appPrompt('Nhập tên file mới:', 'Đổi tên file', file.name);
+    const name = (rawName || '').trim().replace(/[/\\]/g, '');
+    if (!name || name === file.name) return;
+    if (files.some((f) => f.id !== file.id && f.name.toLowerCase() === name.toLowerCase())) {
+      showToast(`File "${name}" đã tồn tại`, false);
+      return;
+    }
+    const low = name.toLowerCase();
+    const updatedLang = low.endsWith('.py') ? 'python3' : (file.language === 'python3' ? 'cpp17' : file.language);
+    setFiles((prev) =>
+      prev.map((f) => (f.id === file.id ? { ...f, name, language: updatedLang } : f))
+    );
+    if (file.id === activeFile?.id && isRunnableFile(name)) {
+      setLang(updatedLang);
+    }
+  };
+
+  const handleDeleteFile = async (file) => {
+    if (files.length <= 1) {
+      showToast('Cần giữ lại ít nhất 1 file trong workspace', false);
+      return;
+    }
+    if (!(await appConfirm(`Xóa file "${file.name}"?`, 'Xóa file', { isDanger: true }))) return;
+    const remaining = files.filter((f) => f.id !== file.id);
+    setFiles(remaining);
+    if (activeFile?.id === file.id && remaining[0]) {
+      selectFile(remaining[0]);
+    }
   };
 
   const onStdinChange = (val) => {
@@ -152,17 +291,36 @@ export default function PlaygroundPage() {
 
   const handleRun = useCallback(async () => {
     if (running) return;
+    const curFile = activeFileRef.current;
+    if (curFile && !isRunnableFile(curFile.name)) {
+      showToast(`File "${curFile.name}" là file dữ liệu. Hãy chọn file .cpp hoặc .py để compile & chạy!`, false);
+      return;
+    }
     const currentCode = (editorRef.current ? editorRef.current.getValue() : codeRef.current) || '';
     if (!currentCode.trim()) return;
+    const isPy = curFile?.name?.toLowerCase().endsWith('.py');
+    const targetLang = isPy ? 'python3' : (langRef.current === 'python3' ? 'cpp17' : langRef.current);
+
+    const extraFiles = {};
+    for (const f of filesRef.current || []) {
+      if (!curFile || f.id !== curFile.id) {
+        if (!isRunnableFile(f.name) || f.name.toLowerCase().endsWith('.h') || f.name.toLowerCase().endsWith('.hpp')) {
+          extraFiles[f.name] = f.content || '';
+        }
+      }
+    }
+
     setRunning(true);
     setError(null);
     try {
       const res = await api('/playground/run', {
         method: 'POST',
         body: {
-          language: langRef.current,
+          language: targetLang,
           source_code: currentCode,
           stdin: stdinRef.current,
+          filename: curFile?.name || undefined,
+          extra_files: extraFiles,
           time_limit_ms: 2000,
           memory_limit_mb: 256,
         },
@@ -274,7 +432,7 @@ export default function PlaygroundPage() {
             className="input w-auto text-xs font-semibold"
             value={lang}
             disabled={running}
-            onChange={(e) => setLang(e.target.value)}
+            onChange={(e) => handleLanguageChange(e.target.value)}
           >
             {languages.map((l) => (
               <option key={l.id} value={l.id}>{l.label}</option>
@@ -282,7 +440,7 @@ export default function PlaygroundPage() {
           </select>
 
           <span className="rounded border border-slate-800 bg-slate-950 px-2 py-1 font-mono text-xs text-emerald-400">
-            {curLang.filename}
+            {activeFile?.name || curLang.filename}
           </span>
 
           {(curLang.compiler_version || curLang.flag) && (
@@ -320,10 +478,63 @@ export default function PlaygroundPage() {
               disabled={running || !code.trim()}
               onClick={handleRun}
             >
-              {running ? <Spinner className="h-3.5 w-3.5" /> : '▶'} {running ? t('pg_running') : `${t('pg_run')} (⌘/Ctrl+↵)`}
+              {running ? <Spinner className="h-3.5 w-3.5" /> : '▶'} {running ? t('pg_running') : `Compile & ${t('pg_run')} (${activeFile?.name || curLang.filename})`}
             </button>
           </div>
         </div>
+      </div>
+
+      {/* File Tabs Bar */}
+      <div className="border-b border-slate-800 bg-slate-950/90 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+        {files.map((f) => {
+          const isActive = f.id === activeFile?.id;
+          return (
+            <div
+              key={f.id}
+              onClick={() => selectFile(f)}
+              className={`group flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono cursor-pointer shrink-0 transition ${
+                isActive
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold'
+                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+              }`}
+            >
+              <span>{f.name}</span>
+              {isActive && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRenameFile(f);
+                  }}
+                  title="Đổi tên file"
+                  className="text-[11px] text-slate-400 hover:text-sky-300 px-0.5"
+                >
+                  ✏️
+                </button>
+              )}
+              {files.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteFile(f);
+                  }}
+                  title="Xóa file"
+                  className="text-slate-500 hover:text-rose-400 px-0.5 font-bold"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          onClick={handleCreateFile}
+          className="rounded-md border border-dashed border-slate-700 bg-slate-900/40 px-2.5 py-1 text-xs font-medium text-sky-400 hover:border-sky-500/60 hover:bg-sky-500/10 shrink-0 transition"
+        >
+          + Tạo file
+        </button>
       </div>
 
       {/* Main Split Workspace */}
@@ -334,7 +545,7 @@ export default function PlaygroundPage() {
           <Editor
             height="100%"
             theme={theme === 'white' ? 'light' : 'vs-dark'}
-            language={curLang.monaco}
+            language={getMonacoLangByFilename(activeFile?.name, lang)}
             value={code}
             onChange={onCodeChange}
             onMount={(editor, monaco) => {
