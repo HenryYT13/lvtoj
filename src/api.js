@@ -27,7 +27,16 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(base + path, { method, headers, body: payload, redirect: 'error' });
+  let res;
+  try {
+    res = await fetch(base + path, { method, headers, body: payload, redirect: 'follow' });
+  } catch {
+    try {
+      res = await fetch(base + path, { method, headers, body: payload, redirect: 'follow' });
+    } catch {
+      throw new Error('Không thể kết nối tới máy chủ API. Vui lòng thử lại sau.');
+    }
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
