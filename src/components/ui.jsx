@@ -138,8 +138,11 @@ export const toLocalDatetimeInput = (iso) => {
 };
 export const LANG_LABEL = {
   cpp14: 'C++14',
+  cpp14_themis: 'C++14-Themis',
   cpp17: 'C++17',
+  cpp17_themis: 'C++17-Themis',
   cpp20: 'C++20',
+  cpp20_themis: 'C++20-Themis',
   cpp26: 'C++26',
   cpp26_themis: 'C++26-Themis',
   python3: 'Python 3',

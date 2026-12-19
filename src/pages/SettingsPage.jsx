@@ -9,7 +9,17 @@ import { appConfirm } from '../components/AppDialog';
 import { BUILTIN_THEMES, EXTRA_THEMES } from '../constants/ideThemes';
 import { GOOGLE_FONTS, loadGoogleFont } from '../constants/googleFonts';
 
-const DEFAULT_LANG_OPTIONS = ['cpp14', 'cpp17', 'cpp20', 'cpp26', 'cpp26_themis', 'python3'];
+const DEFAULT_LANG_OPTIONS = [
+  'cpp14',
+  'cpp14_themis',
+  'cpp17',
+  'cpp17_themis',
+  'cpp20',
+  'cpp20_themis',
+  'cpp26',
+  'cpp26_themis',
+  'python3',
+];
 
 function resizeImageToDataUrl(file, maxSize = 256) {
   return new Promise((resolve, reject) => {
@@ -58,7 +68,7 @@ export default function SettingsPage() {
   // Default programming language
   const [defaultLang, setDefaultLang] = useState(() => {
     const saved = localStorage.getItem('oj_lang');
-    return DEFAULT_LANG_OPTIONS.includes(saved) ? saved : 'cpp17';
+    return DEFAULT_LANG_OPTIONS.includes(saved) ? saved : 'cpp26_themis';
   });
   const [langMsg, setLangMsg] = useState('');
   const [tab, setTab] = useState('account');
@@ -67,7 +77,7 @@ export default function SettingsPage() {
   const [ideFont, setIdeFont] = useState(() => localStorage.getItem('oj_ide_font') || 'JetBrains Mono');
   const [ideFontSize, setIdeFontSize] = useState(() => Number(localStorage.getItem('oj_ide_font_size') || 14));
   const [fontSearch, setFontSearch] = useState('');
-  const [tplLang, setTplLang] = useState('cpp17');
+  const [tplLang, setTplLang] = useState('cpp26_themis');
   const [templates, setTemplates] = useState({});
   const [tplMsg, setTplMsg] = useState('');
 
@@ -1287,6 +1297,17 @@ export default function SettingsPage() {
               </option>
             ))}
           </select>
+        </div>
+        <div className="rounded-lg border border-sky-500/30 bg-sky-950/25 px-3 py-2 text-xs text-slate-300 space-y-1">
+          <div className="font-semibold text-sky-300">💡 Từ khóa tự động thay thế tên file INP / OUT của đề bài:</div>
+          <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-slate-300">
+            <li>
+              Nhập <code className="rounded bg-slate-900 px-1.5 py-0.5 text-amber-300 font-bold">*debai*</code> → tự động thay bằng tên file INP/OUT của đề bài dạng <strong>CHỮ IN HOA</strong> (ví dụ bài <code className="text-emerald-300">DEMUOC</code> thì <code className="text-slate-200">freopen("*debai*.INP", "r", stdin);</code> thành <code className="text-emerald-300">freopen("DEMUOC.INP", "r", stdin);</code>).
+            </li>
+            <li>
+              Nhập <code className="rounded bg-slate-900 px-1.5 py-0.5 text-amber-300 font-bold">*debai_lower*</code> → tự động thay bằng tên file dạng <strong>chữ thường</strong> (ví dụ <code className="text-emerald-300">demuoc.inp</code>).
+            </li>
+          </ul>
         </div>
         <textarea
           rows={8}

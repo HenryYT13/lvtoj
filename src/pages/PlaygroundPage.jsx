@@ -10,8 +10,11 @@ import { appConfirm, appPrompt } from '../components/AppDialog';
 
 const DEFAULT_LANGS = [
   { id: 'cpp14', label: 'C++14', flag: '-std=c++14', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp14_themis', label: 'C++14-Themis', flag: '-std=c++14 -O2 -s -static -lm', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
   { id: 'cpp17', label: 'C++17', flag: '-std=c++17', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp17_themis', label: 'C++17-Themis', flag: '-std=c++17 -O2 -s -static -lm', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
   { id: 'cpp20', label: 'C++20', flag: '-std=c++20', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
+  { id: 'cpp20_themis', label: 'C++20-Themis', flag: '-std=c++20 -O2 -s -static -lm', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
   { id: 'cpp26', label: 'C++26', flag: '-std=c++26', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
   { id: 'cpp26_themis', label: 'C++26-Themis', flag: '-std=c++26 -O2 -s -static -lm', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
   { id: 'python3', label: 'Python 3', flag: '', filename: 'main.py', monaco: 'python', compiler_version: '' },
@@ -74,7 +77,7 @@ const loadInitialFiles = (defaultLang) => {
   } catch {
     /* ignore */
   }
-  const initLang = DEFAULT_LANGS.some((l) => l.id === defaultLang) ? defaultLang : 'cpp17';
+  const initLang = DEFAULT_LANGS.some((l) => l.id === defaultLang) ? defaultLang : 'cpp26_themis';
   const initName = initLang === 'python3' ? 'main.py' : 'main.cpp';
   const initContent = localStorage.getItem(codeKey(initLang)) ?? getTemplate(initLang);
   return [{ id: 'f_1', name: initName, language: initLang, content: initContent }];
@@ -122,7 +125,7 @@ export default function PlaygroundPage() {
   const [judgeAvailable, setJudgeAvailable] = useState(true);
   const [lang, setLang] = useState(() => {
     const saved = localStorage.getItem('oj_lang');
-    return DEFAULT_LANGS.some((l) => l.id === saved) ? saved : 'cpp17';
+    return DEFAULT_LANGS.some((l) => l.id === saved) ? saved : 'cpp26_themis';
   });
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem(FONT_KEY)) || 14);
   const [files, setFiles] = useState(() => loadInitialFiles(lang));

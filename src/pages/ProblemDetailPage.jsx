@@ -13,8 +13,11 @@ import { loadGoogleFont } from '../constants/googleFonts';
 
 const LANGUAGES = [
   { id: 'cpp14', label: 'C++14', monaco: 'cpp' },
+  { id: 'cpp14_themis', label: 'C++14-Themis', monaco: 'cpp' },
   { id: 'cpp17', label: 'C++17', monaco: 'cpp' },
+  { id: 'cpp17_themis', label: 'C++17-Themis', monaco: 'cpp' },
   { id: 'cpp20', label: 'C++20', monaco: 'cpp' },
+  { id: 'cpp20_themis', label: 'C++20-Themis', monaco: 'cpp' },
   { id: 'cpp26', label: 'C++26', monaco: 'cpp' },
   { id: 'cpp26_themis', label: 'C++26-Themis', monaco: 'cpp' },
   { id: 'python3', label: 'Python 3', monaco: 'python' },
@@ -39,8 +42,11 @@ ${slug ? `\n    if(fopen("${slug}.INP", "r")){\n        freopen("${slug}.INP", "
 
 const TEMPLATES = {
   cpp14: cppTemplate,
+  cpp14_themis: cppTemplate,
   cpp17: cppTemplate,
+  cpp17_themis: cppTemplate,
   cpp20: cppTemplate,
+  cpp20_themis: cppTemplate,
   cpp26: cppTemplate,
   cpp26_themis: cppTemplate,
   python3: (io) => {
@@ -49,6 +55,15 @@ const TEMPLATES = {
       ? `with open("${slug}.INP") as f:\n    data = f.read().split()\n\nresult = sum(map(int, data))\n\nwith open("${slug}.OUT", "w") as f:\n    f.write(str(result) + "\\n")\n`
       : `import sys\ninput = sys.stdin.readline\n\na, b = map(int, input().split())\nprint(a + b)\n`;
   },
+};
+
+const applyTemplatePlaceholders = (tpl, problem) => {
+  const slug = (problem?.io_filename || problem?.code || '').trim();
+  const upper = slug.toUpperCase();
+  const lower = slug.toLowerCase();
+  return String(tpl || '')
+    .replace(/\*debai\*/gi, upper)
+    .replace(/\*debai_lower\*/gi, lower);
 };
 
 const draftKey = (pid, lang) => `oj_draft_${pid}_${lang}`;
@@ -83,7 +98,7 @@ export default function ProblemDetailPage() {
   const [error, setError] = useState(null);
   const [lang, setLang] = useState(() => {
     const saved = localStorage.getItem('oj_lang');
-    return LANGUAGES.some((l) => l.id === saved) ? saved : 'cpp17';
+    return LANGUAGES.some((l) => l.id === saved) ? saved : 'cpp26_themis';
   });
   const [code, setCode] = useState('');
   const [phase, setPhase] = useState(null); // null | running
@@ -122,7 +137,11 @@ export default function ProblemDetailPage() {
   useEffect(() => {
     if (!problem) return;
     const draft = localStorage.getItem(draftKey(problem.id, lang));
-    const initial = draft ?? (customTemplates[lang]?.trim() ? customTemplates[lang] : (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename));
+    const initial = draft ?? (
+      customTemplates[lang]?.trim()
+        ? applyTemplatePlaceholders(customTemplates[lang], problem)
+        : (TEMPLATES[lang] || TEMPLATES.cpp26_themis)(problem.io_filename)
+    );
     setCode(initial);
     if (draft === null) placeCursorInTemplate(initial);
   }, [problem, lang, customTemplates, placeCursorInTemplate]);
@@ -717,7 +736,9 @@ export default function ProblemDetailPage() {
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
             onClick={async () => {
               if (await appConfirm(t('pdet_reset_confirm'), 'Khôi phục code mẫu')) {
-                const tpl = (TEMPLATES[lang] || TEMPLATES.cpp17)(problem.io_filename);
+                const tpl = customTemplates[lang]?.trim()
+                  ? applyTemplatePlaceholders(customTemplates[lang], problem)
+                  : (TEMPLATES[lang] || TEMPLATES.cpp26_themis)(problem.io_filename);
                 onCodeChange(tpl);
                 placeCursorInTemplate(tpl);
               }
