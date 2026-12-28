@@ -3,19 +3,21 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 
-function timeAgo(iso) {
+function timeAgo(iso, t) {
   if (!iso) return '';
   const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z');
   const diff = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
-  if (diff < 60) return `${diff}s trước`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}p trước`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h trước`;
-  return `${Math.floor(diff / 86400)}d trước`;
+  if (diff < 60) return t('time_sec_ago', { n: diff });
+  if (diff < 3600) return t('time_min_ago', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('time_hour_ago', { n: Math.floor(diff / 3600) });
+  return t('time_day_ago', { n: Math.floor(diff / 86400) });
 }
 
 export default function NotificationBell() {
   const { user } = useAuth();
+  const { t } = useLang();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -187,8 +189,8 @@ export default function NotificationBell() {
     setPerm(res);
     if (res === 'granted') {
       await syncVapidSubscription();
-      new Notification('🔔 Đã bật thông báo đẩy LVTOJ', {
-        body: 'Bạn sẽ nhận thông báo ngay cả khi đóng tab trình duyệt.',
+      new Notification(t('notif_push_enabled_title'), {
+        body: t('notif_push_enabled_body'),
       });
     }
   };
@@ -240,7 +242,7 @@ export default function NotificationBell() {
           if (!open) fetchNotifications();
         }}
         className="relative flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white transition"
-        title="Thông báo"
+        title={t('notif_title')}
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path
@@ -260,7 +262,7 @@ export default function NotificationBell() {
         <div className="absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-2.5 bg-slate-950/60">
             <span className="text-xs font-bold text-slate-100">
-              Thông báo {unread > 0 ? `(${unread} mới)` : ''}
+              {t('notif_title')} {unread > 0 ? t('notif_new_count', { count: unread }) : ''}
             </span>
             <div className="flex items-center gap-2">
               {perm === 'default' && (
@@ -269,7 +271,7 @@ export default function NotificationBell() {
                   onClick={requestPush}
                   className="rounded bg-sky-500/20 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/30"
                 >
-                  🔔 Bật Push
+                  {t('notif_enable_push')}
                 </button>
               )}
               {unread > 0 && (
@@ -278,7 +280,7 @@ export default function NotificationBell() {
                   onClick={markAllRead}
                   className="text-[11px] text-slate-400 hover:text-sky-300"
                 >
-                  Đọc tất cả
+                  {t('notif_mark_all')}
                 </button>
               )}
               {items.length > 0 && (
@@ -286,9 +288,9 @@ export default function NotificationBell() {
                   type="button"
                   onClick={deleteAllNotifs}
                   className="text-[11px] text-slate-400 hover:text-rose-400 transition"
-                  title="Xóa toàn bộ thông báo"
+                  title={t('notif_delete_all_tip')}
                 >
-                  Xóa tất cả
+                  {t('notif_delete_all')}
                 </button>
               )}
             </div>
@@ -296,13 +298,13 @@ export default function NotificationBell() {
 
           {perm === 'denied' && (
             <div className="border-b border-slate-800 bg-amber-950/30 px-3.5 py-1.5 text-[11px] text-amber-300">
-              Trình duyệt đang chặn Push Notification — hãy cấp quyền thông báo cho trang web nếu muốn nhận pop-up.
+              {t('notif_push_denied')}
             </div>
           )}
 
           <div className="max-h-96 overflow-y-auto divide-y divide-slate-800/70">
             {items.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-500">Chưa có thông báo nào.</div>
+              <div className="py-8 text-center text-xs text-slate-500">{t('notif_empty')}</div>
             ) : (
               items.map((n) => (
                 <div
@@ -317,7 +319,7 @@ export default function NotificationBell() {
                       <span className={`text-xs font-semibold ${!n.is_read ? 'text-white' : 'text-slate-300'}`}>
                         {n.title}
                       </span>
-                      <span className="shrink-0 text-[10px] text-slate-500">{timeAgo(n.created_at)}</span>
+                      <span className="shrink-0 text-[10px] text-slate-500">{timeAgo(n.created_at, t)}</span>
                     </div>
                     {n.message && (
                       <p className="mt-0.5 text-[11px] text-slate-400 line-clamp-2">{n.message}</p>
@@ -327,7 +329,7 @@ export default function NotificationBell() {
                     type="button"
                     onClick={(e) => deleteNotif(e, n.id)}
                     className="p-1 text-xs text-slate-500 hover:text-rose-400 transition shrink-0 rounded hover:bg-rose-500/10"
-                    title="Xóa thông báo này"
+                    title={t('notif_delete_one')}
                   >
                     🗑
                   </button>
@@ -350,10 +352,10 @@ export default function NotificationBell() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-400">
-                      Thông báo hệ thống
+                      {t('notif_system_badge')}
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      {timeAgo(blockingNotif.created_at)}
+                      {timeAgo(blockingNotif.created_at, t)}
                     </span>
                   </div>
                   <h3 className="mt-2 text-base font-bold text-slate-100 tracking-tight leading-snug">
@@ -369,7 +371,7 @@ export default function NotificationBell() {
                   type="button"
                   onClick={() => dismissBlockingNotif(false)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all duration-150 active:scale-90 -mr-1 -mt-1"
-                  title="Đóng"
+                  title={t('dlg_close')}
                 >
                   ✕
                 </button>
@@ -387,9 +389,9 @@ export default function NotificationBell() {
                     } catch {}
                   }}
                   className="text-xs text-rose-400 hover:text-rose-300 transition flex items-center gap-1 px-2 py-1 rounded hover:bg-rose-500/10"
-                  title="Xóa thông báo này"
+                  title={t('notif_delete_one')}
                 >
-                  <span>🗑</span> Xóa thông báo này
+                  <span>🗑</span> {t('notif_delete_one')}
                 </button>
                 <div className="flex items-center gap-2">
                   <button
@@ -397,7 +399,7 @@ export default function NotificationBell() {
                     onClick={() => dismissBlockingNotif(false)}
                     className="btn-secondary text-xs px-4 py-1.5 font-medium transition-all duration-150 hover:scale-[1.02] active:scale-95"
                   >
-                    Đã hiểu
+                    {t('dlg_ok')}
                   </button>
                   {blockingNotif.link && (
                     <button
@@ -405,7 +407,7 @@ export default function NotificationBell() {
                       onClick={() => dismissBlockingNotif(true)}
                       className="btn-primary text-xs px-4 py-1.5 font-semibold transition-all duration-150 hover:scale-[1.02] active:scale-95"
                     >
-                      Xem ngay ➔
+                      {t('notif_view_now')}
                     </button>
                   )}
                 </div>

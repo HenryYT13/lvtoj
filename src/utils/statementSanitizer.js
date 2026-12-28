@@ -2,29 +2,33 @@
  * Client-side sanitizer for Competitive Programming Problem Statements.
  * Cleans placeholders, standardizes headings, normalizes LaTeX math and file I/O names.
  */
-export function sanitizeStatement(md = '', ioFilename = '') {
+export function sanitizeStatement(md = '', ioFilename = '', lang = 'vi') {
   if (!md) return '';
   let res = md;
 
-  // 0. Unescape literal escaped newlines from JSON/LLM output without corrupting LaTeX commands (\neq, \times, \text, etc.)
-  let iter = 0;
-  while (/\\n(?![a-zA-Z])/.test(res) && iter < 5) {
-    res = res.replace(/\\r\\n/g, '\n').replace(/\\n(?![a-zA-Z])/g, '\n');
-    iter++;
+  // 0. Unescape literal escaped newlines from JSON/LLM output without corrupting LaTeX commands (\neq, \ne, \nu, \nabla, \not, \notin, \ni, ...)
+  const literalNewlineRe =
+    /\\n(?!(?:eq\b|e\b|u\b|abla\b|i\b|ot(?:in)?\b|eg\b|exists\b|ewline\b|oindent\b|ormalsize\b|less\b|gtr\b|leq\b|geq\b|subseteq\b|supseteq\b|mid\b|parallel\b|atural\b|cong\b|sim\b|approx\b|prec\b|succ\b|vdash\b|models\b))/g;
+  for (let iter = 0; iter < 5; iter++) {
+    const next = res.replace(/\\r\\n/g, '\n').replace(literalNewlineRe, '\n');
+    if (next === res) break;
+    res = next;
   }
 
-  // 0b. Strip score notation and standardize H3 title line
+  // 0b. Strip score notation and standardize H3 title line (preserving English "Problem N:" when lang==='en')
   const statementLines = res.split('\n');
   if (statementLines.length > 0) {
     const firstLine = statementLines[0].trim();
-    const m_h = firstLine.match(/^(?:###\s*)?(?:Bài|Câu|BÀI|CÂU|Problem|Task)\s*0?(\d+)[^:\n\.]*[\.:\)]\s*([^\n]+)/i);
+    const m_h = firstLine.match(/^(?:###\s*)?(Bài|Câu|BÀI|CÂU|Problem|Task)\s*0?(\d+)[^:\n\.]*[\.:\)]\s*([^\n]+)/i);
     if (m_h) {
-      const num = m_h[1];
-      let name = m_h[2].trim();
-      name = name.replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ)\s*\)\s*/gi, ' ').trim();
+      const rawLabel = m_h[1];
+      const num = m_h[2];
+      let name = m_h[3].trim();
+      name = name.replace(/\s*\(\s*(?:\d+[,\.]\d+|\d+)\s*(?:điểm|đ|points?)\s*\)\s*/gi, ' ').trim();
       name = name.replace(/\s+([.:])/g, '$1').trim();
       name = name.replace(/^[-–—:\.]\s*/, '').trim();
-      statementLines[0] = `### Bài ${num}: ${name}`;
+      const useEn = lang === 'en' || /^(?:problem|task)$/i.test(rawLabel);
+      statementLines[0] = `### ${useEn ? 'Problem' : 'Bài'} ${num}: ${name}`;
       res = statementLines.join('\n');
     }
   }

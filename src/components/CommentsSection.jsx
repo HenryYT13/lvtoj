@@ -23,7 +23,7 @@ export default function CommentsSection({ problemId }) {
       const data = await api(`/problems/${problemId}/comments`);
       setComments(data || []);
     } catch (err) {
-      setError(err.message || 'Không thể tải bình luận');
+      setError(err?.message ? err : t('cmt_load_err'));
     } finally {
       setLoading(false);
     }
@@ -50,11 +50,11 @@ export default function CommentsSection({ problemId }) {
       setContent('');
       setComments((prev) => [newComment, ...prev]);
       if (newComment && !newComment.is_approved) {
-        setInfoMsg('Bình luận đã được gửi và đang chờ Admin duyệt.');
+        setInfoMsg(t('cmt_pending_notice'));
         setTimeout(() => setInfoMsg(''), 5000);
       }
     } catch (err) {
-      setError(err.message || 'Lỗi khi gửi bình luận');
+      setError(err?.message ? err : t('cmt_send_err'));
     } finally {
       setSubmitting(false);
     }
@@ -65,17 +65,17 @@ export default function CommentsSection({ problemId }) {
       const updated = await api(`/comments/${commentId}/approve`, { method: 'POST' });
       setComments((prev) => prev.map((c) => (c.id === commentId ? updated : c)));
     } catch (err) {
-      await appAlert(err.message || 'Không thể duyệt bình luận', 'Lỗi duyệt');
+      await appAlert(err.message || t('cmt_approve_err'), t('dlg_error'));
     }
   };
 
   const handleDelete = async (commentId) => {
-    if (!await appConfirm(t('cmt_delete_confirm'), 'Xóa bình luận', { isDanger: true })) return;
+    if (!await appConfirm(t('cmt_delete_confirm'), t('cmt_delete_title'), { isDanger: true })) return;
     try {
       await api(`/comments/${commentId}`, { method: 'DELETE' });
       setComments((prev) => prev.filter((c) => c.id !== commentId));
     } catch (err) {
-      await appAlert(err.message || 'Không thể xóa bình luận', 'Lỗi xóa');
+      await appAlert(err.message || t('cmt_delete_err'), t('dlg_error'));
     }
   };
 
@@ -197,7 +197,7 @@ export default function CommentsSection({ problemId }) {
                   </span>
                   {c.is_approved === false && (
                     <span className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                      ⏳ Chờ duyệt
+                      {t('cmt_pending_badge')}
                     </span>
                   )}
                 </div>
@@ -207,7 +207,7 @@ export default function CommentsSection({ problemId }) {
                       onClick={() => handleApprove(c.id)}
                       className="text-[11px] text-emerald-400 hover:text-emerald-300 transition font-semibold"
                     >
-                      ✓ Duyệt
+                      {t('cmt_approve')}
                     </button>
                   )}
                   {(user?.id === c.user_id || user?.role === 'admin') && (

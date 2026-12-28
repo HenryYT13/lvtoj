@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
 import { useState } from 'react';
 import { useLang } from '../i18n';
+import { normalizeMathMarkdown } from '../utils/mathNormalizer';
 
 const VERDICT_STYLE = {
   AC: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
@@ -62,6 +63,8 @@ export const Tags = ({ tags }) => (
 );
 
 export function Markdown({ children }) {
+  const { lang } = useLang();
+  const normalized = normalizeMathMarkdown(typeof children === 'string' ? children : '', lang);
   const renderWithBr = (node) => {
     if (typeof node === 'string') {
       if (!/<br\s*\/?>/i.test(node)) return node;
@@ -93,7 +96,7 @@ export function Markdown({ children }) {
           },
         }}
       >
-        {children || ''}
+        {normalized}
       </ReactMarkdown>
     </div>
   );
@@ -114,7 +117,109 @@ export const Spinner = ({ className = '' }) => (
   <span className={`inline-block h-4 w-4 animate-spin rounded-full border-2 border-slate-500 border-t-emerald-400 ${className}`} />
 );
 
-export const ErrorBox = ({ error }) => error ? <div className="rounded-md border border-rose-800 bg-rose-950/50 px-3 py-2 text-sm text-rose-300">{String(error.message || error)}</div> : null;
+export function localizeApiError(error, t) {
+  if (!error) return '';
+  const code = typeof error === 'object' ? error.code : null;
+  if (code) {
+    const map = {
+      API_UNREACHABLE: 'err_api_unreachable',
+      JUDGE_OFFLINE: 'err_judge_offline',
+      JUDGE_NOT_CONFIGURED: 'err_judge_not_configured',
+      JUDGE_ERROR: 'err_judge_error',
+      VPS_JUDGE_UNAVAILABLE: 'err_vps_judge_unavailable',
+      VPS_JUDGE_NOT_CONFIGURED: 'err_vps_judge_not_configured',
+      VPS_JUDGE_QUEUE_FULL: 'err_vps_judge_queue_full',
+      VPS_JUDGE_QUEUE_TIMEOUT: 'err_vps_judge_queue_timeout',
+      SANDBOX_UNAVAILABLE: 'err_vps_judge_unavailable',
+    };
+    if (map[code]) return t(map[code]);
+  }
+  const raw = String(error.message || error);
+  if (/Không thể kết nối tới máy chủ API/i.test(raw)) return t('err_api_unreachable');
+  if (/Không kết nối được tới Docker Judge|Tất cả các node Docker Judge đều không khả dụng|Unable to reach the judge server|All judge nodes are currently unavailable/i.test(raw)) {
+    return t('err_judge_offline');
+  }
+  if (/Không kết nối được tới máy chủ chấm bài VPS|VPS judge server is currently unavailable/i.test(raw)) {
+    return t('err_vps_judge_unavailable');
+  }
+  if (/Máy chủ chấm bài Docker .* chưa được cấu hình/i.test(raw)) {
+    return t('err_judge_not_configured');
+  }
+  if (/VPS Judging Mode đang bật nhưng máy chủ chấm bài VPS/i.test(raw)) {
+    return t('err_vps_judge_not_configured');
+  }
+  return raw;
+}
+
+export const ErrorBox = ({ error }) => {
+  const { t } = useLang();
+  if (!error) return null;
+  return (
+    <div className="rounded-md border border-rose-800 bg-rose-950/50 px-3 py-2 text-sm text-rose-300">
+      {localizeApiError(error, t)}
+    </div>
+  );
+};
+
+export function JudgeStatusBadge({ judge, onRefresh }) {
+  const { t } = useLang();
+  const status = judge?.status || 'unknown';
+  const mode = judge?.activeMode;
+  const targetLabel = mode === 'vps'
+    ? t('judge_target_vps')
+    : mode === 'home'
+      ? t('judge_target_home')
+      : t('judge_target_unknown');
+
+  const styleMap = {
+    online: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
+    degraded: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+    offline: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
+    checking: 'border-slate-700 bg-slate-800/60 text-slate-300',
+    unknown: 'border-slate-700 bg-slate-800/60 text-slate-400',
+  };
+  const dotMap = {
+    online: 'bg-emerald-400',
+    degraded: 'bg-amber-400',
+    offline: 'bg-rose-400',
+    checking: 'bg-sky-400 animate-pulse',
+    unknown: 'bg-slate-500',
+  };
+  const labelMap = {
+    online: t('judge_state_online'),
+    degraded: t('judge_state_degraded'),
+    offline: t('judge_state_offline'),
+    checking: t('judge_state_checking'),
+    unknown: t('judge_state_unknown'),
+  };
+
+  const tooltip = mode === 'vps' && status === 'online'
+    ? t('judge_vps_queue_tip', {
+        active: judge.activeJobs ?? 0,
+        max: judge.maxConcurrentJobs ?? 1,
+        queued: judge.queuedJobs ?? 0,
+        maxQueue: judge.maxQueueSize ?? 20,
+      })
+    : `${targetLabel}: ${labelMap[status]}`;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onRefresh?.({ showChecking: true })}
+      title={tooltip}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition hover:brightness-110 ${styleMap[status] || styleMap.unknown}`}
+    >
+      <span className={`h-2 w-2 rounded-full ${dotMap[status] || dotMap.unknown}`} />
+      <span>{targetLabel}</span>
+      <span className="opacity-80">· {labelMap[status]}</span>
+      {mode === 'vps' && status === 'online' && (judge.queuedJobs > 0 || judge.activeJobs > 0) && (
+        <span className="ml-0.5 font-mono text-[10px] opacity-90">
+          ({judge.activeJobs}/{judge.maxConcurrentJobs}{judge.queuedJobs > 0 ? ` +${judge.queuedJobs}` : ''})
+        </span>
+      )}
+    </button>
+  );
+}
 
 export const fmtTime = (iso) => {
   if (!iso) return '';

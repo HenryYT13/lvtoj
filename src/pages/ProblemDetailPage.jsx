@@ -6,7 +6,8 @@ import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
 import CommentsSection from '../components/CommentsSection';
-import { CopyButton, DifficultyLabel, ErrorBox, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { CopyButton, DifficultyLabel, ErrorBox, JudgeStatusBadge, Markdown, Spinner, Tags, VerdictBadge, fmtTime } from '../components/ui';
+import { useJudgeStatus } from '../judgeStatus';
 import { appAlert, appConfirm, appPrompt } from '../components/AppDialog';
 import { applyIdeTheme } from '../constants/ideThemes';
 import { loadGoogleFont } from '../constants/googleFonts';
@@ -109,6 +110,8 @@ export default function ProblemDetailPage() {
   const [mobileTab, setMobileTab] = useState('statement'); // 'statement' | 'code'
   const split = useSplitter(50);
   const editorRef = useRef(null);
+  const loadedEditorKeyRef = useRef('');
+  const judgeStatus = useJudgeStatus();
 
   const placeCursorInTemplate = useCallback((text) => {
     const ed = editorRef.current;
@@ -133,18 +136,24 @@ export default function ProblemDetailPage() {
   }, [id, contestId, uiLang]);
   useEffect(() => { localStorage.setItem('oj_lang', lang); }, [lang]);
 
-  // Load draft or template whenever problem/language changes
+  // Load draft or template ONLY when problem.id or programming language changes
+  // (never reset editor contents or cursor when toggling UI language vi <-> en!)
+  const problemId = problem?.id ?? null;
+  const problemIo = problem?.io_filename ?? null;
   useEffect(() => {
-    if (!problem) return;
-    const draft = localStorage.getItem(draftKey(problem.id, lang));
+    if (!problemId) return;
+    const key = `${problemId}:${lang}`;
+    if (loadedEditorKeyRef.current === key) return;
+    loadedEditorKeyRef.current = key;
+    const draft = localStorage.getItem(draftKey(problemId, lang));
     const initial = draft ?? (
       customTemplates[lang]?.trim()
         ? applyTemplatePlaceholders(customTemplates[lang], problem)
-        : (TEMPLATES[lang] || TEMPLATES.cpp26_themis)(problem.io_filename)
+        : (TEMPLATES[lang] || TEMPLATES.cpp26_themis)(problemIo)
     );
     setCode(initial);
     if (draft === null) placeCursorInTemplate(initial);
-  }, [problem, lang, customTemplates, placeCursorInTemplate]);
+  }, [problemId, problemIo, lang, customTemplates, placeCursorInTemplate]);
 
   const onCodeChange = (v) => {
     const val = v ?? '';
@@ -212,7 +221,7 @@ export default function ProblemDetailPage() {
       .then(setSharedSols)
       .catch((err) => {
         setSharedSols([]);
-        setSharedErr(err?.message || 'Bạn cần đạt AC trước khi xem code chia sẻ.');
+        setSharedErr(err?.message || t('pdet_shared_ac_req'));
       });
   };
   const [stmtFontSize, setStmtFontSize] = useState(() => Number(localStorage.getItem('oj_stmt_font_size') || 15));
@@ -251,7 +260,7 @@ export default function ProblemDetailPage() {
       });
       if (res) setDiffVotes(res);
     } catch (e) {
-      setVoteErr(e?.message || 'Cần AC bài này để bình chọn');
+      setVoteErr(e?.message || t('pdet_diff_ac_req'));
     }
   };
 
@@ -279,7 +288,7 @@ export default function ProblemDetailPage() {
     if (!user || !problem) return;
     try {
       await api(`/problems/${problem.id}/note`, { method: 'PUT', body: { content: noteText } });
-      setNoteSaved('Đã lưu!');
+      setNoteSaved(t('pdet_note_saved'));
       setTimeout(() => setNoteSaved(''), 2000);
     } catch {
       // ignore
@@ -325,6 +334,10 @@ export default function ProblemDetailPage() {
         subtaskBreakdown: srv.subtask_breakdown || [],
         compileError: srv.compile_output || '',
         verdictSource: 'server',
+        effectiveMemoryLimitMb: srv.effective_memory_limit_mb ?? null,
+        requestedMemoryLimitMb: srv.requested_memory_limit_mb ?? null,
+        memoryCapped: Boolean(srv.memory_capped),
+        infrastructureMemoryCapHit: Boolean(srv.infrastructure_memory_cap_hit),
       });
       setTests(
         (srv.test_results || []).map((r) => ({
@@ -387,10 +400,10 @@ export default function ProblemDetailPage() {
         <div className="bg-indigo-950/60 border-b border-indigo-800/60 px-4 py-2 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2 text-indigo-300">
             <span>📝</span>
-            <span>Bạn đang làm bài trong Đề thi #{examId}</span>
+            <span>{t('pdet_exam_banner', { id: examId })}</span>
           </div>
           <Link to={`/exams/${examId}`} className="text-indigo-400 hover:underline font-semibold">
-            ← Quay lại đề thi
+            {t('pdet_back_exam')}
           </Link>
         </div>
       )}
@@ -403,7 +416,7 @@ export default function ProblemDetailPage() {
             mobileTab === 'statement' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400'
           }`}
         >
-          📄 {uiLang === 'en' ? 'Problem' : 'Đề bài'}
+          📄 {t('pdet_tab_statement')}
         </button>
         <button
           type="button"
@@ -412,7 +425,7 @@ export default function ProblemDetailPage() {
             mobileTab === 'code' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400'
           }`}
         >
-          💻 {uiLang === 'en' ? 'Code & Submit' : 'Code & Nộp bài'}
+          💻 {t('pdet_tab_code')}
         </button>
       </div>
 
@@ -433,10 +446,10 @@ export default function ProblemDetailPage() {
                     ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-amber-300'
                 }`}
-                title={favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}
+                title={favourited ? t('pdet_fav_remove_tip') : t('pdet_fav_add_tip')}
               >
                 <span>{favourited ? '⭐' : '☆'}</span>
-                <span className="hidden sm:inline">{favourited ? 'Đã thích' : 'Yêu thích'}</span>
+                <span className="hidden sm:inline">{favourited ? t('pdet_fav_added') : t('pdet_fav_add')}</span>
               </button>
             )}
 
@@ -450,7 +463,7 @@ export default function ProblemDetailPage() {
                     ? 'border-slate-600 bg-slate-800 text-slate-100 shadow'
                     : 'border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
-                title="Tùy chọn bài tập"
+                title={t('pdet_options_tip')}
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                   <circle cx="5" cy="12" r="2" />
@@ -461,7 +474,6 @@ export default function ProblemDetailPage() {
 
               {meatballOpen && (
                 <div className="absolute right-0 top-full mt-1.5 z-50 w-56 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-md p-1.5 shadow-2xl space-y-0.5 animate-fade-in-up">
-                  {/* 1. Yêu thích */}
                   {user && (
                     <button
                       type="button"
@@ -472,11 +484,10 @@ export default function ProblemDetailPage() {
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
                     >
                       <span className="text-sm">{favourited ? '⭐' : '☆'}</span>
-                      <span>{favourited ? 'Bỏ khỏi Yêu thích' : 'Thêm vào Yêu thích'}</span>
+                      <span>{favourited ? t('pdet_fav_remove_tip') : t('pdet_fav_add_tip')}</span>
                     </button>
                   )}
 
-                  {/* 2. Khảo sát độ khó */}
                   <button
                     type="button"
                     onClick={() => {
@@ -486,10 +497,9 @@ export default function ProblemDetailPage() {
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
                   >
                     <span className="text-sm">📊</span>
-                    <span>Khảo sát độ khó ({diffVotes.total})</span>
+                    <span>{t('pdet_diff_survey')} ({diffVotes.total})</span>
                   </button>
 
-                  {/* 3. Ghi chú cá nhân */}
                   {user && (
                     <button
                       type="button"
@@ -500,12 +510,11 @@ export default function ProblemDetailPage() {
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 transition text-left"
                     >
                       <span className="text-sm">📝</span>
-                      <span>Ghi chú cá nhân</span>
+                      <span>{t('pdet_note_title')}</span>
                       {noteText && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-emerald-400" />}
                     </button>
                   )}
 
-                  {/* 4. Code AC được chia sẻ (Ẩn khi ở trong đề thi / kỳ thi) */}
                   {!isInExamOrContest && user && (
                     <button
                       type="button"
@@ -517,7 +526,7 @@ export default function ProblemDetailPage() {
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-950/40 transition text-left"
                     >
                       <span className="text-sm">🔓</span>
-                      <span>Code AC được chia sẻ</span>
+                      <span>{t('pdet_shared_menu')}</span>
                     </button>
                   )}
                 </div>
@@ -531,7 +540,16 @@ export default function ProblemDetailPage() {
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
           <DifficultyLabel value={problem.difficulty} />
           <span>⏱ {problem.time_limit_ms} ms</span>
-          <span>💾 {problem.memory_limit_mb} MB</span>
+          {judgeStatus.activeMode === 'vps' && judgeStatus.vpsMaxRunMemoryMb && judgeStatus.vpsMaxRunMemoryMb < problem.memory_limit_mb ? (
+            <span
+              className="text-amber-300 font-medium cursor-help"
+              title={t('judge_vps_mem_cap_tip', { eff: judgeStatus.vpsMaxRunMemoryMb, orig: problem.memory_limit_mb })}
+            >
+              💾 {t('judge_vps_mem_cap', { eff: judgeStatus.vpsMaxRunMemoryMb, orig: problem.memory_limit_mb })}
+            </span>
+          ) : (
+            <span>💾 {problem.memory_limit_mb} MB</span>
+          )}
           <span>📄 {problem.io_filename
             ? <span className="font-mono text-amber-300">{problem.io_filename.toUpperCase()}.INP / {problem.io_filename.toUpperCase()}.OUT</span>
             : 'stdin / stdout'}</span>
@@ -545,7 +563,7 @@ export default function ProblemDetailPage() {
                 setStmtFontSize(next);
                 localStorage.setItem('oj_stmt_font_size', String(next));
               }}
-              title="Giảm cỡ chữ đề bài"
+              title={t('pdet_font_dec')}
             >
               A-
             </button>
@@ -557,7 +575,7 @@ export default function ProblemDetailPage() {
                 setStmtFontSize(next);
                 localStorage.setItem('oj_stmt_font_size', String(next));
               }}
-              title="Tăng cỡ chữ đề bài"
+              title={t('pdet_font_inc')}
             >
               A+
             </button>
@@ -584,13 +602,13 @@ export default function ProblemDetailPage() {
         <div className="mt-6 pt-5 border-t border-slate-800">
           <div className="card border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm font-semibold text-slate-200">
-              📊 Khảo sát độ khó <span className="text-xs font-normal text-slate-400">({diffVotes.total} lượt)</span>
+              📊 {t('pdet_diff_survey')} <span className="text-xs font-normal text-slate-400">({t('pdet_diff_votes', { count: diffVotes.total })})</span>
             </div>
             <div className="flex items-center gap-2">
               {[
-                { key: 'easy', label: 'Dễ', cls: 'border-emerald-500/40 text-emerald-300 bg-emerald-500/15' },
-                { key: 'medium', label: 'Trung bình', cls: 'border-amber-500/40 text-amber-300 bg-amber-500/15' },
-                { key: 'hard', label: 'Khó', cls: 'border-rose-500/40 text-rose-300 bg-rose-500/15' },
+                { key: 'easy', label: t('diff_easy'), cls: 'border-emerald-500/40 text-emerald-300 bg-emerald-500/15' },
+                { key: 'medium', label: t('diff_medium'), cls: 'border-amber-500/40 text-amber-300 bg-amber-500/15' },
+                { key: 'hard', label: t('diff_hard'), cls: 'border-rose-500/40 text-rose-300 bg-rose-500/15' },
               ].map((opt) => {
                 const active = diffVotes.my_vote === opt.key;
                 return (
@@ -618,20 +636,20 @@ export default function ProblemDetailPage() {
           <div className="mt-6 pt-5 border-t border-slate-800">
             <details className="card border border-slate-800 p-4">
               <summary className="cursor-pointer font-bold text-sm text-slate-200 flex items-center justify-between">
-                <span>📝 Ghi chú cá nhân (Private)</span>
+                <span>📝 {t('pdet_note_title')}</span>
                 {noteSaved && <span className="text-xs text-emerald-400 font-normal">✓ {noteSaved}</span>}
               </summary>
               <div className="mt-3 space-y-2">
                 <textarea
                   rows={4}
                   className="input w-full text-xs font-mono"
-                  placeholder="Ghi chú thuật toán, edge case, lưu ý riêng của bạn (chỉ mình bạn xem được)..."
+                  placeholder={t('pdet_note_ph')}
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
                 />
                 <div className="flex justify-end">
                   <button type="button" onClick={saveNote} className="btn-primary text-xs px-3 py-1">
-                    💾 Lưu ghi chú
+                    {t('pdet_note_save')}
                   </button>
                 </div>
               </div>
@@ -643,9 +661,9 @@ export default function ProblemDetailPage() {
           <div className="mt-8 pt-6 border-t border-slate-800">
             <details className="card border border-slate-800 p-4" open={false}>
               <summary className="cursor-pointer font-bold text-sm text-amber-300 flex items-center gap-2">
-                <span>💡 Hướng dẫn giải (Editorial)</span>
+                <span>💡 {t('pdet_editorial_title')}</span>
                 {problem.editorial_locked && (
-                  <span className="text-[11px] font-normal text-slate-400">🔒 Đang khóa</span>
+                  <span className="text-[11px] font-normal text-slate-400">{t('pdet_editorial_locked_badge')}</span>
                 )}
               </summary>
               <div className="mt-3 pt-3 border-t border-slate-800 text-sm">
@@ -653,7 +671,7 @@ export default function ProblemDetailPage() {
                   <Markdown>{problem.editorial_md}</Markdown>
                 ) : (
                   <p className="text-xs text-slate-400">
-                    🔒 Hướng dẫn giải sẽ tự động mở khóa sau khi bạn AC bài này hoặc sau khi kỳ thi kết thúc.
+                    {t('pdet_editorial_locked_desc')}
                   </p>
                 )}
               </div>
@@ -672,12 +690,12 @@ export default function ProblemDetailPage() {
               }}
             >
               <summary className="cursor-pointer font-bold text-sm text-emerald-300">
-                🔓 Code AC cộng đồng chia sẻ
+                🔓 {t('pdet_shared_title')}
               </summary>
               <div className="mt-3 space-y-3">
                 {sharedErr && <p className="text-xs text-amber-300">{sharedErr}</p>}
                 {sharedSols && sharedSols.length === 0 && !sharedErr && (
-                  <p className="text-xs text-slate-500">Chưa có bài nộp AC nào được chia sẻ.</p>
+                  <p className="text-xs text-slate-500">{t('pdet_shared_empty')}</p>
                 )}
                 {sharedSols?.map((sol) => (
                   <div key={sol.id} className="rounded border border-slate-800 bg-slate-950/70 p-3 space-y-2">
@@ -703,17 +721,17 @@ export default function ProblemDetailPage() {
               type="button"
               className="btn-secondary text-xs px-3 py-1.5 border-rose-500/30 text-rose-300 hover:bg-rose-950/30"
               onClick={async () => {
-                const reason = await appPrompt(`Báo lỗi đề bài / test mẫu cho [${problem.code}]:`, '', 'Báo lỗi bài tập');
+                const reason = await appPrompt(t('pdet_report_prompt', { code: problem.code }), '', t('pdet_report_title'));
                 if (!reason?.trim()) return;
                 try {
                   await api(`/problems/${problem.id}/report`, { method: 'POST', body: { reason: reason.trim() } });
-                  await appAlert('Đã gửi báo lỗi tới Admin!', 'Báo lỗi bài tập');
+                  await appAlert(t('pdet_report_sent'), t('pdet_report_title'));
                 } catch (e) {
-                  await appAlert(e?.message || 'Không thể gửi báo lỗi', 'Lỗi');
+                  await appAlert(e?.message || t('pdet_report_failed'), t('dlg_error'));
                 }
               }}
             >
-              🚩 Báo lỗi đề / test mẫu
+              {t('pdet_report_btn')}
             </button>
           </div>
         )}
@@ -735,7 +753,7 @@ export default function ProblemDetailPage() {
           </select>
           <button className="btn-secondary" title={t('pdet_reset_confirm')} disabled={busy}
             onClick={async () => {
-              if (await appConfirm(t('pdet_reset_confirm'), 'Khôi phục code mẫu')) {
+              if (await appConfirm(t('pdet_reset_confirm'), t('pdet_reset_title'))) {
                 const tpl = customTemplates[lang]?.trim()
                   ? applyTemplatePlaceholders(customTemplates[lang], problem)
                   : (TEMPLATES[lang] || TEMPLATES.cpp26_themis)(problem.io_filename);
@@ -743,9 +761,7 @@ export default function ProblemDetailPage() {
                 placeCursorInTemplate(tpl);
               }
             }}>↺</button>
-          <span className="flex items-center gap-1.5 text-xs text-slate-400">
-            <span className="text-emerald-400">● Docker Judge</span>
-          </span>
+          <JudgeStatusBadge judge={judgeStatus} onRefresh={judgeStatus.refresh} />
           <div className="ml-auto flex gap-2">
             <button
               className="btn-secondary"
@@ -828,18 +844,28 @@ export default function ProblemDetailPage() {
             </div>
           )}
           {summary && (
-            <div className="mb-3 flex flex-wrap items-center gap-3 animate-pop-in">
-              <VerdictBadge verdict={summary.verdict} verdictSource={summary.verdictSource} className="text-sm" />
-              {summary.score != null && (
-                <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-bold font-mono text-emerald-300">
-                  {summary.score} điểm
+            <div className="mb-3 space-y-2 animate-pop-in">
+              <div className="flex flex-wrap items-center gap-3">
+                <VerdictBadge verdict={summary.verdict} verdictSource={summary.verdictSource} className="text-sm" />
+                {summary.score != null && (
+                  <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-bold font-mono text-emerald-300">
+                    {summary.score} {t('pdet_score_unit')}
+                  </span>
+                )}
+                <span className="text-slate-300">
+                  {mode === 'submit' ? t('pdet_submission_res') : t('pdet_sample_res')}: {t('pdet_passed', { passed: summary.passed, total: summary.total })}
                 </span>
+                <span className="text-slate-500">max {summary.timeMs} ms</span>
+                {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">{t('pdet_view_subs')}</Link>}
+              </div>
+              {summary.infrastructureMemoryCapHit && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-3 py-2 text-xs text-amber-200 leading-relaxed">
+                  {t('judge_vps_mle_notice', {
+                    eff: summary.effectiveMemoryLimitMb || 256,
+                    orig: summary.requestedMemoryLimitMb || problem.memory_limit_mb,
+                  })}
+                </div>
               )}
-              <span className="text-slate-300">
-                {mode === 'submit' ? t('pdet_submission_res') : t('pdet_sample_res')}: {t('pdet_passed', { passed: summary.passed, total: summary.total })}
-              </span>
-              <span className="text-slate-500">max {summary.timeMs} ms</span>
-              {mode === 'submit' && <Link to="/submissions" className="text-xs text-emerald-400">{t('pdet_view_subs')}</Link>}
             </div>
           )}
           {summary?.subtaskBreakdown?.length > 0 && (
@@ -857,7 +883,7 @@ export default function ProblemDetailPage() {
                     {st.all_passed ? '✅' : '❌'} {st.name} ({st.percent}%): {st.passed}/{st.total} test
                   </span>
                   <span className="font-mono font-bold">
-                    {st.earned_points}/{st.max_points}đ
+                    {st.earned_points}/{st.max_points}{t('pdet_score_short')}
                   </span>
                 </div>
               ))}
@@ -868,26 +894,28 @@ export default function ProblemDetailPage() {
           )}
           {!summary?.compileError && tests.length > 0 && (
             <div className="space-y-1">
-              {tests.map((t, i) => (
+              {tests.map((tr, i) => (
                 <div key={i}>
                   <button className="flex w-full items-center gap-3 rounded px-2 py-1 text-left hover:bg-slate-900"
                     onClick={() => setExpanded(expanded === i ? null : i)}>
                     <span className="w-24 text-xs text-slate-500">
-                      Test {i + 1}{t.subtask ? ` (S${t.subtask})` : ''}
+                      Test {i + 1}{tr.subtask ? ` (S${tr.subtask})` : ''}
                     </span>
-                    <VerdictBadge verdict={t.verdict} />
-                    {t.timeMs != null && <span className="text-xs text-slate-500">{t.timeMs} ms{t.verdict === 'TLE' ? ` (limit ${effLimit})` : ''}</span>}
-                    {mode === 'sample' && t.input !== undefined && <span className="ml-auto text-xs text-slate-600">{expanded === i ? '▲' : '▼'}</span>}
+                    <VerdictBadge verdict={tr.verdict} />
+                    {tr.timeMs != null && <span className="text-xs text-slate-500">{tr.timeMs} ms{tr.verdict === 'TLE' ? ` (limit ${effLimit})` : ''}</span>}
+                    {mode === 'sample' && tr.input !== undefined && <span className="ml-auto text-xs text-slate-600">{expanded === i ? '▲' : '▼'}</span>}
                   </button>
-                  {expanded === i && (t.output !== undefined || t.stderr) && (
+                  {expanded === i && (tr.output !== undefined || tr.stderr) && (
                     <div className="mt-1 mb-2 grid gap-2 px-2 md:grid-cols-3">
-                      {(mode === 'sample' ? [['Input', t.input], ['Expected', t.expected], ['Your output', t.output]] : [['Your output', t.output]])
-                        .map(([label, text]) => (
-                          <div key={label}><div className="mb-1 text-xs text-slate-500">{label}</div>
-                            <pre className="max-h-40 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs">{text ?? ''}</pre></div>
-                        ))}
-                      {t.stderr && <div className="md:col-span-3"><div className="mb-1 text-xs text-slate-500">stderr</div>
-                        <pre className="max-h-40 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs text-rose-300">{t.stderr}</pre></div>}
+                      {(mode === 'sample'
+                        ? [[t('pdet_input_lbl'), tr.input], [t('pdet_expected_lbl'), tr.expected], [t('pdet_your_output_lbl'), tr.output]]
+                        : [[t('pdet_your_output_lbl'), tr.output]]
+                      ).map(([label, text]) => (
+                        <div key={label}><div className="mb-1 text-xs text-slate-500">{label}</div>
+                          <pre className="max-h-40 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs">{text ?? ''}</pre></div>
+                      ))}
+                      {tr.stderr && <div className="md:col-span-3"><div className="mb-1 text-xs text-slate-500">stderr</div>
+                        <pre className="max-h-40 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs text-rose-300">{tr.stderr}</pre></div>}
                     </div>
                   )}
                 </div>
@@ -896,7 +924,11 @@ export default function ProblemDetailPage() {
           )}
           {!phase && !summary && !tests.length && !error && (
             <p className="text-xs text-slate-500">
-              {t('pdet_wasm_note', { lang: LANGUAGES.find((l) => l.id === lang)?.label, limit: effLimit })}
+              {t('pdet_judge_note', {
+                judge: judgeStatus.activeMode === 'vps' ? t('judge_target_vps') : t('judge_target_home'),
+                lang: LANGUAGES.find((l) => l.id === lang)?.label,
+                limit: effLimit,
+              })}
             </p>
           )}
         </div>
@@ -910,9 +942,9 @@ export default function ProblemDetailPage() {
           {/* Modal Header */}
           <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-              {activeModal === 'diff' && <span>📊 Khảo sát độ khó bài {problem.code}</span>}
-              {activeModal === 'note' && <span>📝 Ghi chú cá nhân (Private) — {problem.code}</span>}
-              {activeModal === 'shared' && <span>🔓 Code AC cộng đồng chia sẻ — {problem.code}</span>}
+              {activeModal === 'diff' && <span>📊 {t('pdet_diff_survey_title', { code: problem.code })}</span>}
+              {activeModal === 'note' && <span>📝 {t('pdet_note_title')} — {problem.code}</span>}
+              {activeModal === 'shared' && <span>🔓 {t('pdet_shared_title')} — {problem.code}</span>}
             </h3>
             <button
               type="button"
@@ -927,13 +959,13 @@ export default function ProblemDetailPage() {
           {activeModal === 'diff' && (
             <div className="space-y-4">
               <p className="text-xs text-slate-400">
-                Theo bạn, bài toán này có độ khó như thế nào? Ý kiến của bạn giúp cộng đồng đánh giá chính xác độ khó của bài.
+                {t('pdet_diff_survey_desc')}
               </p>
               <div className="grid grid-cols-3 gap-2.5">
                 {[
-                  { key: 'easy', label: 'Dễ', icon: '🟢', cls: 'border-emerald-500/50 text-emerald-300 bg-emerald-500/20' },
-                  { key: 'medium', label: 'Trung bình', icon: '🟡', cls: 'border-amber-500/50 text-amber-300 bg-amber-500/20' },
-                  { key: 'hard', label: 'Khó', icon: '🔴', cls: 'border-rose-500/50 text-rose-300 bg-rose-500/20' },
+                  { key: 'easy', label: t('diff_easy'), icon: '🟢', cls: 'border-emerald-500/50 text-emerald-300 bg-emerald-500/20' },
+                  { key: 'medium', label: t('diff_medium'), icon: '🟡', cls: 'border-amber-500/50 text-amber-300 bg-amber-500/20' },
+                  { key: 'hard', label: t('diff_hard'), icon: '🔴', cls: 'border-rose-500/50 text-rose-300 bg-rose-500/20' },
                 ].map((opt) => {
                   const active = diffVotes.my_vote === opt.key;
                   const count = diffVotes.counts?.[opt.key] || 0;
@@ -959,12 +991,12 @@ export default function ProblemDetailPage() {
               </div>
               {!user && (
                 <p className="text-center text-xs text-amber-400/90">
-                  Vui lòng đăng nhập để bình chọn độ khó.
+                  {t('pdet_diff_login_req')}
                 </p>
               )}
               {voteErr && <p className="text-xs text-rose-400">{voteErr}</p>}
               <div className="text-right text-xs text-slate-500">
-                Tổng số lượt bình chọn: <strong>{diffVotes.total}</strong>
+                {t('pdet_diff_total')} <strong>{diffVotes.total}</strong>
               </div>
             </div>
           )}
@@ -973,12 +1005,12 @@ export default function ProblemDetailPage() {
           {activeModal === 'note' && (
             <div className="space-y-3">
               <p className="text-xs text-slate-400">
-                Ghi chú riêng tư của bạn cho bài toán này (thuật toán, trường hợp biên, ý tưởng). Chỉ riêng tài khoản của bạn xem được.
+                {t('pdet_note_desc')}
               </p>
               <textarea
                 rows={6}
                 className="input w-full text-xs font-mono leading-relaxed"
-                placeholder="Viết ghi chú của bạn tại đây..."
+                placeholder={t('pdet_note_ph')}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
               />
@@ -992,14 +1024,14 @@ export default function ProblemDetailPage() {
                     onClick={() => setActiveModal(null)}
                     className="btn-secondary text-xs px-3 py-1.5"
                   >
-                    Đóng
+                    {t('common_close')}
                   </button>
                   <button
                     type="button"
                     onClick={saveNote}
                     className="btn-primary text-xs px-4 py-1.5 font-semibold"
                   >
-                    💾 Lưu ghi chú
+                    {t('pdet_note_save')}
                   </button>
                 </div>
               </div>
@@ -1011,7 +1043,7 @@ export default function ProblemDetailPage() {
             <div className="space-y-3">
               {sharedErr && <p className="text-xs text-amber-300">{sharedErr}</p>}
               {sharedSols && sharedSols.length === 0 && !sharedErr && (
-                <p className="text-xs text-slate-500 py-6 text-center">Chưa có bài nộp AC nào được chia sẻ cho bài này.</p>
+                <p className="text-xs text-slate-500 py-6 text-center">{t('pdet_shared_empty')}</p>
               )}
               <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
                 {sharedSols?.map((sol) => (
@@ -1034,7 +1066,7 @@ export default function ProblemDetailPage() {
                   onClick={() => setActiveModal(null)}
                   className="btn-secondary text-xs px-3 py-1.5"
                 >
-                  Đóng
+                  {t('common_close')}
                 </button>
               </div>
             </div>

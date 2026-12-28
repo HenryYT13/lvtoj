@@ -527,10 +527,10 @@ export default function SettingsPage() {
 <div className="grid gap-6 md:grid-cols-[200px_1fr]">
       <nav className="flex md:flex-col gap-1 overflow-x-auto pb-1">
         {[
-          ['account', '👤 Tài khoản'],
-          ['ide', '🎨 Giao diện & IDE'],
-          ['security', '🔐 Bảo mật & Thiết bị'],
-          ['privacy', '🛡️ Quyền riêng tư & Dữ liệu'],
+          ['account', t('set_tab_account')],
+          ['ide', t('set_tab_ide')],
+          ['security', t('set_tab_security')],
+          ['privacy', t('set_tab_privacy')],
         ].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
             className={`text-left whitespace-nowrap rounded-lg px-3 py-2 text-sm transition ${tab===k ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300 hover:bg-slate-800/60'}`}>{l}</button>
@@ -543,8 +543,8 @@ export default function SettingsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="card p-5 border-slate-800 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-slate-100">🖼️ Ảnh đại diện</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Tải lên ảnh đại diện tuỳ chỉnh của riêng bạn.</p>
+            <h2 className="text-base font-bold text-slate-100">{t('set_avatar_title')}</h2>
+            <p className="text-xs text-slate-400 mt-0.5">{t('set_avatar_desc')}</p>
           </div>
           <ErrorBox error={avatarErr} />
           {avatarMsg && (
@@ -578,7 +578,7 @@ export default function SettingsPage() {
                 disabled={avatarBusy}
                 onClick={() => avatarInputRef.current?.click()}
               >
-                {avatarBusy ? <Spinner /> : '📤 Tải ảnh lên'}
+                {avatarBusy ? <Spinner /> : t('set_avatar_upload')}
               </button>
               {user.avatar_url && (
                 <button
@@ -587,7 +587,7 @@ export default function SettingsPage() {
                   disabled={avatarBusy}
                   onClick={handleRemoveAvatar}
                 >
-                  Xoá ảnh
+                  {t('set_avatar_remove')}
                 </button>
               )}
             </div>
@@ -599,15 +599,15 @@ export default function SettingsPage() {
                 alt="Pending avatar"
                 className="h-10 w-10 rounded-xl object-cover border border-amber-500/50"
               />
-              <span>⏳ Ảnh đại diện mới của bạn đang chờ Admin duyệt.</span>
+              <span>{t('set_avatar_pending')}</span>
             </div>
           )}
         </div>
 
         <div className="card p-5 border-slate-800 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-slate-100">💻 Ngôn ngữ lập trình mặc định</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Tự động chọn sẵn ngôn ngữ này khi mở bài tập mới.</p>
+            <h2 className="text-base font-bold text-slate-100">{t('set_default_lang_title')}</h2>
+            <p className="text-xs text-slate-400 mt-0.5">{t('set_default_lang_desc')}</p>
           </div>
           {langMsg && (
             <div className="rounded-md border border-emerald-700/60 bg-emerald-950/50 px-3 py-2 text-xs text-emerald-300">

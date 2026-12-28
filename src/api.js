@@ -34,16 +34,26 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     try {
       res = await fetch(base + path, { method, headers, body: payload, redirect: 'follow' });
     } catch {
-      throw new Error('Không thể kết nối tới máy chủ API. Vui lòng thử lại sau.');
+      const netErr = new Error('Unable to connect to the API server.');
+      netErr.code = 'API_UNREACHABLE';
+      throw netErr;
     }
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    let msg = data?.detail ?? res.statusText;
-    if (Array.isArray(msg)) msg = msg.map((d) => `${d.loc?.slice(1).join('.')}: ${d.msg}`).join('; ');
-    const err = new Error(msg);
+    let raw = data?.detail ?? res.statusText;
+    let code = null;
+    let msg = raw;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      code = raw.code || null;
+      msg = raw.message || JSON.stringify(raw);
+    } else if (Array.isArray(raw)) {
+      msg = raw.map((d) => `${d.loc?.slice(1).join('.')}: ${d.msg}`).join('; ');
+    }
+    const err = new Error(String(msg || res.statusText));
     err.status = res.status;
+    if (code) err.code = code;
     throw err;
   }
   return data;

@@ -134,13 +134,13 @@ export default function Navbar() {
 
             <div className="relative group">
               <button type="button" className="cursor-pointer px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60">
-                Khác <span className="inline-block transition-transform duration-200 group-hover:rotate-180">▾</span>
+                {t('nav_more')} <span className="inline-block transition-transform duration-200 group-hover:rotate-180">▾</span>
               </button>
-              <div className="absolute left-0 top-full z-50 pt-1 invisible opacity-0 -translate-y-1 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0"><div className="w-48 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl">
+              <div className="absolute left-0 top-full z-50 pt-1 invisible opacity-0 -translate-y-1 transition-all duration-200 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0"><div className="w-52 rounded-lg border border-slate-800 bg-slate-900 p-1 shadow-xl">
                 <NavLink to="/users" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">👥 {t('nav_users')}</NavLink>
                 <NavLink to="/playground" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">🧪 {t('nav_playground')}</NavLink>
-                <NavLink to="/guide" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📝 Hướng dẫn MD &amp; LaTeX</NavLink>
-                <NavLink to="/status" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📡 Status</NavLink>
+                <NavLink to="/guide" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📝 {t('nav_guide')}</NavLink>
+                <NavLink to="/status" className="block rounded-md px-3 py-2 text-xs text-slate-300 hover:bg-slate-800">📡 {t('nav_status')}</NavLink>
               </div></div>
             </div>
 
@@ -189,7 +189,7 @@ export default function Navbar() {
                   )}
                   {user.team_role === 'H/S đội tuyển LVT' && (
                     <span className="hidden md:inline rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300 border border-indigo-500/30">
-                      Đội tuyển LVT
+                      {t('nav_team_badge')}
                     </span>
                   )}
                   <span className={`text-[10px] text-slate-400 transition-transform duration-150 ${userOpen ? 'rotate-180' : ''}`}>▼</span>
@@ -317,7 +317,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
                   className="btn-secondary text-xs px-2.5 py-1.5"
-                  title="Switch language / Đổi ngôn ngữ"
+                  title={t('nav_switch_lang')}
                 >
                   {lang === 'vi' ? '🇻🇳 VI' : '🇬🇧 EN'}
                 </button>
@@ -325,7 +325,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setTheme(theme === 'white' ? 'amoled' : 'white')}
                   className="btn-secondary text-xs px-2.5 py-1.5"
-                  title="Đổi giao diện AMOLED Dark / White"
+                  title={t('nav_switch_theme')}
                 >
                   {theme === 'white' ? '🌑' : '☀️'}
                 </button>
@@ -365,7 +365,10 @@ export default function Navbar() {
               💻 {t('nav_playground')}
             </NavLink>
             <NavLink to="/guide" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
-              📝 Hướng dẫn MD &amp; LaTeX
+              📝 {t('nav_guide')}
+            </NavLink>
+            <NavLink to="/status" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-emerald-400 font-semibold' : 'text-slate-300'}`}>
+              📡 {t('nav_status')}
             </NavLink>
             {(user?.role === 'admin' || user?.team_role === 'H/S đội tuyển LVT') && (
               <NavLink to="/dt-lvt" className={({ isActive }) => `block rounded-md px-3 py-2 text-sm font-medium ${isActive ? 'bg-indigo-600/30 text-indigo-300 font-semibold' : 'text-indigo-300'}`}>

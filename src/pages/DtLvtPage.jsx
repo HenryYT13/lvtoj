@@ -67,7 +67,7 @@ export default function DtLvtPage() {
   }, [hasAccess]);
 
   const handleDeleteSub = async (sid) => {
-    const ok = await appConfirm(`Xoá bài nộp #${sid}?`, 'Xóa bài nộp', { isDanger: true });
+    const ok = await appConfirm(t('dt_delete_sub_confirm', { id: sid }), t('dt_delete_sub_title'), { isDanger: true });
     if (!ok) return;
     try {
       await api(`/submissions/${sid}`, { method: 'DELETE' });
@@ -160,7 +160,7 @@ export default function DtLvtPage() {
           {!exams && <div className="col-span-2 py-10 text-center"><Spinner /></div>}
           {exams && !exams.length && (
             <div className="col-span-2 card p-8 text-center text-sm text-slate-500">
-              Chưa có đề thi nào được khoá cho H/S đội tuyển LVT.
+              {t('dt_empty_exams')}
             </div>
           )}
           {exams?.map((ex) => (
@@ -181,9 +181,9 @@ export default function DtLvtPage() {
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
                 <span>📁 {ex.category}</span>
                 <span>📅 {ex.year}</span>
-                <span>📝 {ex.problem_count} bài</span>
+                <span>📝 {t('dt_prob_unit', { count: ex.problem_count })}</span>
                 <span className="ml-auto font-mono text-emerald-400 font-semibold">
-                  {ex.user_score}/{ex.total_points} đ
+                  {ex.user_score}/{ex.total_points} {t('dt_pts_unit')}
                 </span>
               </div>
             </Link>
@@ -197,11 +197,11 @@ export default function DtLvtPage() {
           <table className="table-oj">
             <thead>
               <tr className="bg-slate-900/90">
-                <th>Mã</th>
-                <th>Tên bài</th>
-                <th>Độ khó</th>
-                <th>Nhóm</th>
-                <th className="text-right">Điểm</th>
+                <th>{t('dt_col_code')}</th>
+                <th>{t('dt_col_name')}</th>
+                <th>{t('dt_col_diff')}</th>
+                <th>{t('dt_col_group')}</th>
+                <th className="text-right">{t('dt_col_points')}</th>
               </tr>
             </thead>
             <tbody>
@@ -209,7 +209,7 @@ export default function DtLvtPage() {
                 <tr><td colSpan={5} className="py-8 text-center"><Spinner /></td></tr>
               )}
               {problems && !problems.length && (
-                <tr><td colSpan={5} className="py-8 text-center text-slate-500 text-xs">Chưa có bài tập nào dành riêng cho ĐT LVT.</td></tr>
+                <tr><td colSpan={5} className="py-8 text-center text-slate-500 text-xs">{t('dt_empty_problems')}</td></tr>
               )}
               {problems?.map((p) => (
                 <tr key={p.id}>
@@ -238,7 +238,7 @@ export default function DtLvtPage() {
           {!contests && <div className="col-span-2 py-10 text-center"><Spinner /></div>}
           {contests && !contests.length && (
             <div className="col-span-2 card p-8 text-center text-sm text-slate-500">
-              Chưa có kỳ thi nào dành riêng cho H/S đội tuyển LVT.
+              {t('dt_empty_contests')}
             </div>
           )}
           {contests?.map((c) => (
@@ -250,13 +250,13 @@ export default function DtLvtPage() {
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-indigo-400 font-bold">{c.code}</span>
                 <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                  {c.status === 'active' ? '🟢 Đang diễn ra' : c.status === 'upcoming' ? '⏳ Sắp tới' : '🏁 Đã kết thúc'}
+                  {c.status === 'active' ? t('dt_status_active') : c.status === 'upcoming' ? t('dt_status_upcoming') : t('dt_status_ended')}
                 </span>
               </div>
               <h3 className="text-base font-bold text-slate-100">{c.title}</h3>
               <div className="text-xs text-slate-400 flex justify-between">
-                <span>📝 {c.problem_count} bài</span>
-                <span>👥 {c.participant_count} thí sinh</span>
+                <span>📝 {t('dt_prob_unit', { count: c.problem_count })}</span>
+                <span>👥 {t('dt_participants_unit', { count: c.participant_count })}</span>
               </div>
             </Link>
           ))}
@@ -270,7 +270,7 @@ export default function DtLvtPage() {
             <input
               type="text"
               className="input text-xs w-56"
-              placeholder="Tìm theo người nộp, mã bài, ID..."
+              placeholder={t('dt_search_subs')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -279,7 +279,7 @@ export default function DtLvtPage() {
               value={verdictFilter}
               onChange={(e) => setVerdictFilter(e.target.value)}
             >
-              <option value="ALL">Tất cả kết quả</option>
+              <option value="ALL">{t('dt_all_verdicts')}</option>
               <option value="AC">Accepted (AC)</option>
               <option value="WA">Wrong Answer (WA)</option>
               <option value="TLE">Time Limit (TLE)</option>
@@ -287,7 +287,7 @@ export default function DtLvtPage() {
               <option value="CE">Compile Error (CE)</option>
             </select>
             <span className="ml-auto flex items-center gap-1.5 text-slate-400">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Tự động cập nhật
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> {t('dt_auto_refresh')}
             </span>
           </div>
 
@@ -296,15 +296,15 @@ export default function DtLvtPage() {
               <thead>
                 <tr className="bg-slate-900/90">
                   <th>#</th>
-                  <th>Thời gian</th>
-                  <th>Người nộp</th>
-                  <th>Bài tập</th>
-                  <th>Ngôn ngữ</th>
-                  <th>Kết quả</th>
+                  <th>{t('dt_col_time')}</th>
+                  <th>{t('dt_col_submitter')}</th>
+                  <th>{t('dt_col_problem')}</th>
+                  <th>{t('dt_col_lang')}</th>
+                  <th>{t('dt_col_verdict')}</th>
                   <th className="text-right">Test</th>
-                  <th className="text-right">Thời gian</th>
-                  <th className="text-center">Mã nguồn</th>
-                  {user.role === 'admin' && <th className="text-right">Quản trị</th>}
+                  <th className="text-right">{t('dt_col_runtime')}</th>
+                  <th className="text-center">{t('dt_col_source')}</th>
+                  {user.role === 'admin' && <th className="text-right">{t('dt_col_admin')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -341,11 +341,11 @@ export default function DtLvtPage() {
                             onClick={() => setViewingSubId(s.id)}
                             className="inline-flex items-center gap-1 rounded bg-sky-500/20 border border-sky-500/40 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/30 transition"
                           >
-                            👁 Xem code
+                            {t('dt_view_code')}
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-500 font-mono" title="Chỉ Admin và người nộp mới có thể xem code">
-                            🔒 Riêng tư
+                          <span className="text-[11px] text-slate-500 font-mono" title={t('dt_private_code_tip')}>
+                            {t('dt_private_code')}
                           </span>
                         )}
                       </td>
@@ -356,7 +356,7 @@ export default function DtLvtPage() {
                             onClick={() => handleDeleteSub(s.id)}
                             className="btn-danger text-xs px-2 py-1"
                           >
-                            Xoá
+                            {t('dt_delete')}
                           </button>
                         </td>
                       )}
@@ -366,7 +366,7 @@ export default function DtLvtPage() {
                 {subs && !filteredSubs.length && (
                   <tr>
                     <td colSpan={10} className="py-8 text-center text-xs text-slate-500">
-                      Chưa có bài nộp nào trong mục ĐT LVT.
+                      {t('dt_empty_subs')}
                     </td>
                   </tr>
                 )}

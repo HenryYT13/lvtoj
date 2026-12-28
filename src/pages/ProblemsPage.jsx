@@ -185,11 +185,11 @@ export default function ProblemsPage() {
                       {/* Solved Status */}
                       <td className="text-center font-bold text-sm">
                         {p.solved ? (
-                          <span className="text-emerald-400" title="Đã Accepted">
+                          <span className="text-emerald-400" title={t('prob_tip_ac')}>
                             ✔
                           </span>
                         ) : p.attempted ? (
-                          <span className="text-amber-400" title="Đã nộp nhưng chưa AC">
+                          <span className="text-amber-400" title={t('prob_tip_attempted')}>
                             ➖
                           </span>
                         ) : (

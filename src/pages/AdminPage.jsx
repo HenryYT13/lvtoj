@@ -9,6 +9,7 @@ import { appAlert, appConfirm, appPrompt } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
+import { notifyJudgeStatusChanged } from '../judgeStatus';
 
 const EXAM_ROUND_META = {
   'Tuyển sinh 10 Chuyên': { label: 'TS10', prefix: 'TS10' },
@@ -78,13 +79,13 @@ export default function AdminPage() {
           👥 {t('admin_tab_users')}
         </NavLink>
         <NavLink to="/admin/comments" className={tabCls}>
-          💬 Bình luận
+          💬 {t('admin_tab_comments')}
         </NavLink>
         <NavLink to="/admin/notifications" className={tabCls}>
-          📢 Thông báo
+          📢 {t('admin_tab_notifications')}
         </NavLink>
         <NavLink to="/admin/backup" className={tabCls}>
-          💾 Sao lưu DB
+          💾 {t('admin_tab_backup')}
         </NavLink>
         <NavLink to="/admin/settings" className={tabCls}>
           ⚙️ {t('admin_tab_settings')}
@@ -5002,12 +5003,15 @@ function AdminBackup() {
 }
 
 // ==========================================
-// 9. ADMIN SETTINGS (VPS Judging Mode Fallback)
+// 9. ADMIN SETTINGS (VPS Judging Mode + AI Provider Priority)
 // ==========================================
 function AdminSettings() {
+  const { t } = useLang();
   const [data, setData] = useState(null);
+  const [aiData, setAiData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAi, setSavingAi] = useState(false);
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState('');
 
@@ -5015,8 +5019,12 @@ function AdminSettings() {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = await api('/admin/judge-settings');
-      setData(res);
+      const [judgeRes, aiRes] = await Promise.all([
+        api('/admin/judge-settings'),
+        api('/admin/ai-settings').catch(() => null),
+      ]);
+      setData(judgeRes);
+      if (aiRes) setAiData(aiRes);
     } catch (e) {
       setError(e);
     } finally {
@@ -5035,8 +5043,8 @@ function AdminSettings() {
     const nextEnabled = !data.vps_judging_mode;
     if (nextEnabled && !data.vps_judge?.available) {
       const proceed = await appConfirm(
-        'VPS Judge hiện đang không khả dụng hoặc chưa sẵn sàng. Nếu bật VPS Judging Mode ngay bây giờ, các bài nộp mới sẽ tạm thời báo lỗi cho đến khi VPS Judge trực tuyến. Bạn vẫn muốn bật?',
-        'Cảnh báo VPS Judge ngoại tuyến',
+        t('admin_vps_offline_confirm'),
+        t('admin_vps_offline_title'),
         { isDanger: true }
       );
       if (!proceed) return;
@@ -5051,15 +5059,31 @@ function AdminSettings() {
         body: { vps_judging_mode: nextEnabled },
       });
       setData(updated);
-      setMsg(
-        nextEnabled
-          ? '✅ Đã bật VPS Judging Mode. Mọi bài nộp mới sẽ được chấm trên VPS Judge cô lập (các bài đang chấm không bị gián đoạn).'
-          : '✅ Đã tắt VPS Judging Mode. Hệ thống đã khôi phục định tuyến về cụm máy chủ chấm bài tại nhà.'
-      );
+      notifyJudgeStatusChanged(updated);
+      setMsg(nextEnabled ? t('admin_vps_enabled_msg') : t('admin_vps_disabled_msg'));
     } catch (e) {
       setError(e);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleAiPriorityChange = async (nextPriority) => {
+    if (savingAi) return;
+    setSavingAi(true);
+    setError(null);
+    setMsg('');
+    try {
+      const updated = await api('/admin/ai-settings', {
+        method: 'PUT',
+        body: { priority: nextPriority },
+      });
+      setAiData(updated);
+      setMsg(t('admin_ai_saved'));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSavingAi(false);
     }
   };
 
@@ -5074,21 +5098,19 @@ function AdminSettings() {
       : 'bg-rose-500/15 text-rose-300 border-rose-500/40';
 
   const vpsStatusText = vps.available
-    ? 'Khả dụng (Online)'
+    ? t('admin_vps_status_ok')
     : vps.status === 'not_configured'
-      ? 'Chưa cấu hình'
+      ? t('admin_vps_status_unconf')
       : vps.status === 'degraded'
-        ? 'Sandbox chưa sẵn sàng'
-        : 'Ngoại tuyến (Offline)';
+        ? t('admin_vps_status_degraded')
+        : t('admin_vps_status_down');
 
   return (
     <div className="space-y-5 max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-100">⚙️ Cài đặt hệ thống chấm bài (Admin Settings)</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Chuyển đổi định tuyến chấm bài toàn hệ thống giữa cụm máy chủ tại nhà (HP ProBook / Xeon) và VPS Judge dự phòng trên <code>abs-vm</code>.
-          </p>
+          <h2 className="text-base font-bold text-slate-100">{t('admin_settings_title')}</h2>
+          <p className="text-xs text-slate-400 mt-0.5">{t('admin_settings_subtitle')}</p>
         </div>
         <button
           type="button"
@@ -5096,7 +5118,7 @@ function AdminSettings() {
           disabled={loading}
           className="btn-secondary text-xs px-3 py-1.5"
         >
-          {loading ? 'Đang kiểm tra...' : '🔄 Làm mới trạng thái'}
+          {loading ? t('admin_settings_checking') : t('admin_settings_refresh')}
         </button>
       </div>
 
@@ -5110,7 +5132,7 @@ function AdminSettings() {
       {loading && !data ? (
         <div className="card p-6 border border-slate-800 flex items-center gap-2 text-xs text-slate-400">
           <Spinner />
-          <span>Đang tải cấu hình chấm bài...</span>
+          <span>{t('admin_settings_loading')}</span>
         </div>
       ) : data ? (
         <>
@@ -5124,18 +5146,18 @@ function AdminSettings() {
           >
             <div className="space-y-1">
               <div className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
-                Chế độ chấm bài đang hoạt động (Active Judging Mode)
+                {t('admin_vps_active_label')}
               </div>
               <div className="text-base font-bold flex items-center gap-2">
                 <span>{isVpsActive ? '🛡️' : '🏠'}</span>
                 <span>
-                  {isVpsActive ? 'VPS Judging Mode (Dự phòng trên abs-vm)' : 'Home Server Judge (Mặc định)'}
+                  {isVpsActive ? t('admin_vps_active_vps') : t('admin_vps_active_home')}
                 </span>
               </div>
               {data.updated_at && (
                 <div className="text-[11px] opacity-75">
-                  Cập nhật lần cuối: {fmtTime(data.updated_at)}
-                  {data.updated_by ? ` bởi @${data.updated_by}` : ''}
+                  {t('admin_vps_last_updated', { time: fmtTime(data.updated_at) })}
+                  {data.updated_by ? ` ${t('admin_vps_updated_by', { user: data.updated_by })}` : ''}
                 </div>
               )}
             </div>
@@ -5158,7 +5180,7 @@ function AdminSettings() {
                   VPS Judging Mode
                 </label>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Khi bật, toàn bộ bài nộp mới (tất cả bài tập, đề thi, kỳ thi và chạy thử mẫu) sẽ được định tuyến tới VPS Judge chạy trong sandbox cô lập (<code>bubblewrap</code> + <code>cgroups v2</code>, chặn mạng, giới hạn CPU/RAM/PID, hàng đợi tuần tự). Khi tắt, hệ thống tự động quay lại cụm máy chủ tại nhà mà không cần deploy lại. Các bài đang chấm sẽ không bị gián đoạn.
+                  {t('admin_vps_desc')}
                 </p>
               </div>
               <button
@@ -5186,7 +5208,7 @@ function AdminSettings() {
           <div className="card p-5 border border-slate-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                <span>🖥️</span> Trạng thái VPS Judge (Fallback)
+                <span>🖥️</span> {t('admin_vps_card_title')}
               </div>
               <div className="flex items-center gap-2">
                 {vps.latency_ms != null && (
@@ -5203,26 +5225,26 @@ function AdminSettings() {
             {vps.configured && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                 <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Đang chấm</div>
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">{t('admin_vps_metric_active')}</div>
                   <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
                     {vps.active_jobs ?? 0} / {vps.max_concurrent_jobs ?? 1}
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Hàng đợi</div>
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">{t('admin_vps_metric_queue')}</div>
                   <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
                     {vps.queued_jobs ?? 0} / {vps.max_queue_size ?? 20}
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Giới hạn RAM / CPU</div>
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">{t('admin_vps_metric_limits')}</div>
                   <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
                     {vps.limits?.max_run_memory_mb ? `${vps.limits.max_run_memory_mb} MB` : '—'}
                     {vps.limits?.cpu_quota_pct ? ` · ${vps.limits.cpu_quota_pct}%` : ''}
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Mạng &amp; Sandbox</div>
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">{t('admin_vps_metric_sandbox')}</div>
                   <div className="text-xs font-mono font-bold text-emerald-300 mt-1">
                     {vps.sandbox || 'isolated'} · {vps.limits?.network === 'disabled' ? 'No Net' : '—'}
                   </div>
@@ -5232,7 +5254,7 @@ function AdminSettings() {
 
             {vps.languages?.length > 0 && (
               <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-slate-500">Ngôn ngữ:</span>
+                <span className="text-slate-500">{t('admin_vps_langs')}</span>
                 {vps.languages.map((l) => (
                   <span key={l} className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">
                     {LANG_LABEL[l] || l}
@@ -5240,15 +5262,21 @@ function AdminSettings() {
                 ))}
               </div>
             )}
+
+            {vps.limits?.max_run_memory_mb && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/90 leading-relaxed">
+                {t('admin_vps_compat_note', { mem: vps.limits.max_run_memory_mb })}
+              </div>
+            )}
           </div>
 
           {/* Home Server Judge Nodes Status */}
           <div className="card p-5 border border-slate-800 space-y-3">
             <div className="text-sm font-bold text-slate-100 flex items-center gap-2">
-              <span>🏠</span> Cụm máy chủ chấm bài tại nhà (Home Judges)
+              <span>🏠</span> {t('admin_home_card_title')}
             </div>
             {homeJudges.length === 0 ? (
-              <p className="text-xs text-slate-500">Chưa cấu hình node Docker Judge nào trong biến môi trường.</p>
+              <p className="text-xs text-slate-500">{t('admin_home_empty')}</p>
             ) : (
               <div className="space-y-2">
                 {homeJudges.map((node) => (
@@ -5273,7 +5301,7 @@ function AdminSettings() {
                               : 'bg-rose-500/15 text-rose-300 border-rose-500/40'
                         }`}
                       >
-                        {node.available ? 'Online' : isVpsActive ? 'Chờ (Offline)' : 'Offline'}
+                        {node.available ? 'Online' : isVpsActive ? t('admin_home_standby') : 'Offline'}
                       </span>
                     </div>
                   </div>
@@ -5281,6 +5309,105 @@ function AdminSettings() {
               </div>
             )}
           </div>
+
+          {/* AI Provider Priority & Diagnostics (Admin Only) */}
+          {aiData && (
+            <div className="card p-5 border border-slate-800 space-y-4">
+              <div>
+                <div className="text-sm font-bold text-slate-100">{t('admin_ai_title')}</div>
+                <p className="text-xs text-slate-400 mt-0.5">{t('admin_ai_subtitle')}</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="ai-provider-priority-select" className="text-xs font-semibold text-slate-300">
+                  {t('admin_ai_priority_label')}
+                </label>
+                <select
+                  id="ai-provider-priority-select"
+                  className="input w-auto text-xs font-medium"
+                  value={aiData.priority || 'groq_first'}
+                  disabled={savingAi}
+                  onChange={(e) => handleAiPriorityChange(e.target.value)}
+                >
+                  <option value="groq_first">{t('admin_ai_opt_groq_first')}</option>
+                  <option value="deepseek_first">{t('admin_ai_opt_deepseek_first')}</option>
+                  <option value="groq_only">{t('admin_ai_opt_groq_only')}</option>
+                  <option value="deepseek_only">{t('admin_ai_opt_deepseek_only')}</option>
+                </select>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {(aiData.provider_order || []).join(' → ')}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {['groq', 'deepseek'].map((pid) => {
+                  const p = aiData.providers?.[pid] || {};
+                  return (
+                    <div key={pid} className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold uppercase text-slate-200">{pid}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            p.configured
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                              : 'bg-slate-800 text-slate-400 border-slate-700'
+                          }`}
+                        >
+                          {p.configured ? t('admin_ai_configured', { n: p.key_count }) : t('admin_ai_not_configured')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 font-mono truncate">
+                        {t('admin_ai_model')} <span className="text-slate-200">{p.model || '—'}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 flex items-center justify-between">
+                        <span>{t('admin_ai_timeout')} {p.timeout_sec}s</span>
+                        <span>
+                          {t('admin_ai_stats')}{' '}
+                          <strong className="text-emerald-400">{p.success_count ?? 0}</strong> /{' '}
+                          <strong className="text-rose-400">{p.failure_count ?? 0}</strong>
+                        </span>
+                      </div>
+                      {p.last_error && (
+                        <div className="text-[10px] text-rose-300/90 truncate" title={p.last_error}>
+                          Last err: {p.last_error}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">{t('admin_ai_cache_title')}</span>
+                <span className="font-mono text-[11px] text-slate-400">
+                  {t('admin_ai_cache_summary', {
+                    mem: aiData.cache?.memory_entries ?? 0,
+                    db: aiData.cache?.db_entries ?? 0,
+                    hits: aiData.cache?.hits ?? 0,
+                    fb: aiData.cache?.fallback_count ?? 0,
+                  })}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-400">{t('admin_ai_recent')}</div>
+                {!aiData.recent_events?.length ? (
+                  <p className="text-[11px] text-slate-500">{t('admin_ai_no_events')}</p>
+                ) : (
+                  <div className="max-h-40 overflow-y-auto space-y-1 font-mono text-[11px]">
+                    {aiData.recent_events.slice(0, 8).map((ev, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2 rounded bg-slate-950/70 px-2.5 py-1 border border-slate-800/70">
+                        <span className={ev.ok ? 'text-emerald-400' : 'text-rose-400'}>
+                          {ev.ok ? '✓' : '✗'} [{ev.provider}] {ev.task}{ev.fallback ? ' (fallback)' : ''}
+                        </span>
+                        <span className="text-slate-500">{ev.latency_ms} ms</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </>
       ) : null}
     </div>

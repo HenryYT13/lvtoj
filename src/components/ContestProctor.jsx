@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useLang } from '../i18n';
 import { appAlert } from './AppDialog';
 
 export default function ContestProctor() {
   const { user } = useAuth();
+  const { t } = useLang();
   const location = useLocation();
   const nav = useNavigate();
 
@@ -133,9 +135,11 @@ export default function ContestProctor() {
       }
       setActiveContest(null);
       setKickedMessage(
-        `Bạn đã bị thoát khỏi kỳ thi "${activeContest.title}" do: ${reason}.${
-          autoSubId ? ` Code đang làm dở đã được tự động nộp (#${autoSubId}).` : ''
-        }`
+        t('proctor_kicked_msg', {
+          title: activeContest.title,
+          reason,
+          autoSub: autoSubId ? t('proctor_auto_sub', { id: autoSubId }) : '',
+        })
       );
       kickingRef.current = false;
       nav('/contests', { replace: true });
@@ -143,13 +147,13 @@ export default function ContestProctor() {
 
     const onFullscreenChange = () => {
       if (!document.fullscreenElement && armedRef.current) {
-        triggerKick('Thoát chế độ toàn màn hình');
+        triggerKick(t('proctor_reason_fs'));
       }
     };
 
     const onVisibilityChange = () => {
       if (document.hidden && armedRef.current) {
-        triggerKick('Chuyển tab hoặc ẩn trình duyệt');
+        triggerKick(t('proctor_reason_tab'));
       }
     };
 
@@ -157,7 +161,7 @@ export default function ContestProctor() {
       if (armedRef.current) {
         setTimeout(() => {
           if (armedRef.current && !document.hasFocus()) {
-            triggerKick('Chuyển sang ứng dụng hoặc cửa sổ khác');
+            triggerKick(t('proctor_reason_blur'));
           }
         }, 150);
       }
@@ -211,7 +215,7 @@ export default function ContestProctor() {
       armedRef.current = true;
       setNeedsFullscreen(false);
     } catch {
-      appAlert('Trình duyệt từ chối chế độ toàn màn hình. Vui lòng cho phép toàn màn hình để tiếp tục thi.', 'Yêu cầu toàn màn hình', { isDanger: true });
+      appAlert(t('proctor_fs_denied'), t('proctor_fs_title'), { isDanger: true });
     }
   };
 
@@ -241,10 +245,9 @@ export default function ContestProctor() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-2xl animate-icon-pop">
               🔒
             </div>
-            <h2 className="text-lg font-bold text-white">Chế độ thi toàn màn hình</h2>
+            <h2 className="text-lg font-bold text-white">{t('proctor_title')}</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Kỳ thi <strong>{activeContest.title}</strong> yêu cầu bật chế độ toàn màn hình. Nếu bạn thoát toàn màn hình
-              hoặc chuyển sang tab/ứng dụng khác, hệ thống sẽ tự động cho bạn thoát khỏi kỳ thi.
+              {t('proctor_desc', { title: activeContest.title })}
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <button
@@ -252,14 +255,14 @@ export default function ContestProctor() {
                 onClick={enterFullscreen}
                 className="btn-primary w-full py-2.5 text-sm font-semibold"
               >
-                🖥️ Bật Toàn màn hình &amp; Làm bài
+                {t('proctor_enter_btn')}
               </button>
               <button
                 type="button"
                 onClick={leaveVoluntarily}
                 className="btn-secondary w-full py-2 text-xs text-slate-400"
               >
-                Quay lại danh sách kỳ thi
+                {t('proctor_back_btn')}
               </button>
             </div>
           </div>
@@ -272,14 +275,14 @@ export default function ContestProctor() {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/20 text-2xl animate-icon-pop">
               🚨
             </div>
-            <h2 className="text-lg font-bold text-rose-300">Đã thoát khỏi kỳ thi</h2>
+            <h2 className="text-lg font-bold text-rose-300">{t('proctor_kicked_title')}</h2>
             <p className="text-sm text-slate-200 leading-relaxed">{kickedMessage}</p>
             <button
               type="button"
               onClick={() => setKickedMessage('')}
               className="btn-primary w-full py-2 text-sm"
             >
-              Đã hiểu
+              {t('dlg_ok')}
             </button>
           </div>
         </div>

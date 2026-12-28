@@ -85,28 +85,28 @@ export default function ExamDetailPage() {
         {/* Metadata */}
         <div className="text-xs text-slate-300 flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800">
           <span>
-            Năm: <strong className="text-slate-100">{exam.year}</strong>
+            {t('exam_meta_year')} <strong className="text-slate-100">{exam.year}</strong>
           </span>
           <span>·</span>
           <span>
-            Danh mục: <strong className="text-slate-100">{exam.category}</strong>
+            {t('exam_meta_cat')} <strong className="text-slate-100">{exam.category}</strong>
           </span>
           {exam.exam_date && (
             <>
               <span>·</span>
               <span>
-                Ngày thi: <strong className="text-slate-100">{exam.exam_date}</strong>
+                {t('exam_meta_date')} <strong className="text-slate-100">{exam.exam_date}</strong>
               </span>
             </>
           )}
           <span>·</span>
           <span>
-            Nơi tổ chức:{' '}
-            <strong className="text-slate-100">{exam.organizer || exam.scope || 'Toàn quốc'}</strong>
+            {t('exam_meta_org')}{' '}
+            <strong className="text-slate-100">{exam.organizer || exam.scope || t('exam_meta_national')}</strong>
           </span>
           <span>·</span>
           <span>
-            Phạm vi thí sinh: <strong className="text-slate-100">{exam.scope}</strong>
+            {t('exam_meta_scope')} <strong className="text-slate-100">{exam.scope}</strong>
           </span>
         </div>
 
@@ -124,7 +124,7 @@ export default function ExamDetailPage() {
 
           <div className="flex items-center gap-3">
             <span className="text-xs font-mono font-bold text-slate-200">
-              {exam.user_score} / {exam.total_points} điểm ({exam.user_progress.toFixed(1)}%)
+              {exam.user_score} / {exam.total_points} {t('exam_points_unit')} ({exam.user_progress.toFixed(1)}%)
             </span>
             <div className="h-2.5 w-48 rounded-full bg-slate-800 overflow-hidden border border-slate-700/60">
               <div

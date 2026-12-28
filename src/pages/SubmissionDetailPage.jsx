@@ -26,7 +26,7 @@ export default function SubmissionDetailPage() {
     return (
       <div className="mx-auto max-w-5xl p-6 space-y-4">
         <Link to="/submissions" className="text-xs text-sky-400 hover:underline">
-          ← Quay lại danh sách bài nộp
+          {t('sub_back_list')}
         </Link>
         <ErrorBox error={error} />
       </div>
@@ -59,7 +59,7 @@ export default function SubmissionDetailPage() {
           {user?.role === 'admin' && (
             <button
               onClick={async () => {
-                if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), 'Xóa bài nộp', { isDanger: true }))) return;
+                if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), t('sub_delete_title'), { isDanger: true }))) return;
                 await api(`/submissions/${s.id}`, { method: 'DELETE' });
                 nav('/submissions');
               }}

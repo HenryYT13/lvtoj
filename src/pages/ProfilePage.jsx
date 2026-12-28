@@ -198,13 +198,13 @@ export default function ProfilePage() {
                 <div className="text-xl font-bold text-orange-400 font-mono">
                   🔥 {profile.current_streak || 0} <span className="text-xs font-normal text-slate-400">(max {profile.longest_streak || 0})</span>
                 </div>
-                <div className="text-xs text-slate-400 mt-1">Streak luyện tập (ngày)</div>
+                <div className="text-xs text-slate-400 mt-1">{t('prof_stat_streak')}</div>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col justify-center">
                 <div className="text-xl font-bold text-fuchsia-400 font-mono">
                   🏅 {profile.badges?.length || 0}
                 </div>
-                <div className="text-xs text-slate-400 mt-1">Huy hiệu đạt được</div>
+                <div className="text-xs text-slate-400 mt-1">{t('prof_stat_badges')}</div>
               </div>
               <button
                 type="button"
@@ -236,7 +236,7 @@ export default function ProfilePage() {
                 className="rounded-xl border border-sky-500/40 bg-sky-950/30 hover:bg-sky-900/40 text-sky-300 p-3.5 flex flex-col items-center justify-center transition-all hover:scale-[1.02] active:scale-95 text-xs font-semibold"
               >
                 <span className="text-lg mb-0.5">🎓</span>
-                <span>Xuất Phiếu thành tích</span>
+                <span>{t('prof_export_cert')}</span>
               </button>
             </div>
           </div>
@@ -300,27 +300,27 @@ export default function ProfilePage() {
               {editing ? (
                 <div className="space-y-4 animate-scale-in">
                   <div className="rounded-md bg-slate-950/60 border border-slate-800 px-3 py-2 text-xs text-slate-400 flex flex-wrap gap-3">
-                    <span>Hỗ trợ <strong>Markdown</strong> &amp; công thức toán <strong>KaTeX</strong>:</span>
+                    <span>{t('prof_about_hint')}</span>
                     <code>$a^2 + b^2 = c^2$</code>
                     <code>{'$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$'}</code>
                   </div>
                   <div className="grid gap-4 lg:grid-cols-2">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-400">Nội dung (Markdown + LaTeX/KaTeX)</label>
+                      <label className="text-xs font-semibold text-slate-400">{t('prof_about_content_lbl')}</label>
                       <textarea
                         className="input min-h-[260px] font-mono text-xs leading-relaxed"
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
-                        placeholder={'Xin chào! Mình là học sinh chuyên Tin.\n\nCông thức yêu thích: $O(n \\log n)$\n\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$'}
+                        placeholder={'$O(n \\log n)$\n\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$'}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-400">Xem trước (Live Preview)</label>
+                      <label className="text-xs font-semibold text-slate-400">{t('prof_about_preview_lbl')}</label>
                       <div className="min-h-[260px] rounded-md border border-slate-800 bg-slate-950/70 p-4 overflow-auto">
                         {draft.trim() ? (
                           <Markdown>{draft}</Markdown>
                         ) : (
-                          <p className="text-xs text-slate-500 italic">Chưa có nội dung...</p>
+                          <p className="text-xs text-slate-500 italic">{t('prof_about_preview_empty')}</p>
                         )}
                       </div>
                     </div>
@@ -357,7 +357,7 @@ export default function ProfilePage() {
           {profile.badges?.length > 0 && (
             <div className="card border-slate-800 overflow-hidden">
               <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3">
-                <h2 className="text-base font-bold text-slate-100">🏅 Huy hiệu &amp; Thành tích ({profile.badges.length})</h2>
+                <h2 className="text-base font-bold text-slate-100">{t('prof_badges_title', { count: profile.badges.length })}</h2>
               </div>
               <div className="p-5 flex flex-wrap gap-3">
                 {profile.badges.map((b) => (
@@ -383,11 +383,11 @@ export default function ProfilePage() {
               <div className="border-b border-slate-800 bg-slate-900/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-bold text-slate-100">
-                    ⭐ Bài tập yêu thích ({profile.favourite_problems?.length || 0})
+                    {t('prof_fav_title', { count: profile.favourite_problems?.length || 0 })}
                   </h2>
                   {isOwn && (
                     <span className="text-[11px] text-slate-400">
-                      (Bấm 🌐 / 🔒 trên từng bài để chọn bài công khai lên hồ sơ)
+                      {t('prof_fav_hint')}
                     </span>
                   )}
                 </div>

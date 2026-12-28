@@ -148,19 +148,19 @@ export default function ContestDetailPage() {
         const h = Math.floor(diff / 3600000);
         const m = Math.floor((diff % 3600000) / 60000);
         const s = Math.floor((diff % 60000) / 1000);
-        setTimeLeft(`Bắt đầu sau: ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`);
+        setTimeLeft(t('con_starts_in', { time: `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}` }));
       } else if (now > end) {
-        setTimeLeft('Kỳ thi đã kết thúc');
+        setTimeLeft(t('con_ended_label'));
       } else {
         const diff = Math.max(0, end - now);
         const h = Math.floor(diff / 3600000);
         const m = Math.floor((diff % 3600000) / 60000);
         const s = Math.floor((diff % 60000) / 1000);
-        setTimeLeft(`Thời gian còn lại: ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`);
+        setTimeLeft(t('con_time_left', { time: `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}` }));
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [contest]);
+  }, [contest, t]);
 
   const exportScores = async (fmt) => {
     try {
@@ -168,7 +168,7 @@ export default function ContestDetailPage() {
       const res = await fetch(`${getApiBase()}/contests/${id}/export?format=${fmt}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (!res.ok) throw new Error('Không thể xuất file điểm');
+      if (!res.ok) throw new Error(t('con_export_failed'));
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -201,7 +201,7 @@ export default function ContestDetailPage() {
       }
       const updated = await api(`/contests/${id}`, { method: 'PUT', body: payload });
       setContest(updated);
-      setEditMsg('Đã lưu thông tin kỳ thi thành công ✓');
+      setEditMsg(t('con_saved_msg'));
       setEditForm((prev) => ({ ...prev, password: '' }));
       setTimeout(() => setEditMsg(''), 4000);
     } catch (err) {
@@ -213,14 +213,14 @@ export default function ContestDetailPage() {
 
   // Remove Password (Make Open Contest)
   const removePassword = async () => {
-    if (!await appConfirm('Bạn có chắc muốn bỏ mật khẩu? Kỳ thi sẽ trở thành tự do cho mọi thí sinh.', 'Bỏ mật khẩu kỳ thi')) return;
+    if (!await appConfirm(t('con_rm_pwd_confirm'), t('con_rm_pwd_title'))) return;
     setEditBusy(true);
     setEditMsg('');
     setError(null);
     try {
       const updated = await api(`/contests/${id}`, { method: 'PUT', body: { password: '' } });
       setContest(updated);
-      setEditMsg('Đã gỡ mật khẩu kỳ thi thành công ✓');
+      setEditMsg(t('con_rm_pwd_msg'));
       setTimeout(() => setEditMsg(''), 4000);
     } catch (err) {
       setError(err);
@@ -244,7 +244,7 @@ export default function ContestDetailPage() {
         },
       });
       loadContest();
-      setEditMsg('Đã thêm bài vào kỳ thi ✓');
+      setEditMsg(t('con_added_prob_msg'));
       setTimeout(() => setEditMsg(''), 3000);
     } catch (err) {
       setError(err);
@@ -255,13 +255,13 @@ export default function ContestDetailPage() {
 
   // Remove problem from contest
   const removeProblem = async (pid) => {
-    if (!await appConfirm('Xóa bài này khỏi kỳ thi?', 'Xóa bài khỏi kỳ thi', { isDanger: true })) return;
+    if (!await appConfirm(t('con_rm_prob_confirm'), t('con_rm_prob_title'), { isDanger: true })) return;
     setEditBusy(true);
     setError(null);
     try {
       await api(`/contests/${id}/problems/${pid}`, { method: 'DELETE' });
       loadContest();
-      setEditMsg('Đã bỏ bài khỏi kỳ thi ✓');
+      setEditMsg(t('con_rm_prob_msg'));
       setTimeout(() => setEditMsg(''), 3000);
     } catch (err) {
       setError(err);
@@ -272,7 +272,7 @@ export default function ContestDetailPage() {
 
   // Delete contest entirely
   const deleteContest = async () => {
-    if (!await appConfirm(`Xóa toàn bộ kỳ thi "${contest.title}"? Thao tác này không thể hoàn tác.`, 'Xóa kỳ thi', { isDanger: true })) return;
+    if (!await appConfirm(t('con_del_confirm', { title: contest.title }), t('con_del_title'), { isDanger: true })) return;
     try {
       await api(`/contests/${id}`, { method: 'DELETE' });
       nav('/contests');
@@ -311,30 +311,30 @@ export default function ContestDetailPage() {
               <h1 className="text-xl font-bold text-slate-100">{contest.title}</h1>
               {contest.status === 'active' && (
                 <span className="rounded bg-emerald-500/20 text-emerald-400 text-xs px-2 py-0.5 border border-emerald-500/30 font-semibold animate-pulse">
-                  Đang diễn ra
+                  {t('con_badge_active')}
                 </span>
               )}
               {contest.has_password && (
                 <span className="rounded bg-amber-500/15 text-amber-300 text-xs px-2 py-0.5 border border-amber-500/30 font-semibold flex items-center gap-1">
-                  🔒 Khóa mật khẩu
+                  {t('con_badge_locked')}
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 text-xs text-slate-400 font-mono">
               <span>🕒 {fmtTime(contest.start_time)} – {fmtTime(contest.end_time)}</span>
-              <span>📝 {contest.problems?.length || 0} bài tập</span>
+              <span>📝 {t('con_prob_count', { count: contest.problems?.length || 0 })}</span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="font-mono text-sm font-bold text-amber-300 bg-slate-950 px-3 py-1.5 rounded border border-slate-800">
-              ⏱ {timeLeft || 'Đang cập nhật...'}
+              ⏱ {timeLeft || t('con_updating')}
             </div>
             {user && contest.status === 'ended' && (
               virtualInfo?.active ? (
                 <div className="flex items-center gap-2 rounded border border-sky-500/40 bg-sky-950/40 px-3 py-1 text-xs">
                   <span className="font-mono font-bold text-sky-300">
-                    ⏱ Thi thử: {virtualLeft} • {virtualInfo.session?.virtual_score || 0}đ
+                    {t('con_virtual_status', { left: virtualLeft, score: virtualInfo.session?.virtual_score || 0 })}
                   </span>
                   <button
                     type="button"
@@ -344,7 +344,7 @@ export default function ContestDetailPage() {
                       setVirtualInfo({ active: false, session: virtualInfo.session });
                     }}
                   >
-                    Dừng
+                    {t('con_virtual_stop')}
                   </button>
                 </div>
               ) : (
@@ -357,7 +357,7 @@ export default function ContestDetailPage() {
                     setVirtualInfo(v);
                   }}
                 >
-                  ⏱ Thi thử (Virtual)
+                  {t('con_virtual_btn')}
                 </button>
               )
             )}
@@ -367,26 +367,26 @@ export default function ContestDetailPage() {
                   type="button"
                   className="text-xs px-3 py-1.5 rounded-md font-semibold bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-900/40 transition"
                   onClick={() => exportScores('xlsx')}
-                  title="Xuất file Excel nhiều sheet (mỗi bài 1 sheet riêng kèm số test đúng)"
+                  title={t('con_export_xlsx')}
                 >
-                  📥 Xuất Excel (.xlsx)
+                  {t('con_export_xlsx')}
                 </button>
                 <button
                   type="button"
                   className="text-xs px-3 py-1.5 rounded-md font-semibold bg-sky-950/50 text-sky-300 border border-sky-500/40 hover:bg-sky-900/40 transition"
                   onClick={() => exportScores('csv')}
-                  title="Xuất file CSV (UTF-8)"
+                  title={t('con_export_csv')}
                 >
-                  📄 Xuất CSV
+                  {t('con_export_csv')}
                 </button>
                 <button
                   type="button"
                   className="text-xs px-3 py-1.5 rounded-md font-semibold bg-amber-950/50 text-amber-300 border border-amber-500/40 hover:bg-amber-900/40 transition"
                   onClick={async () => {
-                    if (!await appConfirm(`Chấm lại toàn bộ bài nộp trong kỳ thi "${contest.title}"?`, 'Xác nhận Rejudge')) return;
+                    if (!await appConfirm(t('con_rejudge_confirm', { title: contest.title }), t('con_rejudge_title'))) return;
                     try {
                       const r = await api(`/contests/${id}/rejudge`, { method: 'POST' });
-                      await appAlert(`Đã bắt đầu chấm lại ${r.total} bài nộp trong kỳ thi!`, 'Đang chấm lại');
+                      await appAlert(t('con_rejudge_started', { total: r.total }), t('con_rejudge_running'));
                     } catch (e) {
                       setError(e);
                     }
@@ -402,7 +402,7 @@ export default function ContestDetailPage() {
                   }`}
                   onClick={() => setTab(currentTab === 'settings' ? 'problems' : 'settings')}
                 >
-                  ⚙️ {currentTab === 'settings' ? 'Đóng chỉnh sửa' : 'Chỉnh sửa kỳ thi'}
+                  ⚙️ {currentTab === 'settings' ? t('con_edit_close') : t('con_edit_open')}
                 </button>
               </>
             )}
@@ -468,7 +468,7 @@ export default function ContestDetailPage() {
           }`}
           onClick={() => setTab('clarifications')}
         >
-          ❓ Hỏi đáp
+          {t('con_tab_clarifications')}
         </button>
         {isAdmin && (
           <>
@@ -480,7 +480,7 @@ export default function ContestDetailPage() {
               }`}
               onClick={() => setTab('violations')}
             >
-              🚨 Nhật ký vi phạm
+              {t('con_tab_violations')}
             </button>
             <button
               className={`px-4 py-2 text-sm font-medium border-b-2 transition flex items-center gap-1.5 ${
@@ -513,11 +513,11 @@ export default function ContestDetailPage() {
                 <thead>
                   <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
                     <th className="w-12 text-center">#</th>
-                    <th className="w-28 font-mono">Mã bài</th>
-                    <th>Tên bài</th>
-                    <th className="text-right w-24">Điểm tối đa</th>
-                    <th className="text-right w-24">Điểm của bạn</th>
-                    <th className="w-28 text-center">Trạng thái</th>
+                    <th className="w-28 font-mono">{t('exam_col_code')}</th>
+                    <th>{t('exam_col_prob_name')}</th>
+                    <th className="text-right w-24">{t('con_col_max_pts')}</th>
+                    <th className="text-right w-24">{t('con_col_your_pts')}</th>
+                    <th className="w-28 text-center">{t('common_status')}</th>
                     <th className="w-24 text-right"></th>
                   </tr>
                 </thead>
@@ -553,10 +553,10 @@ export default function ContestDetailPage() {
                           </span>
                         ) : p.attempted ? (
                           <span className="rounded bg-amber-500/15 border border-amber-500/40 px-2 py-0.5 text-xs font-bold text-amber-300">
-                            Đã nộp
+                            {t('con_status_submitted')}
                           </span>
                         ) : (
-                          <span className="text-xs text-slate-500">Chưa làm</span>
+                          <span className="text-xs text-slate-500">{t('con_status_todo')}</span>
                         )}
                       </td>
                       <td className="text-right">
@@ -564,7 +564,7 @@ export default function ContestDetailPage() {
                           to={`/problems/${p.problem_id}?contest=${contest.id}`}
                           className="btn-primary text-xs px-3 py-1"
                         >
-                          Làm bài →
+                          {t('con_solve_btn')}
                         </Link>
                       </td>
                     </tr>
@@ -572,13 +572,13 @@ export default function ContestDetailPage() {
                   {!contest.problems.length && (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
-                        Chưa có bài tập nào trong kỳ thi này.{' '}
+                        {t('con_no_problems')}{' '}
         {isAdmin && (
                           <button
                             className="text-emerald-400 underline font-semibold ml-1"
                             onClick={() => setTab('settings')}
                           >
-                            Bấm vào đây để thêm bài
+                            {t('con_click_add_prob')}
                           </button>
                         )}
                       </td>
@@ -596,29 +596,29 @@ export default function ContestDetailPage() {
         <div className="card overflow-x-auto border border-slate-800">
           {contest.status === 'active' && !isAdmin ? (
             <div className="p-8 text-center text-sm text-amber-300">
-              🔒 Bảng xếp hạng tạm ẩn trong thời gian kỳ thi đang diễn ra.
+              {t('con_standings_hidden')}
             </div>
           ) : (
           <>
           {!standings && (
             <div className="py-12 text-center">
               <Spinner />
-              <p className="mt-2 text-xs text-slate-500">Đang tính toán bảng điểm...</p>
+              <p className="mt-2 text-xs text-slate-500">{t('con_standings_loading')}</p>
             </div>
           )}
           {standings && !Array.isArray(standings) && standings.enabled === false && (
             <div className="p-8 text-center text-sm text-slate-300">
-              {standings.message || 'Bảng xếp hạng tạm tắt vì kết quả chưa được chấm trên máy chủ.'}
+              {standings.message || t('con_standings_disabled')}
             </div>
           )}
           {Array.isArray(standings) && (
             <table className="table-oj">
               <thead>
                 <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
-                  <th className="w-16 text-center">Hạng</th>
-                  <th>Thí sinh</th>
-                  <th className="text-right w-24">Tổng điểm</th>
-                  <th className="text-right w-24">Thời gian</th>
+                  <th className="w-16 text-center">{t('con_col_rank')}</th>
+                  <th>{t('con_col_contestant')}</th>
+                  <th className="text-right w-24">{t('con_col_total_score')}</th>
+                  <th className="text-right w-24">{t('con_col_total_time')}</th>
                   {contest.problems.map((cp, idx) => (
                     <th key={cp.id} className="text-center w-24 font-mono">
                       <div>{problemLetters[idx] || (idx + 1)}</div>
@@ -672,7 +672,7 @@ export default function ContestDetailPage() {
                 {!standings.length && (
                   <tr>
                     <td colSpan={4 + contest.problems.length} className="py-8 text-center text-slate-500">
-                      Chưa có thí sinh nào nộp bài trong kỳ thi này.
+                      {t('con_no_standings')}
                     </td>
                   </tr>
                 )}
@@ -690,16 +690,16 @@ export default function ContestDetailPage() {
           {!violations ? (
             <div className="py-10 text-center"><Spinner /></div>
           ) : violations.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">Chưa ghi nhận vi phạm nào trong kỳ thi này.</div>
+            <div className="py-10 text-center text-sm text-slate-400">{t('con_no_violations')}</div>
           ) : (
             <table className="table-oj text-xs">
               <thead>
                 <tr className="bg-slate-900/90 text-slate-400 uppercase">
-                  <th>Thời gian</th>
-                  <th>Thí sinh</th>
-                  <th>Lý do vi phạm</th>
-                  <th>Bài nộp tự động</th>
-                  <th className="text-right">Hành động</th>
+                  <th>{t('dt_col_time')}</th>
+                  <th>{t('con_col_contestant')}</th>
+                  <th>{t('con_col_reason')}</th>
+                  <th>{t('con_col_autosub')}</th>
+                  <th className="text-right">{t('con_col_action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -717,15 +717,15 @@ export default function ContestDetailPage() {
                           onClick={() => setViewingSubId(v.submission_id)}
                           className="text-sky-400 hover:underline font-mono"
                         >
-                          Xem bài #{v.submission_id}
+                          {t('con_view_sub', { id: v.submission_id })}
                         </button>
                       ) : (
-                        <span className="text-slate-500">Không có code dở</span>
+                        <span className="text-slate-500">{t('con_no_partial_code')}</span>
                       )}
                     </td>
                     <td className="text-right">
                       {v.is_unlocked ? (
-                        <span className="text-emerald-400 font-semibold">🔓 Đã mở khóa</span>
+                        <span className="text-emerald-400 font-semibold">{t('con_unlocked')}</span>
                       ) : (
                         <button
                           type="button"
@@ -735,7 +735,7 @@ export default function ContestDetailPage() {
                             api(`/contests/${id}/violations`).then(setViolations);
                           }}
                         >
-                          🔓 Mở khóa thi lại
+                          {t('con_unlock_btn')}
                         </button>
                       )}
                     </td>
@@ -752,7 +752,7 @@ export default function ContestDetailPage() {
         <div className="card overflow-x-auto border border-slate-800">
           {contest.status === 'active' && !isAdmin ? (
             <div className="p-8 text-center text-sm text-amber-300">
-              🔒 Danh sách bài nộp tạm ẩn trong thời gian kỳ thi đang diễn ra.
+              {t('con_subs_hidden')}
             </div>
           ) : (
           <>
@@ -766,14 +766,14 @@ export default function ContestDetailPage() {
               <thead>
                 <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
                   <th>#</th>
-                  <th>Thời gian</th>
-                  <th>Thí sinh</th>
-                  <th>Bài tập</th>
-                  <th>Ngôn ngữ</th>
-                  <th>Kết quả</th>
+                  <th>{t('dt_col_time')}</th>
+                  <th>{t('con_col_contestant')}</th>
+                  <th>{t('dt_col_problem')}</th>
+                  <th>{t('dt_col_lang')}</th>
+                  <th>{t('dt_col_verdict')}</th>
                   <th className="text-right">Test</th>
-                  <th className="text-right">Thời gian</th>
-                  <th className="text-center w-28">Thao tác</th>
+                  <th className="text-right">{t('dt_col_runtime')}</th>
+                  <th className="text-center w-28">{t('con_col_action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -805,10 +805,9 @@ export default function ContestDetailPage() {
                         type="button"
                         onClick={() => setViewingSubId(s.id)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-500/15 border border-sky-500/35 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300 font-semibold text-xs transition shadow-sm"
-                        title="Xem mã nguồn bài nộp"
+                        title={t('dt_view_code')}
                       >
-                        <span>👁</span>
-                        <span>Xem code</span>
+                        <span>{t('dt_view_code')}</span>
                       </button>
                     </td>
                   </tr>
@@ -816,7 +815,7 @@ export default function ContestDetailPage() {
                 {!submissions.length && (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-slate-500">
-                      Chưa có bài nộp nào trong kỳ thi này.
+                      {t('con_no_subs')}
                     </td>
                   </tr>
                 )}
@@ -845,15 +844,15 @@ export default function ContestDetailPage() {
               }}
               className="card p-4 border border-amber-500/30 bg-amber-950/15 space-y-2"
             >
-              <label className="block text-xs font-bold text-amber-300">📢 Phát thông báo chung cho toàn phòng thi</label>
+              <label className="block text-xs font-bold text-amber-300">{t('con_announce_lbl')}</label>
               <div className="flex gap-2">
                 <input
                   className="input flex-1 text-xs"
-                  placeholder="Nhập thông báo chung..."
+                  placeholder={t('con_announce_ph')}
                   value={announceText}
                   onChange={(e) => setAnnounceText(e.target.value)}
                 />
-                <button type="submit" className="btn-primary text-xs px-3 py-1">Gửi thông báo</button>
+                <button type="submit" className="btn-primary text-xs px-3 py-1">{t('con_announce_send')}</button>
               </div>
             </form>
           )}
@@ -872,14 +871,14 @@ export default function ContestDetailPage() {
               }}
               className="card p-4 border border-slate-800 space-y-2"
             >
-              <label className="block text-xs font-bold text-slate-200">❓ Gửi câu hỏi làm rõ đề cho Ban tổ chức</label>
+              <label className="block text-xs font-bold text-slate-200">{t('con_clar_lbl')}</label>
               <div className="flex flex-wrap gap-2">
                 <select
                   className="input w-auto text-xs"
                   value={clarProbId}
                   onChange={(e) => setClarProbId(e.target.value)}
                 >
-                  <option value="">Chung toàn kỳ thi</option>
+                  <option value="">{t('con_clar_general')}</option>
                   {(contest.problems || []).map((cp) => (
                     <option key={cp.problem_id} value={cp.problem_id}>
                       [{cp.code}] {cp.title}
@@ -888,11 +887,11 @@ export default function ContestDetailPage() {
                 </select>
                 <input
                   className="input flex-1 text-xs"
-                  placeholder="Nhập câu hỏi của bạn..."
+                  placeholder={t('con_clar_ph')}
                   value={clarText}
                   onChange={(e) => setClarText(e.target.value)}
                 />
-                <button type="submit" className="btn-primary text-xs px-3 py-1">Gửi câu hỏi</button>
+                <button type="submit" className="btn-primary text-xs px-3 py-1">{t('con_clar_send')}</button>
               </div>
             </form>
           )}
@@ -901,7 +900,7 @@ export default function ContestDetailPage() {
             {!clarifications ? (
               <div className="py-8 text-center"><Spinner /></div>
             ) : clarifications.length === 0 ? (
-              <div className="card p-6 text-center text-xs text-slate-500">Chưa có câu hỏi hoặc thông báo nào.</div>
+              <div className="card p-6 text-center text-xs text-slate-500">{t('con_clar_empty')}</div>
             ) : (
               clarifications.map((cl) => (
                 <div key={cl.id} className="card p-4 border border-slate-800 space-y-2 text-xs">
@@ -915,7 +914,7 @@ export default function ContestDetailPage() {
                       )}
                       {cl.is_public && (
                         <span className="rounded bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 text-[10px] font-bold">
-                          Công khai
+                          {t('con_clar_public')}
                         </span>
                       )}
                     </div>
@@ -924,14 +923,14 @@ export default function ContestDetailPage() {
                   <p className="text-slate-200">{cl.question}</p>
                   {cl.answer && (
                     <div className="rounded border border-emerald-500/30 bg-emerald-950/20 p-2.5 text-emerald-200">
-                      <strong>Trả lời:</strong> {cl.answer}
+                      <strong>{t('con_clar_reply_prefix')}</strong> {cl.answer}
                     </div>
                   )}
                   {isAdmin && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <input
                         className="input flex-1 text-xs py-1"
-                        placeholder="Nhập câu trả lời..."
+                        placeholder={t('con_clar_reply_ph')}
                         value={answerDrafts[cl.id]?.text ?? (cl.answer || '')}
                         onChange={(e) =>
                           setAnswerDrafts((prev) => ({
@@ -951,7 +950,7 @@ export default function ContestDetailPage() {
                             }))
                           }
                         />
-                        Công khai
+                        {t('con_clar_public')}
                       </label>
                       <button
                         type="button"
@@ -966,7 +965,7 @@ export default function ContestDetailPage() {
                           api(`/contests/${id}/clarifications`).then(setClarifications);
                         }}
                       >
-                        Trả lời
+                        {t('con_clar_reply_btn')}
                       </button>
                     </div>
                   )}
@@ -991,10 +990,10 @@ export default function ContestDetailPage() {
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div>
                 <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-                  <span>⚙️</span> Thông tin & Mật khẩu kỳ thi
+                  <span>⚙️</span> {t('con_set_title')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Chỉnh sửa trực tiếp thông tin kỳ thi, đặt lại hoặc xóa bỏ mật khẩu bảo vệ.
+                  {t('con_set_subtitle')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1004,17 +1003,17 @@ export default function ContestDetailPage() {
                   onClick={deleteContest}
                   disabled={editBusy}
                 >
-                  Xóa kỳ thi
+                  {t('con_set_delete')}
                 </button>
                 <button type="submit" className="btn-primary text-xs px-4 py-1.5" disabled={editBusy}>
-                  {editBusy ? <Spinner /> : 'Lưu thay đổi'}
+                  {editBusy ? <Spinner /> : t('con_set_save')}
                 </button>
               </div>
             </div>
 
             <div className="grid gap-3 md:grid-cols-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Mã kỳ thi (Code)</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">{t('con_set_code')}</label>
                 <input
                   className="input font-mono text-xs"
                   value={editForm.code}
@@ -1024,7 +1023,7 @@ export default function ContestDetailPage() {
               </div>
 
               <div className="md:col-span-3">
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Tên kỳ thi</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">{t('con_set_name')}</label>
                 <input
                   className="input text-xs"
                   value={editForm.title}
@@ -1034,7 +1033,7 @@ export default function ContestDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Thời gian bắt đầu</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">{t('con_set_start')}</label>
                 <input
                   type="datetime-local"
                   className="input font-mono text-xs"
@@ -1045,7 +1044,7 @@ export default function ContestDetailPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Thời gian kết thúc</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">{t('con_set_end')}</label>
                 <input
                   type="datetime-local"
                   className="input font-mono text-xs"
@@ -1059,15 +1058,15 @@ export default function ContestDetailPage() {
               <div className="md:col-span-2 rounded border border-slate-800 bg-slate-950 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <span>🔑</span> Mật khẩu bảo vệ kỳ thi
+                    <span>🔑</span> {t('con_set_pwd_title')}
                   </span>
                   {contest.has_password ? (
                     <span className="rounded bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[11px] font-bold text-amber-300">
-                      🔒 Đang có mật khẩu
+                      {t('con_set_pwd_on')}
                     </span>
                   ) : (
                     <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-400">
-                      🔓 Không có mật khẩu (tự do)
+                      {t('con_set_pwd_off')}
                     </span>
                   )}
                 </div>
@@ -1076,7 +1075,7 @@ export default function ContestDetailPage() {
                   <input
                     type="text"
                     className="input text-xs font-mono flex-1"
-                    placeholder="Nhập mật khẩu mới (nếu muốn đổi)..."
+                    placeholder={t('con_set_pwd_ph')}
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                   />
@@ -1087,12 +1086,12 @@ export default function ContestDetailPage() {
                       onClick={removePassword}
                       disabled={editBusy}
                     >
-                      Bỏ mật khẩu
+                      {t('con_set_pwd_rm')}
                     </button>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Để trống ô trên nếu giữ nguyên mật khẩu hiện tại. Bấm "Bỏ mật khẩu" nếu muốn mở tự do.
+                  {t('con_set_pwd_hint')}
                 </p>
               </div>
 
@@ -1105,18 +1104,18 @@ export default function ContestDetailPage() {
                     onChange={(e) => setEditForm({ ...editForm, is_public: e.target.checked })}
                     className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
                   />
-                  <span>Công khai kỳ thi trên danh sách kỳ thi</span>
+                  <span>{t('con_set_public')}</span>
                 </label>
               </div>
 
               {/* Description */}
               <div className="md:col-span-4">
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Mô tả / Thể lệ kỳ thi (Markdown)</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">{t('con_set_desc')}</label>
                 <textarea
                   className="input h-28 font-mono text-xs leading-relaxed"
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  placeholder="Nhập thể lệ, quy định, cách tính điểm..."
+                  placeholder={t('con_set_desc_ph')}
                 />
               </div>
             </div>
@@ -1126,17 +1125,17 @@ export default function ContestDetailPage() {
           <div className="card p-5 border border-slate-800 space-y-4">
             <div className="border-b border-slate-800 pb-2">
               <h3 className="font-bold text-slate-100 text-sm">
-                Quản lý bài tập trong kỳ thi ({contest.problems?.length || 0})
+                {t('con_mgr_title', { count: contest.problems?.length || 0 })}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Bạn có thể thêm cả bài <strong>Công khai (Public)</strong> và bài <strong>Riêng tư (Private)</strong> vào kỳ thi.
+                {t('con_mgr_desc')}
               </p>
             </div>
 
             {/* Add Problem Form */}
             <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-950/60 rounded border border-slate-800 text-xs">
               <div className="flex-1 min-w-[260px]">
-                <label className="block mb-1 font-semibold text-slate-400">Chọn bài tập:</label>
+                <label className="block mb-1 font-semibold text-slate-400">{t('con_mgr_select')}</label>
                 <select
                   className="input text-xs"
                   value={selectedProbId}
@@ -1144,13 +1143,13 @@ export default function ContestDetailPage() {
                 >
                   {allProblems.map((p) => (
                     <option key={p.id} value={p.id}>
-                      [{p.code}] {p.title} {p.is_public ? '(Public)' : '🔒 (Private - Chỉ cho thi)'}
+                      [{p.code}] {p.title} {p.is_public ? '(Public)' : '🔒 (Private)'}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="w-28">
-                <label className="block mb-1 font-semibold text-slate-400">Điểm số bài:</label>
+                <label className="block mb-1 font-semibold text-slate-400">{t('con_mgr_points')}</label>
                 <input
                   type="number"
                   className="input text-xs font-mono"
@@ -1160,7 +1159,7 @@ export default function ContestDetailPage() {
               </div>
               <div className="self-end">
                 <button className="btn-primary text-xs py-1.5 px-3" onClick={addProblem} disabled={editBusy}>
-                  + Thêm bài vào kỳ thi
+                  {t('con_mgr_add')}
                 </button>
               </div>
             </div>
@@ -1171,11 +1170,11 @@ export default function ContestDetailPage() {
                 <thead>
                   <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
                     <th className="w-12 text-center">#</th>
-                    <th>Mã bài</th>
-                    <th>Tiêu đề bài</th>
-                    <th className="text-center">Loại bài</th>
-                    <th className="text-right">Điểm tối đa</th>
-                    <th className="text-right">Hành động</th>
+                    <th>{t('exam_col_code')}</th>
+                    <th>{t('exam_col_prob_name')}</th>
+                    <th className="text-center">{t('con_mgr_col_type')}</th>
+                    <th className="text-right">{t('con_col_max_pts')}</th>
+                    <th className="text-right">{t('con_col_action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1198,7 +1197,7 @@ export default function ContestDetailPage() {
                           onClick={() => removeProblem(cp.problem_id)}
                           disabled={editBusy}
                         >
-                          Bỏ khỏi kỳ thi
+                          {t('con_mgr_remove')}
                         </button>
                       </td>
                     </tr>
@@ -1206,7 +1205,7 @@ export default function ContestDetailPage() {
                   {!contest.problems?.length && (
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-slate-500 text-xs">
-                        Chưa có bài tập nào được thêm vào kỳ thi này.
+                        {t('con_mgr_empty')}
                       </td>
                     </tr>
                   )}

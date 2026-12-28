@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import { useLang } from '../i18n';
 
 let dialogHandler = null;
 const pendingQueue = [];
@@ -20,29 +21,29 @@ const dispatchDialog = (req) => {
   });
 };
 
-export const appAlert = (message, title = 'Thông báo', options = {}) => {
+export const appAlert = (message, title = '', options = {}) => {
   return dispatchDialog({
     message: String(message ?? ''),
-    title: title || 'Thông báo',
+    title: title || '',
     type: 'alert',
     ...options,
   });
 };
 
-export const appConfirm = (message, title = 'Xác nhận', options = {}) => {
+export const appConfirm = (message, title = '', options = {}) => {
   return dispatchDialog({
     message: String(message ?? ''),
-    title: title || 'Xác nhận',
+    title: title || '',
     type: 'confirm',
     ...options,
   });
 };
 
-export const appPrompt = (message, defaultValue = '', title = 'Nhập dữ liệu', options = {}) => {
+export const appPrompt = (message, defaultValue = '', title = '', options = {}) => {
   return dispatchDialog({
     message: String(message ?? ''),
     defaultValue: String(defaultValue ?? ''),
-    title: title || 'Nhập dữ liệu',
+    title: title || '',
     type: 'prompt',
     ...options,
   });
@@ -56,20 +57,24 @@ if (typeof window !== 'undefined') {
 }
 
 export function AppDialogProvider({ children }) {
+  const { t } = useLang();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [modal, setModal] = useState(null);
   const [promptVal, setPromptVal] = useState('');
   const inputRef = useRef(null);
 
   useEffect(() => {
     setDialogHandler(({ message, title, type, confirmText, cancelText, defaultValue, isDanger }) => {
+      const tr = tRef.current;
       return new Promise((resolve) => {
         setPromptVal(defaultValue || '');
         setModal({
           message,
-          title: title || (type === 'confirm' ? 'Xác nhận' : type === 'prompt' ? 'Nhập thông tin' : 'Thông báo'),
+          title: title || (type === 'confirm' ? tr('dlg_confirm') : type === 'prompt' ? tr('dlg_prompt') : tr('dlg_notice')),
           type: type || 'alert',
-          confirmText: confirmText || (type === 'confirm' ? 'Xác nhận' : type === 'prompt' ? 'Đồng ý' : 'Đã hiểu'),
-          cancelText: cancelText || 'Hủy',
+          confirmText: confirmText || (type === 'confirm' ? tr('dlg_confirm') : type === 'prompt' ? tr('dlg_agree') : tr('dlg_ok')),
+          cancelText: cancelText || tr('common_cancel'),
           isDanger: Boolean(isDanger),
           resolve: (val) => {
             setModal(null);
@@ -137,7 +142,7 @@ export function AppDialogProvider({ children }) {
                 type="button"
                 onClick={() => modal.resolve(modal.type === 'prompt' ? null : false)}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-all duration-150 active:scale-90 -mr-1 -mt-1"
-                title="Đóng"
+                title={t('dlg_close')}
               >
                 ✕
               </button>

@@ -36,7 +36,7 @@ export default function LeaderboardPage() {
               mode === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            🌍 Toàn thời gian
+            {t('lb_all_time')}
           </button>
           <button
             type="button"
@@ -45,7 +45,7 @@ export default function LeaderboardPage() {
               mode === 'monthly' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            🏆 Vinh danh tháng này
+            {t('lb_monthly')}
           </button>
         </div>
       </div>

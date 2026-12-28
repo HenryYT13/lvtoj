@@ -247,11 +247,11 @@ export default function SubmissionsPage() {
               />
               <div className="absolute inset-4 rounded-full bg-slate-950 flex flex-col items-center justify-center">
                 <span className="text-sm font-bold font-mono text-slate-100">{stats.total}</span>
-                <span className="text-[10px] text-slate-400">bài nộp</span>
+                <span className="text-[10px] text-slate-400">{t('sub_stats_unit')}</span>
               </div>
             </div>
             <div className="flex-1 min-w-[200px] space-y-2">
-              <div className="text-xs font-bold text-slate-200">📊 Phân bố kết quả toàn hệ thống</div>
+              <div className="text-xs font-bold text-slate-200">{t('sub_stats_title')}</div>
               <div className="flex flex-wrap gap-2.5">
                 {entries.map(([v, cnt]) => {
                   const pct = ((cnt / stats.total) * 100).toFixed(1);
@@ -282,17 +282,17 @@ export default function SubmissionsPage() {
                   className="btn-primary text-xs px-3 py-1.5"
                 >
                   {compareBusy
-                    ? 'Đang so sánh...'
+                    ? t('sub_compare_busy')
                     : selectedIds.length === 2
-                    ? `🔀 So sánh #${selectedIds[0]} vs #${selectedIds[1]}`
-                    : `Chọn thêm 1 bài để so sánh (#${selectedIds[0]})`}
+                    ? t('sub_compare_btn', { a: selectedIds[0], b: selectedIds[1] })
+                    : t('sub_compare_pick_one', { a: selectedIds[0] })}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedIds([])}
                   className="btn-secondary text-xs px-2 py-1.5"
                 >
-                  Bỏ chọn
+                  {t('sub_compare_clear')}
                 </button>
               </div>
             )}
@@ -305,7 +305,7 @@ export default function SubmissionsPage() {
         <table className="table-oj">
           <thead>
             <tr className="bg-slate-900/90 text-slate-400 text-xs uppercase">
-              <th className="w-8 text-center" title="Chọn 2 bài để so sánh">⚖️</th>
+              <th className="w-8 text-center" title={t('sub_compare_tip')}>⚖️</th>
               <th className="w-16">#</th>
               <th className="hidden md:table-cell">{t('sub_col_time')}</th>
               <th>{t('sub_col_user')}</th>
@@ -339,7 +339,7 @@ export default function SubmissionsPage() {
                     type="checkbox"
                     checked={selectedIds.includes(s.id)}
                     onChange={() => toggleSelectCompare(s.id)}
-                    title="Chọn để so sánh 2 bài nộp"
+                    title={t('sub_compare_tip')}
                   />
                 </td>
 
@@ -348,7 +348,7 @@ export default function SubmissionsPage() {
                   <Link
                     className="font-bold text-emerald-400 hover:underline"
                     to={`/submissions/${s.id}`}
-                    title="Xem mã nguồn bài nộp"
+                    title={t('sub_view_tip')}
                   >
                     #{s.id}
                   </Link>
@@ -416,7 +416,7 @@ export default function SubmissionsPage() {
                     type="button"
                     onClick={() => setViewingSubId(s.id)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-500/15 border border-sky-500/35 text-sky-400 hover:bg-sky-500/25 hover:text-sky-300 font-semibold text-xs transition shadow-sm"
-                    title="Xem mã nguồn bài nộp"
+                    title={t('sub_view_tip')}
                   >
                     <span>👁</span>
                     <span>{t('sub_view_code')}</span>
@@ -425,7 +425,7 @@ export default function SubmissionsPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), 'Xóa bài nộp', { isDanger: true }))) return;
+                        if (!(await appConfirm(t('sub_delete_confirm', { id: s.id }), t('sub_delete_title'), { isDanger: true }))) return;
                         await api(`/submissions/${s.id}`, { method: 'DELETE' });
                         setSubs((prev) => (prev || []).filter((item) => item.id !== s.id));
                       }}
@@ -470,7 +470,7 @@ export default function SubmissionsPage() {
           >
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-slate-950/80">
               <h3 className="font-bold text-sm text-slate-100">
-                🔀 So sánh bài nộp #{compareData.a.id} ({compareData.a.username}) vs #{compareData.b.id} ({compareData.b.username})
+                {t('sub_compare_title', { a: compareData.a.id, ua: compareData.a.username, b: compareData.b.id, ub: compareData.b.username })}
               </h3>
               <button
                 type="button"
@@ -516,7 +516,7 @@ export default function SubmissionsPage() {
                     ))}
                   </pre>
                 ) : (
-                  <p className="text-xs text-emerald-400">Hai bài nộp có mã nguồn giống hệt nhau.</p>
+                  <p className="text-xs text-emerald-400">{t('sub_compare_identical')}</p>
                 )}
               </div>
             </div>

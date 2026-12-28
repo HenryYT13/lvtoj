@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { useLang } from '../i18n'
+import { ErrorBox } from '../components/ui'
 
 const STATUS_BADGE = {
   ok: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -8,27 +10,48 @@ const STATUS_BADGE = {
   down: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
 }
 
-const STATUS_LABEL = {
-  ok: 'Hoạt động bình thường',
-  degraded: 'Suy giảm hiệu năng',
-  standby: 'Chế độ chờ',
-  down: 'Ngưng hoạt động',
+function localizedServiceDetail(svc, t) {
+  const code = svc?.detail_code
+  if (code === 'vps_ready') {
+    return t('status_detail_vps_ready', {
+      active: svc.active_jobs ?? 0,
+      max: svc.max_concurrent_jobs ?? 1,
+      queued: svc.queued_jobs ?? 0,
+      maxQueue: svc.max_queue_size ?? 20,
+    })
+  }
+  const map = {
+    service_ok: 'status_detail_service_ok',
+    service_degraded: 'status_detail_service_degraded',
+    service_unreachable: 'status_detail_service_unreachable',
+    db_ok: 'status_detail_db_ok',
+    db_error: 'status_detail_db_error',
+    vps_unavailable: 'status_detail_vps_unavailable',
+    vps_not_configured: 'status_detail_vps_not_configured',
+    judge_online: 'status_detail_judge_online',
+    judge_degraded: 'status_detail_judge_degraded',
+    judge_standby: 'status_detail_judge_standby',
+    judge_offline: 'status_detail_judge_offline',
+  }
+  if (code && map[code]) return t(map[code])
+  return svc?.detail || ''
 }
 
 export default function StatusPage() {
+  const { t, lang } = useLang()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const [lastUpdated, setLastUpdated] = useState(null)
 
   const fetchStatus = async () => {
     try {
-      setError('')
+      setError(null)
       const res = await api('/status')
       setData(res)
       setLastUpdated(new Date())
     } catch (e) {
-      setError(e?.message || 'Không thể kết nối tới máy chủ')
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -36,46 +59,53 @@ export default function StatusPage() {
 
   useEffect(() => {
     fetchStatus()
-    const timer = setInterval(fetchStatus, 30000)
-    return () => clearInterval(timer)
+    const timer = setInterval(fetchStatus, 15000)
+    const onJudgeChanged = () => fetchStatus()
+    window.addEventListener('lvtoj:judge-mode-changed', onJudgeChanged)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('lvtoj:judge-mode-changed', onJudgeChanged)
+    }
   }, [])
 
   const overall = data?.overall || (error ? 'down' : 'ok')
+  const statusLabel = {
+    ok: t('status_badge_ok'),
+    degraded: t('status_badge_degraded'),
+    standby: t('status_badge_standby'),
+    down: t('status_badge_down'),
+  }
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Trạng thái hệ thống</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Kiểm tra sức khỏe thời gian thực của API, Cơ sở dữ liệu, Docker Judge và PocketBase.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-100">{t('status_title')}</h1>
+          <p className="text-sm text-slate-400 mt-1">{t('status_subtitle')}</p>
         </div>
         <button
           onClick={fetchStatus}
           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm border border-slate-700 transition"
         >
-          Làm mới
+          {t('common_refresh')}
         </button>
       </div>
 
       {loading ? (
         <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-400 text-sm">
-          Đang kiểm tra trạng thái các dịch vụ...
+          {t('status_checking')}
         </div>
       ) : error ? (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm">
-          {error}
-        </div>
+        <ErrorBox error={error} />
       ) : (
         <>
           <div className={`p-4 rounded-xl border flex items-center justify-between ${STATUS_BADGE[overall] || STATUS_BADGE.ok}`}>
             <div className="font-semibold">
-              {overall === 'ok' ? '● Tất cả hệ thống đang hoạt động ổn định' : '● Một số dịch vụ đang gặp sự cố'}
+              {overall === 'ok' ? t('status_all_ok') : t('status_some_issues')}
             </div>
             {lastUpdated && (
               <span className="text-xs opacity-80">
-                Cập nhật lúc {lastUpdated.toLocaleTimeString('vi-VN')}
+                {t('status_updated_at', { time: lastUpdated.toLocaleTimeString(lang === 'en' ? 'en-US' : 'vi-VN') })}
               </span>
             )}
           </div>
@@ -90,12 +120,12 @@ export default function StatusPage() {
             >
               <div>
                 <div className="text-xs uppercase tracking-wider opacity-75 font-semibold">
-                  Chế độ chấm bài hiện tại
+                  {t('status_active_mode_lbl')}
                 </div>
                 <div className="font-semibold text-sm mt-0.5">
                   {data.active_judging_mode === 'vps'
-                    ? '🛡️ VPS Judging Mode (Dự phòng cô lập trên VPS)'
-                    : '🏠 Home Server Judge (Cụm Docker Judge mặc định)'}
+                    ? t('status_mode_vps')
+                    : t('status_mode_home')}
                 </div>
               </div>
               {data.vps_judge && (
@@ -108,7 +138,7 @@ export default function StatusPage() {
                         : STATUS_BADGE.down
                     }`}
                   >
-                    {data.vps_judge.available ? 'Khả dụng' : 'Không khả dụng'}
+                    {data.vps_judge.available ? t('status_vps_available') : t('status_vps_unavailable')}
                   </span>
                 </div>
               )}
@@ -118,19 +148,19 @@ export default function StatusPage() {
           <div className="space-y-3">
             {(data?.services || []).map((svc) => (
               <div
-                key={svc.name}
+                key={svc.service_key || svc.name}
                 className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-4"
               >
                 <div>
                   <div className="font-medium text-slate-100">{svc.name}</div>
-                  <div className="text-xs text-slate-400 mt-0.5">{svc.detail}</div>
+                  <div className="text-xs text-slate-400 mt-0.5">{localizedServiceDetail(svc, t)}</div>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-mono text-slate-400">{svc.latency_ms} ms</span>
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_BADGE[svc.status] || STATUS_BADGE.down}`}
                   >
-                    {STATUS_LABEL[svc.status] || svc.status}
+                    {statusLabel[svc.status] || svc.status}
                   </span>
                 </div>
               </div>

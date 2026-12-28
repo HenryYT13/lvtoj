@@ -55,7 +55,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
 
   const handleDelete = async () => {
     if (!s) return;
-    const ok = await appConfirm(`Xoá bài nộp #${s.id}?`, 'Xóa bài nộp', { isDanger: true });
+    const ok = await appConfirm(t('sub_delete_confirm', { id: s.id }), t('sub_delete_title'), { isDanger: true });
     if (!ok) return;
     setDeleting(true);
     try {
@@ -92,15 +92,15 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                 {s && <VerdictBadge verdict={s.verdict} verdictSource={s.verdict_source} />}
                 {s && s.score != null && (
                   <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-bold font-mono text-emerald-300">
-                    {s.score} điểm
+                    {s.score} {t('pdet_score_unit')}
                   </span>
                 )}
               </div>
               {s && (
                 <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
-                  <span>Thí sinh: <strong className="text-slate-200">{s.username}</strong></span>
+                  <span>{t('sub_modal_user')} <strong className="text-slate-200">{s.username}</strong></span>
                   <span>•</span>
-                  <span>Bài: <strong className="text-emerald-400 font-mono">[{s.problem_code}]</strong> {s.problem_title}</span>
+                  <span>{t('sub_modal_problem')} <strong className="text-emerald-400 font-mono">[{s.problem_code}]</strong> {s.problem_title}</span>
                   <span>•</span>
                   <span>{fmtTime(s.created_at)}</span>
                 </p>
@@ -127,9 +127,9 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                         ? 'border-emerald-500/40 text-emerald-300'
                         : 'border-slate-700 text-slate-300'
                     }`}
-                    title="Chia sẻ code AC cho cộng đồng (chỉ sau khi hết giờ thi)"
+                    title={t('sub_modal_share_tip')}
                   >
-                    {s.is_shared ? '🔓 Đang chia sẻ' : '🔗 Chia sẻ AC'}
+                    {s.is_shared ? t('sub_modal_share_on') : t('sub_modal_share_off')}
                   </button>
                 )}
                 <button
@@ -155,9 +155,9 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
                       disabled={rejudging}
                       onClick={handleRejudge}
                       className="btn-secondary text-xs px-2.5 py-1.5 border-amber-500/40 text-amber-300 hover:bg-amber-950/40"
-                      title="Chấm lại bài nộp này"
+                      title={t('sub_modal_rejudge_tip')}
                     >
-                      {rejudging ? '⏳...' : '🔄 Chấm lại'}
+                      {rejudging ? '⏳...' : t('sub_modal_rejudge')}
                     </button>
                     <button
                       type="button"
@@ -176,7 +176,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
               type="button"
               onClick={onClose}
               className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition"
-              title="Đóng cửa sổ"
+              title={t('dlg_close')}
             >
               ✕
             </button>
@@ -188,13 +188,13 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/60 px-5 py-2 text-xs font-mono text-slate-300">
             <div className="flex items-center gap-4">
               <span>
-                Ngôn ngữ: <span className="font-bold text-sky-400">{LANG_LABEL[s.language] || s.language}</span>
+                {t('sub_modal_lang')} <span className="font-bold text-sky-400">{LANG_LABEL[s.language] || s.language}</span>
               </span>
               <span>
-                Điểm / Test: <span className={s.passed_tests === s.total_tests && s.total_tests > 0 ? 'text-emerald-400 font-bold' : 'text-slate-200 font-bold'}>{s.passed_tests}/{s.total_tests}</span>
+                {t('sub_modal_tests')} <span className={s.passed_tests === s.total_tests && s.total_tests > 0 ? 'text-emerald-400 font-bold' : 'text-slate-200 font-bold'}>{s.passed_tests}/{s.total_tests}</span>
               </span>
               <span>
-                Thời gian: <span className="text-slate-200 font-bold">{s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}</span>
+                {t('sub_modal_time')} <span className="text-slate-200 font-bold">{s.verdict === 'CE' ? '—' : `${s.execution_time_ms} ms`}</span>
               </span>
             </div>
             <div className="text-slate-400 text-[11px]">
@@ -208,7 +208,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
           {loading && (
             <div className="py-20 text-center">
               <Spinner className="h-6 w-6" />
-              <p className="mt-3 text-xs text-slate-400">Đang tải mã nguồn bài nộp #{submissionId}...</p>
+              <p className="mt-3 text-xs text-slate-400">{t('sub_modal_loading', { id: submissionId })}</p>
             </div>
           )}
 
@@ -218,7 +218,7 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
             <div className="rounded-lg border border-rose-800/60 bg-rose-950/30 p-3 text-xs">
               <div className="font-bold text-rose-300 mb-1 flex items-center gap-1.5">
                 <span>⚠️</span>
-                <span>Thông báo lỗi biên dịch (Compile Output):</span>
+                <span>{t('sub_modal_ce')}</span>
               </div>
               <pre className="font-mono text-rose-200 whitespace-pre-wrap overflow-x-auto max-h-40 p-2 bg-slate-950/80 rounded border border-rose-900/50">
                 {s.compile_output}
@@ -229,8 +229,8 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
           {s && (
             <div className="card border border-slate-800 rounded-lg overflow-hidden shadow-inner">
               <div className="bg-slate-950 px-3 py-1.5 border-b border-slate-800/80 text-[11px] font-mono text-slate-400 flex items-center justify-between">
-                <span>MÃ NGUỒN ({LANG_LABEL[s.language] || s.language})</span>
-                <span className="text-slate-500">{s.source_code?.split('\n').length || 0} dòng</span>
+                <span>{t('sub_modal_source')} ({LANG_LABEL[s.language] || s.language})</span>
+                <span className="text-slate-500">{t('sub_modal_lines', { count: s.source_code?.split('\n').length || 0 })}</span>
               </div>
               <Editor
                 height="480px"
@@ -252,13 +252,13 @@ export default function SubmissionModal({ submissionId, onClose, onDeleted }) {
 
         {/* Footer */}
         <div className="border-t border-slate-800 bg-slate-950 px-5 py-2.5 flex items-center justify-between text-xs text-slate-400">
-          <span>Nhấn <code>Esc</code> hoặc click bên ngoài để đóng</span>
+          <span>{t('sub_modal_esc_hint')}</span>
           <button
             type="button"
             onClick={onClose}
             className="btn-secondary text-xs px-3 py-1"
           >
-            Đóng
+            {t('common_close')}
           </button>
         </div>
       </div>

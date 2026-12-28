@@ -53,7 +53,7 @@ export default function UsersPage() {
           onChange={(e) => setTeamFilter(e.target.value)}
         >
           <option value="ALL">{t('users_filter_all')}</option>
-          <option value="DT_LVT">Đội tuyển LVT</option>
+          <option value="DT_LVT">{t('nav_team_badge')}</option>
           <option value="ADMIN">Admin</option>
         </select>
       </div>
@@ -110,7 +110,7 @@ export default function UsersPage() {
                         )}
                         {u.team_role === 'H/S đội tuyển LVT' && (
                           <span className="rounded bg-indigo-500/20 border border-indigo-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
-                            Đội tuyển LVT
+                            {t('nav_team_badge')}
                           </span>
                         )}
                         {u.role !== 'admin' && u.team_role !== 'H/S đội tuyển LVT' && (

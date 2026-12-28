@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLang } from '../i18n';
 import { Markdown, CopyButton } from '../components/ui';
 
 const PROBLEM_TEMPLATE = `### Bài toán: Đếm ước số (DEMUOC)
@@ -77,9 +78,71 @@ const COMMON_SYMBOLS = [
   '\\in',
 ];
 
+const PROBLEM_TEMPLATE_EN = `### Problem: Count Divisors (DEMUOC)
+
+Given a positive integer $N$, count the number of positive divisors of $N$.
+
+#### Input
+The input file \`DEMUOC.INP\` contains a single positive integer $N$ ($1 \\le N \\le 10^{12}$).
+
+#### Output
+Write to \`DEMUOC.OUT\` a single integer — the number of positive divisors of $N$.
+
+#### Examples
+| DEMUOC.INP | DEMUOC.OUT | Explanation |
+| :--- | :--- | :--- |
+| \`6\` | \`4\` | Divisors of $6$: $1, 2, 3, 6$.<br>$\\Rightarrow$ Count is $4$. |
+| \`16\` | \`5\` | Divisors of $16$: $1, 2, 4, 8, 16$. |
+
+#### Constraints
+* **75% of score**: $1 \\le N \\le 10^6$.
+* **25% of score**: $10^6 < N \\le 10^{12}$.`;
+
+const MATH_CHEAT_ITEMS_EN = [
+  {
+    category: 'Complexity & Core Symbols',
+    items: [
+      { name: 'Big-O Complexity', code: '$O(N \\log N)$', desc: 'Algorithmic time/space complexity' },
+      { name: 'Powers / Exponents', code: '$O(2^N)$, $10^9 + 7$', desc: 'Superscripts & exponents' },
+      { name: 'Subscripts (arrays/DP)', code: '$a_i$, $dp_{i, j}$', desc: 'Array index or DP state' },
+      { name: 'Less than or equal', code: '$1 \\le i \\le N$', desc: 'Use \\le instead of <=' },
+      { name: 'Greater than or equal', code: '$x \\ge 0$', desc: 'Use \\ge instead of >=' },
+      { name: 'Not equal', code: '$a \\ne b$', desc: 'Use \\ne instead of !=' },
+      { name: 'Ellipsis', code: '$1, 2, \\dots, n$', desc: 'Use \\dots instead of ...' },
+      { name: 'Infinity', code: '$\\infty$, $-\\infty$', desc: 'Positive / negative infinity' },
+    ],
+  },
+  {
+    category: 'Arithmetic, Fractions & Roots',
+    items: [
+      { name: 'Fraction', code: '$\\frac{a}{b}$', desc: 'Numerator and denominator' },
+      { name: 'Square Root', code: '$\\sqrt{N}$', desc: 'Square root' },
+      { name: 'k-th Root', code: '$\\sqrt[3]{N}$', desc: 'Optional degree k' },
+      { name: 'Modulo', code: '$A \\pmod{10^9 + 7}$', desc: 'Standard CP modulo notation' },
+      { name: 'Congruence', code: '$a \\equiv b \\pmod{m}$', desc: 'Modular equivalence' },
+      { name: 'Multiply & Divide', code: '$a \\times b$, $a \\div b$', desc: 'Math multiplication / division' },
+      { name: 'Abs, Floor & Ceiling', code: '$|x|$, $\\lfloor \\frac{x}{2} \\rfloor$, $\\lceil \\sqrt{N} \\rceil$', desc: 'Rounding down / up' },
+    ],
+  },
+  {
+    category: 'Sums, Products, Combinatorics & Cases',
+    items: [
+      { name: 'Summation (Sigma)', code: '$\\sum_{i=1}^N a_i$', desc: 'Sum from 1 to N' },
+      { name: 'Product (Pi)', code: '$\\prod_{i=1}^N a_i$', desc: 'Product from 1 to N' },
+      { name: 'Binomial Coefficient', code: '$\\binom{n}{k} = C_n^k$', desc: 'n choose k' },
+      { name: 'Piecewise / Cases', code: `$$f(n) = \\begin{cases} 1 & \\text{if } n = 0 \\\\ n \\times f(n-1) & \\text{if } n > 0 \\end{cases}$$`, desc: 'Branching recurrence' },
+      { name: 'Implications', code: '$\\Rightarrow$, $\\rightarrow$, $\\iff$', desc: 'Implies / if and only if' },
+      { name: 'Set Membership', code: '$x \\in S$, $y \\notin S$', desc: 'Element in / not in set' },
+    ],
+  },
+];
+
 export default function MarkdownLatexGuidePage() {
+  const { t, lang } = useLang();
+  const activeTemplate = lang === 'en' ? PROBLEM_TEMPLATE_EN : PROBLEM_TEMPLATE;
+  const activeCheatItems = lang === 'en' ? MATH_CHEAT_ITEMS_EN : MATH_CHEAT_ITEMS;
   const [activeTab, setActiveTab] = useState('template');
-  const [playgroundText, setPlaygroundText] = useState(PROBLEM_TEMPLATE);
+  const [playgroundText, setPlaygroundText] = useState(activeTemplate);
   const [copiedKey, setCopiedKey] = useState(null);
 
   const handleCopy = (text, key) => {
@@ -99,13 +162,13 @@ export default function MarkdownLatexGuidePage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 mb-2">
-              <span>📝 Cẩm nang Lập trình thi đấu</span>
+              <span>{t('guide_badge')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100">
-              Hướng dẫn Soạn thảo Markdown &amp; LaTeX
+              {t('guide_title')}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Chuẩn hóa đề thi Tin học, hiển thị công thức toán sắc nét với KaTeX và định dạng Subtask cho hệ thống tự động phân test.
+              {t('guide_subtitle')}
             </p>
           </div>
           <button
@@ -114,18 +177,18 @@ export default function MarkdownLatexGuidePage() {
             }}
             className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/30 hover:bg-emerald-500 transition-all"
           >
-            <span>⚡ Mở Trình thử nghiệm Live</span>
+            <span>{t('guide_open_live')}</span>
           </button>
         </div>
 
         {/* Tab Navigation */}
         <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
           {[
-            { id: 'template', label: '📋 Mẫu cấu trúc đề bài chuẩn' },
-            { id: 'math', label: '📐 Công thức Toán & LaTeX (KaTeX)' },
-            { id: 'subtask', label: '🎯 Quy tắc viết Subtask tự động' },
-            { id: 'formatting', label: '📑 Bảng & Trình bày văn bản' },
-            { id: 'playground', label: '⚡ Trình thử nghiệm Live (Playground)' },
+            { id: 'template', label: t('guide_tab_template') },
+            { id: 'math', label: t('guide_tab_math') },
+            { id: 'subtask', label: t('guide_tab_subtask') },
+            { id: 'formatting', label: t('guide_tab_formatting') },
+            { id: 'playground', label: t('guide_tab_playground') },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -148,37 +211,37 @@ export default function MarkdownLatexGuidePage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-slate-200">
-                1. Khung mẫu chuẩn một đề bài HSG / Olympic
+                {t('guide_sec1_title')}
               </h2>
               <button
-                onClick={() => handleCopy(PROBLEM_TEMPLATE, 'tpl')}
+                onClick={() => handleCopy(activeTemplate, 'tpl')}
                 className="flex items-center gap-1.5 rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs text-slate-300"
               >
-                <span>{copiedKey === 'tpl' ? '✓ Đã sao chép' : '📋 Sao chép mẫu'}</span>
+                <span>{copiedKey === 'tpl' ? t('guide_copied') : t('guide_copy_tpl')}</span>
               </button>
             </div>
             <p className="text-xs text-slate-400 mb-4">
-              Đề bài chuẩn gồm 5 phần chính: <code className="text-emerald-400">Tên bài toán</code>, <code className="text-emerald-400">Dữ liệu vào</code>, <code className="text-emerald-400">Kết quả</code>, <code className="text-emerald-400">Ví dụ (bảng)</code> và <code className="text-emerald-400">Giới hạn (Subtasks)</code>.
+              {t('guide_sec1_desc')}
             </p>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Raw Markdown */}
               <div>
                 <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                  Mã nguồn Markdown
+                  {t('guide_raw_md')}
                 </div>
                 <pre className="h-[460px] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs text-slate-300 whitespace-pre">
-                  {PROBLEM_TEMPLATE}
+                  {activeTemplate}
                 </pre>
               </div>
 
               {/* Rendered Preview */}
               <div>
                 <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
-                  Kết quả hiển thị trên LVTOJ
+                  {t('guide_preview_oj')}
                 </div>
                 <div className="h-[460px] overflow-auto rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-                  <Markdown>{PROBLEM_TEMPLATE}</Markdown>
+                  <Markdown>{activeTemplate}</Markdown>
                 </div>
               </div>
             </div>
@@ -191,14 +254,14 @@ export default function MarkdownLatexGuidePage() {
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
             <h2 className="text-base font-bold text-slate-200 mb-2">
-              2. Ký hiệu và Công thức Toán học với KaTeX
+              {t('guide_sec2_title')}
             </h2>
             <p className="text-xs text-slate-400 mb-6">
-              Đặt công thức giữa hai dấu <code className="text-emerald-400">$...$</code> cho công thức trên cùng dòng (inline), hoặc <code className="text-emerald-400">$$...$$</code> cho khối công thức đặt riêng 1 dòng.
+              {t('guide_sec2_desc')}
             </p>
 
             <div className="space-y-6">
-              {MATH_CHEAT_ITEMS.map((cat, idx) => (
+              {activeCheatItems.map((cat, idx) => (
                 <div key={idx} className="space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                     {cat.category}
@@ -207,10 +270,10 @@ export default function MarkdownLatexGuidePage() {
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-950/80 text-slate-400 border-b border-slate-800">
                         <tr>
-                          <th className="py-2.5 px-3 font-semibold">Tên ý nghĩa</th>
-                          <th className="py-2.5 px-3 font-semibold">Cú pháp LaTeX</th>
-                          <th className="py-2.5 px-3 font-semibold">Hiển thị</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">Thao tác</th>
+                          <th className="py-2.5 px-3 font-semibold">{t('guide_col_meaning')}</th>
+                          <th className="py-2.5 px-3 font-semibold">{t('guide_col_latex')}</th>
+                          <th className="py-2.5 px-3 font-semibold">{t('guide_col_render')}</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">{t('guide_col_action')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
@@ -231,7 +294,7 @@ export default function MarkdownLatexGuidePage() {
                                 onClick={() => handleCopy(it.code, `${idx}-${itemIdx}`)}
                                 className="rounded bg-slate-800 hover:bg-slate-700 px-2 py-1 text-[11px] text-slate-300"
                               >
-                                {copiedKey === `${idx}-${itemIdx}` ? '✓ Chép' : 'Sao chép'}
+                                {copiedKey === `${idx}-${itemIdx}` ? t('guide_copied_short') : t('guide_copy')}
                               </button>
                             </td>
                           </tr>
@@ -251,10 +314,10 @@ export default function MarkdownLatexGuidePage() {
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
             <h2 className="text-base font-bold text-slate-200 mb-2">
-              3. Cú pháp viết Subtask để AI &amp; Hệ thống tự động chia test
+              {t('guide_sec3_title')}
             </h2>
             <p className="text-xs text-slate-400 mb-4">
-              LVTOJ tự động đọc mục <code className="text-emerald-400">#### Giới hạn</code> và chia tập test theo tỷ lệ phần trăm điểm đã chỉ định. Dưới đây là các định dạng được hệ thống hỗ trợ 100%:
+              {t('guide_sec3_desc')}
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -306,7 +369,7 @@ export default function MarkdownLatexGuidePage() {
             </div>
 
             <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">
-              💡 <strong>Cơ chế tự động:</strong> Khi bạn lưu đề bài hoặc ấn nút <strong>"🤖 AI đọc đề &amp; phân test theo subtask"</strong> trong trang Quản trị, hệ thống sẽ tự động gán nhãn từng test case tương ứng với Subtask để chấm điểm theo từng phần (Partial Scoring).
+              💡 {t('guide_sec3_tip')}
             </div>
           </div>
         </div>
@@ -317,36 +380,36 @@ export default function MarkdownLatexGuidePage() {
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
             <h2 className="text-base font-bold text-slate-200 mb-2">
-              4. Bảng biểu và Định dạng Markdown cơ bản
+              {t('guide_sec4_title')}
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
               {/* Table Guide */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Bảng dữ liệu vào / ra (Input / Output Table)
+                  {t('guide_sec4_table')}
                 </h3>
                 <pre className="rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-300">
-{`| DEMUOC.INP | DEMUOC.OUT | Giải thích |
+{`| DEMUOC.INP | DEMUOC.OUT | Explanation |
 | :--- | :--- | :--- |
-| \`6\` | \`4\` | Ước: 1, 2, 3, 6 |
-| \`16\` | \`5\` | Ước: 1, 2, 4, 8, 16 |`}
+| \`6\` | \`4\` | 1, 2, 3, 6 |
+| \`16\` | \`5\` | 1, 2, 4, 8, 16 |`}
                 </pre>
                 <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                  <Markdown>{`| DEMUOC.INP | DEMUOC.OUT | Giải thích |
+                  <Markdown>{`| DEMUOC.INP | DEMUOC.OUT | Explanation |
 | :--- | :--- | :--- |
-| \`6\` | \`4\` | Ước: 1, 2, 3, 6 |
-| \`16\` | \`5\` | Ước: 1, 2, 4, 8, 16 |`}</Markdown>
+| \`6\` | \`4\` | 1, 2, 3, 6 |
+| \`16\` | \`5\` | 1, 2, 4, 8, 16 |`}</Markdown>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  * Mẹo: Dùng thẻ <code>&lt;br&gt;</code> để xuống dòng bên trong một ô bảng.
+                  {t('guide_sec4_table_tip')}
                 </p>
               </div>
 
               {/* Code Blocks */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Khối mã nguồn (Code Blocks)
+                  {t('guide_sec4_code')}
                 </h3>
                 <pre className="rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-300">
 {`\`\`\`cpp
@@ -379,35 +442,35 @@ int main() {
         <div className="space-y-4">
           {/* Quick Insert Symbols Bar */}
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 p-3">
-            <span className="text-xs font-semibold text-slate-400 mr-1">Chèn nhanh:</span>
+            <span className="text-xs font-semibold text-slate-400 mr-1">{t('guide_quick_insert')}</span>
             {COMMON_SYMBOLS.map((sym, idx) => (
               <button
                 key={idx}
                 onClick={() => insertSymbol(sym)}
                 className="rounded border border-slate-700 bg-slate-800 px-2 py-1 font-mono text-xs text-emerald-300 hover:border-emerald-500 hover:bg-slate-700 transition-all"
-                title={`Chèn ${sym}`}
+                title={sym}
               >
                 {sym}
               </button>
             ))}
             <div className="ml-auto flex items-center gap-2">
               <button
-                onClick={() => setPlaygroundText(PROBLEM_TEMPLATE)}
+                onClick={() => setPlaygroundText(activeTemplate)}
                 className="rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-xs text-slate-300"
               >
-                Tải mẫu đề
+                {t('guide_load_tpl')}
               </button>
               <button
                 onClick={() => setPlaygroundText('')}
                 className="rounded bg-slate-800 hover:bg-rose-950 px-2.5 py-1 text-xs text-rose-300"
               >
-                Xóa
+                {t('guide_clear')}
               </button>
               <button
                 onClick={() => handleCopy(playgroundText, 'play')}
                 className="rounded bg-emerald-600 hover:bg-emerald-500 px-3 py-1 text-xs font-semibold text-white"
               >
-                {copiedKey === 'play' ? '✓ Đã chép' : 'Sao chép kết quả'}
+                {copiedKey === 'play' ? t('guide_copied') : t('guide_copy_result')}
               </button>
             </div>
           </div>
@@ -417,13 +480,13 @@ int main() {
             {/* Editor */}
             <div className="flex flex-col">
               <div className="flex items-center justify-between pb-1.5 text-xs font-semibold text-slate-400">
-                <span>Soạn thảo Markdown &amp; LaTeX</span>
-                <span className="text-[11px] text-slate-500">{playgroundText.length} ký tự</span>
+                <span>{t('guide_editor_lbl')}</span>
+                <span className="text-[11px] text-slate-500">{t('guide_chars', { count: playgroundText.length })}</span>
               </div>
               <textarea
                 value={playgroundText}
                 onChange={(e) => setPlaygroundText(e.target.value)}
-                placeholder="Nhập mã Markdown hoặc LaTeX tại đây..."
+                placeholder={t('guide_editor_ph')}
                 className="h-[520px] w-full rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs text-slate-200 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 leading-relaxed"
                 spellCheck={false}
               />
@@ -432,15 +495,15 @@ int main() {
             {/* Preview */}
             <div className="flex flex-col">
               <div className="flex items-center justify-between pb-1.5 text-xs font-semibold text-emerald-400">
-                <span>Xem trước trực tiếp (Live Preview)</span>
-                <span className="text-[11px] text-slate-500">Render qua KaTeX</span>
+                <span>{t('guide_live_preview')}</span>
+                <span className="text-[11px] text-slate-500">{t('guide_katex_note')}</span>
               </div>
               <div className="h-[520px] overflow-auto rounded-xl border border-slate-800 bg-slate-950/80 p-4">
                 {playgroundText ? (
                   <Markdown>{playgroundText}</Markdown>
                 ) : (
                   <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                    Chưa có nội dung. Hãy nhập vào ô soạn thảo bên trái.
+                    {t('guide_empty_preview')}
                   </div>
                 )}
               </div>

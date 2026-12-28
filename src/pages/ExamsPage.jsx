@@ -335,7 +335,7 @@ export default function ExamsPage() {
                         </span>
                         <span>·</span>
                         <span>
-                          Phạm vi: <strong className="text-slate-300 font-semibold">{exam.scope}</strong>
+                          {t('exam_scope_label')} <strong className="text-slate-300 font-semibold">{exam.scope}</strong>
                         </span>
                       </div>
 
@@ -343,15 +343,15 @@ export default function ExamsPage() {
                         {exam.exam_date && (
                           <>
                             <span>
-                              Ngày thi: <strong className="text-slate-300">{exam.exam_date}</strong>
+                              {t('exam_date_label')} <strong className="text-slate-300">{exam.exam_date}</strong>
                             </span>
                             <span>·</span>
                           </>
                         )}
                         <span>
-                          Tổ chức tại:{' '}
+                          {t('exam_hosted_at')}{' '}
                           <strong className="text-slate-300">
-                            {exam.organizer || exam.scope || 'Toàn quốc'}
+                            {exam.organizer || exam.scope || t('exam_scope_national')}
                           </strong>
                         </span>
                         <span>·</span>

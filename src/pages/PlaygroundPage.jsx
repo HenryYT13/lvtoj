@@ -5,8 +5,9 @@ import { api, getApiBase, getToken } from '../api';
 import { useAuth } from '../auth';
 import { useLang } from '../i18n';
 import { useTheme } from '../theme';
-import { CopyButton, ErrorBox, Spinner } from '../components/ui';
+import { CopyButton, ErrorBox, JudgeStatusBadge, Spinner, localizeApiError } from '../components/ui';
 import { appConfirm, appPrompt } from '../components/AppDialog';
+import { useJudgeStatus } from '../judgeStatus';
 
 const DEFAULT_LANGS = [
   { id: 'cpp14', label: 'C++14', flag: '-std=c++14', filename: 'main.cpp', monaco: 'cpp', compiler_version: '' },
@@ -123,6 +124,7 @@ export default function PlaygroundPage() {
 
   const [languages, setLanguages] = useState(DEFAULT_LANGS);
   const [judgeAvailable, setJudgeAvailable] = useState(true);
+  const judgeStatus = useJudgeStatus();
   const [lang, setLang] = useState(() => {
     const saved = localStorage.getItem('oj_lang');
     return DEFAULT_LANGS.some((l) => l.id === saved) ? saved : 'cpp26_themis';
@@ -229,14 +231,14 @@ export default function PlaygroundPage() {
 
   const handleCreateFile = async () => {
     const rawName = await appPrompt(
-      'Nhập tên file mới (vd: bai1.cpp, solve.py, BAI1.INP, helper.h):',
-      'Tạo file mới',
-      'bai1.cpp'
+      t('pg_new_file_prompt'),
+      'bai1.cpp',
+      t('pg_new_file_title')
     );
     const name = (rawName || '').trim().replace(/[/\\]/g, '');
     if (!name) return;
     if (files.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
-      showToast(`File "${name}" đã tồn tại`, false);
+      showToast(t('pg_file_exists', { name }), false);
       return;
     }
     const low = name.toLowerCase();
@@ -260,11 +262,11 @@ export default function PlaygroundPage() {
   };
 
   const handleRenameFile = async (file) => {
-    const rawName = await appPrompt('Nhập tên file mới:', 'Đổi tên file', file.name);
+    const rawName = await appPrompt(t('pg_rename_prompt'), file.name, t('pg_rename_title'));
     const name = (rawName || '').trim().replace(/[/\\]/g, '');
     if (!name || name === file.name) return;
     if (files.some((f) => f.id !== file.id && f.name.toLowerCase() === name.toLowerCase())) {
-      showToast(`File "${name}" đã tồn tại`, false);
+      showToast(t('pg_file_exists', { name }), false);
       return;
     }
     const low = name.toLowerCase();
@@ -279,10 +281,10 @@ export default function PlaygroundPage() {
 
   const handleDeleteFile = async (file) => {
     if (files.length <= 1) {
-      showToast('Cần giữ lại ít nhất 1 file trong workspace', false);
+      showToast(t('pg_keep_one_file'), false);
       return;
     }
-    if (!(await appConfirm(`Xóa file "${file.name}"?`, 'Xóa file', { isDanger: true }))) return;
+    if (!(await appConfirm(t('pg_delete_file_confirm', { name: file.name }), t('pg_delete_file_title'), { isDanger: true }))) return;
     const remaining = files.filter((f) => f.id !== file.id);
     setFiles(remaining);
     if (activeFile?.id === file.id && remaining[0]) {
@@ -335,7 +337,7 @@ export default function PlaygroundPage() {
   const startInteractiveTerm = useCallback(() => {
     const curFile = activeFileRef.current;
     if (curFile && !isRunnableFile(curFile.name)) {
-      showToast(`File "${curFile.name}" là file dữ liệu. Hãy chọn file .cpp hoặc .py để chạy Terminal!`, false);
+      showToast(t('pg_data_file_warn', { name: curFile.name }), false);
       return;
     }
     const currentCode = (editorRef.current ? editorRef.current.getValue() : codeRef.current) || '';
@@ -432,7 +434,7 @@ export default function PlaygroundPage() {
     if (running) return;
     const curFile = activeFileRef.current;
     if (curFile && !isRunnableFile(curFile.name)) {
-      showToast(`File "${curFile.name}" là file dữ liệu. Hãy chọn file .cpp hoặc .py để compile & chạy!`, false);
+      showToast(t('pg_data_file_warn', { name: curFile.name }), false);
       return;
     }
     const currentCode = (editorRef.current ? editorRef.current.getValue() : codeRef.current) || '';
@@ -481,7 +483,7 @@ export default function PlaygroundPage() {
     } catch (e) {
       setError(e);
       setIoTab('errors');
-      showToast(e.message || 'Execution failed', false);
+      showToast(localizeApiError(e, t) || 'Execution failed', false);
     } finally {
       setRunning(false);
     }
@@ -527,7 +529,7 @@ export default function PlaygroundPage() {
 
   const handleReset = async () => {
     const tpl = getTemplate(lang);
-    if (code !== tpl && !(await appConfirm(t('pg_reset_confirm'), 'Khôi phục code'))) return;
+    if (code !== tpl && !(await appConfirm(t('pg_reset_confirm'), t('pg_reset_title')))) return;
     onCodeChange(tpl);
     setResult(null);
     setError(null);
@@ -551,11 +553,7 @@ export default function PlaygroundPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {!judgeAvailable && (
-              <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300">
-                Docker Judge Offline
-              </span>
-            )}
+            <JudgeStatusBadge judge={judgeStatus} onRefresh={judgeStatus.refresh} />
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_BADGE[statusKey] || STATUS_BADGE.READY}`}>
               {running && <Spinner className="h-3 w-3" />}
               <span>{statusText}</span>
@@ -616,9 +614,9 @@ export default function PlaygroundPage() {
               className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-500/15"
               disabled={!code.trim()}
               onClick={termRunning ? stopInteractiveTerm : startInteractiveTerm}
-              title="Chạy tương tác qua Terminal (gõ input trực tiếp theo thời gian thực)"
+              title={t('pg_term_tip')}
             >
-              {termRunning ? '■ Dừng Terminal' : `💻 Terminal (${activeFile?.name || curLang.filename})`}
+              {termRunning ? t('pg_term_stop') : `💻 Terminal (${activeFile?.name || curLang.filename})`}
             </button>
             <button
               type="button"
@@ -654,7 +652,7 @@ export default function PlaygroundPage() {
                     e.stopPropagation();
                     handleRenameFile(f);
                   }}
-                  title="Đổi tên file"
+                  title={t('pg_rename_title')}
                   className="text-[11px] text-slate-400 hover:text-sky-300 px-0.5"
                 >
                   ✏️
@@ -667,7 +665,7 @@ export default function PlaygroundPage() {
                     e.stopPropagation();
                     handleDeleteFile(f);
                   }}
-                  title="Xóa file"
+                  title={t('pg_delete_file_title')}
                   className="text-slate-500 hover:text-rose-400 px-0.5 font-bold"
                 >
                   ×
@@ -681,7 +679,7 @@ export default function PlaygroundPage() {
           onClick={handleCreateFile}
           className="rounded-md border border-dashed border-slate-700 bg-slate-900/40 px-2.5 py-1 text-xs font-medium text-sky-400 hover:border-sky-500/60 hover:bg-sky-500/10 shrink-0 transition"
         >
-          + Tạo file
+          {t('pg_new_file')}
         </button>
       </div>
 
@@ -850,7 +848,7 @@ export default function PlaygroundPage() {
               <div className="flex h-full flex-col gap-2">
                 <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                   <span>
-                    Trạng thái:{' '}
+                    {t('pg_term_status')}{' '}
                     <strong className={termRunning ? 'text-emerald-400' : 'text-slate-300'}>
                       {termStatus || (termRunning ? 'Running' : 'Idle')}
                     </strong>
@@ -862,7 +860,7 @@ export default function PlaygroundPage() {
                         onClick={startInteractiveTerm}
                         className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-emerald-300 hover:bg-emerald-500/25"
                       >
-                        ▶ Chạy lại
+                        {t('pg_term_rerun')}
                       </button>
                     ) : (
                       <button
@@ -870,7 +868,7 @@ export default function PlaygroundPage() {
                         onClick={stopInteractiveTerm}
                         className="rounded border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-rose-300 hover:bg-rose-500/25"
                       >
-                        ■ Dừng
+                        {t('pg_term_stop_short')}
                       </button>
                     )}
                     <button
@@ -878,13 +876,13 @@ export default function PlaygroundPage() {
                       onClick={() => setTermLines('')}
                       className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-300 hover:bg-slate-800"
                     >
-                      🧹 Xóa
+                      {t('pg_term_clear')}
                     </button>
                   </div>
                 </div>
 
                 <pre className="flex-1 min-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-800 bg-black/90 p-3 font-mono text-xs text-emerald-300 leading-relaxed">
-                  {termLines || 'Bấm "💻 Terminal" để biên dịch và chạy chương trình ở chế độ tương tác (nhập dữ liệu trực tiếp)...'}
+                  {termLines || t('pg_term_empty')}
                   <span ref={termEndRef} />
                 </pre>
 
@@ -896,14 +894,14 @@ export default function PlaygroundPage() {
                     value={termInput}
                     onChange={(e) => setTermInput(e.target.value)}
                     disabled={!termRunning}
-                    placeholder={termRunning ? 'Nhập dữ liệu rồi nhấn Enter để gửi vào stdin...' : 'Chương trình chưa chạy'}
+                    placeholder={termRunning ? t('pg_term_input_ph') : t('pg_term_not_running')}
                   />
                   <button
                     type="submit"
                     disabled={!termRunning}
                     className="btn-primary text-xs px-3 py-1.5"
                   >
-                    Gửi
+                    {t('pg_term_send')}
                   </button>
                 </form>
               </div>
