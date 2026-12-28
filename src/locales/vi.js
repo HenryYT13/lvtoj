@@ -293,6 +293,7 @@ const vi = {
   admin_tab_contests: 'Kỳ thi',
   admin_tab_subs: 'Bài nộp',
   admin_tab_users: 'Người dùng',
+  admin_tab_settings: 'Cài đặt',
 
   // Settings
   settings_title: 'Cài đặt tài khoản',

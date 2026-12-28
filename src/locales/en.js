@@ -293,6 +293,7 @@ const en = {
   admin_tab_contests: 'Contests',
   admin_tab_subs: 'Submissions',
   admin_tab_users: 'Users',
+  admin_tab_settings: 'Settings',
 
   // Settings
   settings_title: 'Account Settings',

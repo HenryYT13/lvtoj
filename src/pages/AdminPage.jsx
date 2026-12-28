@@ -86,6 +86,9 @@ export default function AdminPage() {
         <NavLink to="/admin/backup" className={tabCls}>
           💾 Sao lưu DB
         </NavLink>
+        <NavLink to="/admin/settings" className={tabCls}>
+          ⚙️ {t('admin_tab_settings')}
+        </NavLink>
       </div>
 
       <Routes>
@@ -106,6 +109,7 @@ export default function AdminPage() {
         <Route path="comments" element={<AdminComments />} />
         <Route path="notifications" element={<AdminNotifications />} />
         <Route path="backup" element={<AdminBackup />} />
+        <Route path="settings" element={<AdminSettings />} />
       </Routes>
     </div>
   );
@@ -4993,6 +4997,292 @@ function AdminBackup() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 9. ADMIN SETTINGS (VPS Judging Mode Fallback)
+// ==========================================
+function AdminSettings() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [msg, setMsg] = useState('');
+
+  const loadSettings = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    setError(null);
+    try {
+      const res = await api('/admin/judge-settings');
+      setData(res);
+    } catch (e) {
+      setError(e);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSettings();
+    const timer = setInterval(() => loadSettings({ silent: true }), 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleToggleVpsMode = async () => {
+    if (!data || saving) return;
+    const nextEnabled = !data.vps_judging_mode;
+    if (nextEnabled && !data.vps_judge?.available) {
+      const proceed = await appConfirm(
+        'VPS Judge hiện đang không khả dụng hoặc chưa sẵn sàng. Nếu bật VPS Judging Mode ngay bây giờ, các bài nộp mới sẽ tạm thời báo lỗi cho đến khi VPS Judge trực tuyến. Bạn vẫn muốn bật?',
+        'Cảnh báo VPS Judge ngoại tuyến',
+        { isDanger: true }
+      );
+      if (!proceed) return;
+    }
+
+    setSaving(true);
+    setError(null);
+    setMsg('');
+    try {
+      const updated = await api('/admin/judge-settings', {
+        method: 'PUT',
+        body: { vps_judging_mode: nextEnabled },
+      });
+      setData(updated);
+      setMsg(
+        nextEnabled
+          ? '✅ Đã bật VPS Judging Mode. Mọi bài nộp mới sẽ được chấm trên VPS Judge cô lập (các bài đang chấm không bị gián đoạn).'
+          : '✅ Đã tắt VPS Judging Mode. Hệ thống đã khôi phục định tuyến về cụm máy chủ chấm bài tại nhà.'
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const vps = data?.vps_judge || {};
+  const homeJudges = data?.home_judges || [];
+  const isVpsActive = Boolean(data?.vps_judging_mode);
+
+  const vpsBadgeCls = vps.available
+    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    : vps.status === 'degraded'
+      ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+      : 'bg-rose-500/15 text-rose-300 border-rose-500/40';
+
+  const vpsStatusText = vps.available
+    ? 'Khả dụng (Online)'
+    : vps.status === 'not_configured'
+      ? 'Chưa cấu hình'
+      : vps.status === 'degraded'
+        ? 'Sandbox chưa sẵn sàng'
+        : 'Ngoại tuyến (Offline)';
+
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-100">⚙️ Cài đặt hệ thống chấm bài (Admin Settings)</h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Chuyển đổi định tuyến chấm bài toàn hệ thống giữa cụm máy chủ tại nhà (HP ProBook / Xeon) và VPS Judge dự phòng trên <code>abs-vm</code>.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => loadSettings()}
+          disabled={loading}
+          className="btn-secondary text-xs px-3 py-1.5"
+        >
+          {loading ? 'Đang kiểm tra...' : '🔄 Làm mới trạng thái'}
+        </button>
+      </div>
+
+      <ErrorBox error={error} />
+      {msg && (
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 text-xs font-medium text-emerald-300">
+          {msg}
+        </div>
+      )}
+
+      {loading && !data ? (
+        <div className="card p-6 border border-slate-800 flex items-center gap-2 text-xs text-slate-400">
+          <Spinner />
+          <span>Đang tải cấu hình chấm bài...</span>
+        </div>
+      ) : data ? (
+        <>
+          {/* Currently Active Judging Mode Banner */}
+          <div
+            className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+              isVpsActive
+                ? 'border-amber-500/40 bg-amber-950/25 text-amber-200'
+                : 'border-emerald-500/40 bg-emerald-950/20 text-emerald-200'
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
+                Chế độ chấm bài đang hoạt động (Active Judging Mode)
+              </div>
+              <div className="text-base font-bold flex items-center gap-2">
+                <span>{isVpsActive ? '🛡️' : '🏠'}</span>
+                <span>
+                  {isVpsActive ? 'VPS Judging Mode (Dự phòng trên abs-vm)' : 'Home Server Judge (Mặc định)'}
+                </span>
+              </div>
+              {data.updated_at && (
+                <div className="text-[11px] opacity-75">
+                  Cập nhật lần cuối: {fmtTime(data.updated_at)}
+                  {data.updated_by ? ` bởi @${data.updated_by}` : ''}
+                </div>
+              )}
+            </div>
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                isVpsActive
+                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                  : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+              }`}
+            >
+              {isVpsActive ? 'ACTIVE: VPS' : 'ACTIVE: HOME'}
+            </span>
+          </div>
+
+          {/* Global Toggle Card: VPS Judging Mode */}
+          <div className="card p-5 border border-slate-800 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <label htmlFor="vps-judging-mode-toggle" className="text-sm font-bold text-slate-100 block">
+                  VPS Judging Mode
+                </label>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Khi bật, toàn bộ bài nộp mới (tất cả bài tập, đề thi, kỳ thi và chạy thử mẫu) sẽ được định tuyến tới VPS Judge chạy trong sandbox cô lập (<code>bubblewrap</code> + <code>cgroups v2</code>, chặn mạng, giới hạn CPU/RAM/PID, hàng đợi tuần tự). Khi tắt, hệ thống tự động quay lại cụm máy chủ tại nhà mà không cần deploy lại. Các bài đang chấm sẽ không bị gián đoạn.
+                </p>
+              </div>
+              <button
+                id="vps-judging-mode-toggle"
+                type="button"
+                role="switch"
+                aria-checked={isVpsActive}
+                aria-label="VPS Judging Mode"
+                disabled={saving}
+                onClick={handleToggleVpsMode}
+                className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                  isVpsActive ? 'bg-amber-500' : 'bg-slate-700'
+                } ${saving ? 'opacity-60 cursor-wait' : ''}`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+                    isVpsActive ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* VPS Judge Availability & Resource Limits */}
+          <div className="card p-5 border border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <span>🖥️</span> Trạng thái VPS Judge (Fallback)
+              </div>
+              <div className="flex items-center gap-2">
+                {vps.latency_ms != null && (
+                  <span className="text-xs font-mono text-slate-400">{vps.latency_ms} ms</span>
+                )}
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${vpsBadgeCls}`}>
+                  {vpsStatusText}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-400">{vps.detail}</div>
+
+            {vps.configured && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Đang chấm</div>
+                  <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
+                    {vps.active_jobs ?? 0} / {vps.max_concurrent_jobs ?? 1}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Hàng đợi</div>
+                  <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
+                    {vps.queued_jobs ?? 0} / {vps.max_queue_size ?? 20}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Giới hạn RAM / CPU</div>
+                  <div className="text-sm font-mono font-bold text-slate-100 mt-0.5">
+                    {vps.limits?.max_run_memory_mb ? `${vps.limits.max_run_memory_mb} MB` : '—'}
+                    {vps.limits?.cpu_quota_pct ? ` · ${vps.limits.cpu_quota_pct}%` : ''}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-500 font-semibold">Mạng &amp; Sandbox</div>
+                  <div className="text-xs font-mono font-bold text-emerald-300 mt-1">
+                    {vps.sandbox || 'isolated'} · {vps.limits?.network === 'disabled' ? 'No Net' : '—'}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {vps.languages?.length > 0 && (
+              <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-slate-500">Ngôn ngữ:</span>
+                {vps.languages.map((l) => (
+                  <span key={l} className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300">
+                    {LANG_LABEL[l] || l}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Home Server Judge Nodes Status */}
+          <div className="card p-5 border border-slate-800 space-y-3">
+            <div className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <span>🏠</span> Cụm máy chủ chấm bài tại nhà (Home Judges)
+            </div>
+            {homeJudges.length === 0 ? (
+              <p className="text-xs text-slate-500">Chưa cấu hình node Docker Judge nào trong biến môi trường.</p>
+            ) : (
+              <div className="space-y-2">
+                {homeJudges.map((node) => (
+                  <div
+                    key={node.name}
+                    className="rounded-lg border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-slate-200">{node.name}</div>
+                      <div className="text-[11px] text-slate-400">{node.detail}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {node.latency_ms != null && (
+                        <span className="text-[11px] font-mono text-slate-500">{node.latency_ms} ms</span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          node.available
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                            : isVpsActive
+                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                        }`}
+                      >
+                        {node.available ? 'Online' : isVpsActive ? 'Chờ (Offline)' : 'Offline'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
