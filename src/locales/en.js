@@ -1051,6 +1051,24 @@ const en = {
   bk_stage_confirm_label: 'Type the exact backup ID to confirm:',
   bk_stage_apply_btn: '⚠️ Approve & Apply Production Restore',
   bk_restore_success: '✅ Production database restored from {{uid}} (pre-restore safety backup: {{pre}}).',
+
+  // LVT Team Date-based Practice Organization (DLDT-ddmmyy)
+  dt_today_badge: 'Today',
+  dt_upcoming_badge: 'Upcoming',
+  dt_today_section_title: "Today's Practice",
+  dt_today_open_action: 'Open Practice →',
+  dt_no_today_info: 'No new practice contest scheduled for today ({{date}}). Previous practice contests remain available below.',
+  dt_filter_this_month: 'This Month',
+  dt_filter_all_previous: 'View All Practice',
+  dt_filter_year: 'Year',
+  dt_filter_month: 'Month',
+  dt_filter_all_months: 'All months',
+  dt_group_count: '{{count}} set(s)',
+  dt_other_section_title: 'Other Team Practice (Non-DLDT Code)',
+  dt_empty_month_msg: 'No practice contests found for {{month}}.',
+  dt_view_all_btn: 'View all previous practice contests',
+  dt_vn_timezone_note: 'Vietnam Time (GMT+7)',
+  dt_team_lock_badge: '🔒 LVT Team',
 };
 
 export default en;

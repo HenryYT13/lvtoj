@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -6,10 +6,330 @@ import { useLang } from '../i18n';
 import { appConfirm } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
+import { useVietnamToday } from '../hooks/useVietnamToday';
+import {
+  formatMonthHeading,
+  formatMonthOption,
+  formatPracticeFullDate,
+  organizeTeamPracticeItems,
+} from '../utils/dldtDate';
+
+function PracticeTemporalBadge({ temporal, t }) {
+  if (temporal === 'today') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 shadow-sm">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        {t('dt_today_badge')}
+      </span>
+    );
+  }
+  if (temporal === 'upcoming') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+        ⏳ {t('dt_upcoming_badge')}
+      </span>
+    );
+  }
+  return null;
+}
+
+function ExamPracticeCard({ entry, lang, t, highlightAction = false }) {
+  const { item: ex, parsedDate, temporal } = entry;
+  const isToday = temporal === 'today';
+  return (
+    <Link
+      to={`/exams/${ex.code || ex.id}`}
+      className={`card p-4 transition-all duration-200 flex flex-col justify-between gap-2.5 ${
+        isToday
+          ? 'dldt-today-card hover:brightness-105'
+          : 'hover:border-indigo-500/50 hover:bg-slate-900/90'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs text-indigo-400 font-bold">{ex.code}</span>
+            <PracticeTemporalBadge temporal={temporal} t={t} />
+          </div>
+          <h3 className="text-base font-bold text-slate-100 mt-1 break-words">{ex.title}</h3>
+          {parsedDate && (
+            <div className={`text-xs mt-1 font-medium ${isToday ? 'text-emerald-300' : 'text-slate-400'}`}>
+              📅 {formatPracticeFullDate(parsedDate, lang)}
+            </div>
+          )}
+        </div>
+        <span className="rounded bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-semibold text-indigo-300 shrink-0">
+          {t('dt_team_lock_badge')}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1 border-t border-slate-800/60">
+        <span>📁 {ex.category}</span>
+        <span>📝 {t('dt_prob_unit', { count: ex.problem_count })}</span>
+        <span className="ml-auto font-mono text-emerald-400 font-semibold">
+          {ex.user_score}/{ex.total_points} {t('dt_pts_unit')}
+        </span>
+        {highlightAction && (
+          <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+            {t('dt_today_open_action')}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+function ContestPracticeCard({ entry, lang, t, highlightAction = false }) {
+  const { item: c, parsedDate, temporal } = entry;
+  const isToday = temporal === 'today';
+  return (
+    <Link
+      to={`/contests/${c.id}`}
+      className={`card p-4 transition-all duration-200 flex flex-col justify-between gap-2.5 ${
+        isToday
+          ? 'dldt-today-card hover:brightness-105'
+          : 'hover:border-indigo-500/50 hover:bg-slate-900/90'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs text-indigo-400 font-bold">{c.code}</span>
+            <PracticeTemporalBadge temporal={temporal} t={t} />
+          </div>
+          <h3 className="text-base font-bold text-slate-100 mt-1 break-words">{c.title}</h3>
+          {parsedDate && (
+            <div className={`text-xs mt-1 font-medium ${isToday ? 'text-emerald-300' : 'text-slate-400'}`}>
+              📅 {formatPracticeFullDate(parsedDate, lang)}
+            </div>
+          )}
+        </div>
+        <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300 shrink-0">
+          {c.status === 'active'
+            ? t('dt_status_active')
+            : c.status === 'upcoming'
+              ? t('dt_status_upcoming')
+              : t('dt_status_ended')}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1 border-t border-slate-800/60">
+        <span>📝 {t('dt_prob_unit', { count: c.problem_count })}</span>
+        <span>👥 {t('dt_participants_unit', { count: c.participant_count })}</span>
+        {highlightAction && (
+          <span className="ml-auto rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+            {t('dt_today_open_action')}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText }) {
+  const [viewAll, setViewAll] = useState(false);
+  const [selectedYear, setSelectedYear] = useState(vnToday.year);
+  const [selectedMonth, setSelectedMonth] = useState(vnToday.month);
+  const [userChangedFilter, setUserChangedFilter] = useState(false);
+
+  // When Vietnam midnight rolls into a new month/year and the user has not manually pinned another month, follow automatically
+  useEffect(() => {
+    if (!userChangedFilter && !viewAll) {
+      setSelectedYear(vnToday.year);
+      setSelectedMonth(vnToday.month);
+    }
+  }, [vnToday.year, vnToday.month, userChangedFilter, viewAll]);
+
+  const organized = useMemo(
+    () =>
+      organizeTeamPracticeItems(items || [], vnToday, {
+        viewAll,
+        year: selectedYear,
+        month: selectedMonth,
+      }),
+    [items, vnToday, viewAll, selectedYear, selectedMonth]
+  );
+
+  if (!items) {
+    return (
+      <div className="py-10 text-center">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (!items.length) {
+    return (
+      <div className="card p-8 text-center text-sm text-slate-500">
+        {emptyText}
+      </div>
+    );
+  }
+
+  const CardComponent = kind === 'contest' ? ContestPracticeCard : ExamPracticeCard;
+  const isCurrentMonthSelected = !viewAll && selectedYear === vnToday.year && selectedMonth === vnToday.month;
+  const monthsForYear = organized.availableMonthsByYear[selectedYear] || [];
+
+  const selectThisMonth = () => {
+    setViewAll(false);
+    setSelectedYear(vnToday.year);
+    setSelectedMonth(vnToday.month);
+    setUserChangedFilter(false);
+  };
+
+  const selectAllPrevious = () => {
+    setViewAll(true);
+    setUserChangedFilter(true);
+  };
+
+  const handleYearChange = (nextYear) => {
+    const y = Number(nextYear);
+    setViewAll(false);
+    setSelectedYear(y);
+    setUserChangedFilter(true);
+    const months = organized.availableMonthsByYear[y] || [];
+    if (selectedMonth && !months.includes(selectedMonth)) {
+      setSelectedMonth(months[0] || 0);
+    }
+  };
+
+  const handleMonthChange = (nextMonth) => {
+    setViewAll(false);
+    setSelectedMonth(Number(nextMonth)); // 0 = all months in selected year
+    setUserChangedFilter(true);
+  };
+
+  return (
+    <div className="space-y-5 animate-fade-in-up">
+      {/* Year / Month Filter Toolbar (only shown when dated DLDT items exist) */}
+      {organized.datedCount > 0 && (
+        <div className="card p-3 flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={selectThisMonth}
+              className={`rounded-md px-3 py-1.5 font-semibold transition ${
+                isCurrentMonthSelected
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              📅 {t('dt_filter_this_month')}
+            </button>
+            <button
+              type="button"
+              onClick={selectAllPrevious}
+              className={`rounded-md px-3 py-1.5 font-semibold transition ${
+                viewAll
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              🗂️ {t('dt_filter_all_previous')} ({organized.datedCount})
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <label className="flex items-center gap-1.5 text-slate-400">
+              <span>{t('dt_filter_year')}:</span>
+              <select
+                aria-label={t('dt_filter_year')}
+                className="input w-auto py-1 text-xs font-mono"
+                value={selectedYear}
+                onChange={(e) => handleYearChange(e.target.value)}
+              >
+                {organized.availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-400">
+              <span>{t('dt_filter_month')}:</span>
+              <select
+                aria-label={t('dt_filter_month')}
+                className="input w-auto py-1 text-xs"
+                value={viewAll ? 0 : selectedMonth}
+                onChange={(e) => handleMonthChange(e.target.value)}
+              >
+                <option value={0}>{t('dt_filter_all_months')}</option>
+                {monthsForYear.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthOption(m, lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      )}
+
+      {/* Grouped Practice Lists by Year & Month (Newest First) */}
+      {organized.datedCount > 0 && (
+        organized.groups.length > 0 ? (
+          <div className="space-y-5">
+            {organized.groups.map((grp) => (
+              <section key={grp.key} className="space-y-2.5">
+                <div className="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
+                  <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+                    <span>📆</span>
+                    <span>{formatMonthHeading(grp.year, grp.month, lang)}</span>
+                  </h2>
+                  <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-mono text-slate-400">
+                    {t('dt_group_count', { count: grp.items.length })}
+                  </span>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {grp.items.map((entry) => (
+                    <CardComponent key={`${kind}-${entry.item.id}`} entry={entry} lang={lang} t={t} />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="card p-6 text-center space-y-3">
+            <p className="text-xs text-slate-400">
+              {t('dt_empty_month_msg', {
+                month: selectedMonth
+                  ? formatMonthHeading(selectedYear, selectedMonth, lang)
+                  : String(selectedYear),
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={selectAllPrevious}
+              className="btn-secondary text-xs border-indigo-500/40 text-indigo-300"
+            >
+              🗂️ {t('dt_view_all_btn')}
+            </button>
+          </div>
+        )
+      )}
+
+      {/* Non-DLDT / Undated Items Preserved Gracefully */}
+      {organized.otherItems.length > 0 && (
+        <section className="space-y-2.5 pt-2">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
+            <h2 className="text-sm font-bold text-slate-300">{t('dt_other_section_title')}</h2>
+            <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-mono text-slate-400">
+              {t('dt_group_count', { count: organized.otherItems.length })}
+            </span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {organized.otherItems.map((entry) => (
+              <CardComponent key={`${kind}-other-${entry.item.id}`} entry={entry} lang={lang} t={t} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
 
 export default function DtLvtPage() {
   const { user, loading: authLoading } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const vnToday = useVietnamToday();
   const [tab, setTab] = useState('exams'); // 'exams' | 'problems' | 'contests' | 'submissions'
   const [exams, setExams] = useState(null);
   const [problems, setProblems] = useState(null);
@@ -77,6 +397,18 @@ export default function DtLvtPage() {
     }
   };
 
+  // Identify ALL today's practice sets (both exams and contests) in Asia/Ho_Chi_Minh timezone
+  const todayExamEntries = useMemo(
+    () => organizeTeamPracticeItems(exams || [], vnToday, { viewAll: true }).todayItems,
+    [exams, vnToday]
+  );
+  const todayContestEntries = useMemo(
+    () => organizeTeamPracticeItems(contests || [], vnToday, { viewAll: true }).todayItems,
+    [contests, vnToday]
+  );
+  const totalTodayCount = todayExamEntries.length + todayContestEntries.length;
+  const loadedPractice = exams !== null && contests !== null;
+
   if (authLoading) return <div className="p-10 text-center"><Spinner /></div>;
 
   if (!hasAccess) {
@@ -110,12 +442,14 @@ export default function DtLvtPage() {
     return true;
   });
 
+  const todayDisplayStr = formatPracticeFullDate(vnToday, lang);
+
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 space-y-5 animate-fade-in-up">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="rounded-md bg-indigo-500/20 border border-indigo-500/40 px-2.5 py-0.5 text-xs font-bold text-indigo-300">
               🏆 {t('nav_dt_lvt')}
             </span>
@@ -125,10 +459,53 @@ export default function DtLvtPage() {
             {t('dt_subtitle')}
           </p>
         </div>
-        <button className="btn-secondary text-xs" onClick={loadAll}>
-          🔄 {t('common_refresh')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="rounded-md border border-slate-800 bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-slate-300"
+            title={t('dt_vn_timezone_note')}
+          >
+            📅 {todayDisplayStr}
+          </span>
+          <button className="btn-secondary text-xs" onClick={loadAll}>
+            🔄 {t('common_refresh')}
+          </button>
+        </div>
       </div>
+
+      {/* Highlighted Today's Practice Section (top of page, Asia/Ho_Chi_Minh timezone) */}
+      {loadedPractice && (
+        totalTodayCount > 0 ? (
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  {t('dt_today_badge')}
+                </span>
+                <h2 className="text-sm font-bold text-slate-100">
+                  {t('dt_today_section_title')} — {todayDisplayStr}
+                </h2>
+              </div>
+              <span className="text-[11px] text-slate-400 font-mono">
+                {t('dt_group_count', { count: totalTodayCount })}
+              </span>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {todayExamEntries.map((entry) => (
+                <ExamPracticeCard key={`today-ex-${entry.item.id}`} entry={entry} lang={lang} t={t} highlightAction />
+              ))}
+              {todayContestEntries.map((entry) => (
+                <ContestPracticeCard key={`today-ct-${entry.item.id}`} entry={entry} lang={lang} t={t} highlightAction />
+              ))}
+            </div>
+          </section>
+        ) : (
+          <div className="rounded-lg border border-slate-800 bg-slate-900/40 px-3.5 py-2.5 text-xs text-slate-400 flex flex-wrap items-center gap-2">
+            <span>ℹ️</span>
+            <span>{t('dt_no_today_info', { date: todayDisplayStr })}</span>
+          </div>
+        )
+      )}
 
       {/* Sub-tabs */}
       <div className="flex flex-wrap gap-2">
@@ -154,41 +531,16 @@ export default function DtLvtPage() {
 
       <ErrorBox error={error} />
 
-      {/* Exams Tab */}
+      {/* Exams Tab — Date-based organization by DLDT-ddmmyy */}
       {tab === 'exams' && (
-        <div className="grid gap-3 md:grid-cols-2 animate-fade-in-up">
-          {!exams && <div className="col-span-2 py-10 text-center"><Spinner /></div>}
-          {exams && !exams.length && (
-            <div className="col-span-2 card p-8 text-center text-sm text-slate-500">
-              {t('dt_empty_exams')}
-            </div>
-          )}
-          {exams?.map((ex) => (
-            <Link
-              key={ex.id}
-              to={`/exams/${ex.code || ex.id}`}
-              className="card p-4 hover:border-indigo-500/50 hover:bg-slate-900/90 transition-all duration-200 flex flex-col justify-between gap-2"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-mono text-xs text-indigo-400 font-bold">{ex.code}</span>
-                  <h3 className="text-base font-bold text-slate-100 mt-0.5">{ex.title}</h3>
-                </div>
-                <span className="rounded bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-semibold text-indigo-300 shrink-0">
-                  🔒 ĐT LVT
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                <span>📁 {ex.category}</span>
-                <span>📅 {ex.year}</span>
-                <span>📝 {t('dt_prob_unit', { count: ex.problem_count })}</span>
-                <span className="ml-auto font-mono text-emerald-400 font-semibold">
-                  {ex.user_score}/{ex.total_points} {t('dt_pts_unit')}
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <DateOrganizedPracticeList
+          items={exams}
+          kind="exam"
+          vnToday={vnToday}
+          lang={lang}
+          t={t}
+          emptyText={t('dt_empty_exams')}
+        />
       )}
 
       {/* Problems Tab */}
@@ -232,35 +584,16 @@ export default function DtLvtPage() {
         </div>
       )}
 
-      {/* Contests Tab */}
+      {/* Contests Tab — Date-based organization by DLDT-ddmmyy */}
       {tab === 'contests' && (
-        <div className="grid gap-3 md:grid-cols-2 animate-fade-in-up">
-          {!contests && <div className="col-span-2 py-10 text-center"><Spinner /></div>}
-          {contests && !contests.length && (
-            <div className="col-span-2 card p-8 text-center text-sm text-slate-500">
-              {t('dt_empty_contests')}
-            </div>
-          )}
-          {contests?.map((c) => (
-            <Link
-              key={c.id}
-              to={`/contests/${c.id}`}
-              className="card p-4 hover:border-indigo-500/50 transition-all duration-200 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs text-indigo-400 font-bold">{c.code}</span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                  {c.status === 'active' ? t('dt_status_active') : c.status === 'upcoming' ? t('dt_status_upcoming') : t('dt_status_ended')}
-                </span>
-              </div>
-              <h3 className="text-base font-bold text-slate-100">{c.title}</h3>
-              <div className="text-xs text-slate-400 flex justify-between">
-                <span>📝 {t('dt_prob_unit', { count: c.problem_count })}</span>
-                <span>👥 {t('dt_participants_unit', { count: c.participant_count })}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <DateOrganizedPracticeList
+          items={contests}
+          kind="contest"
+          vnToday={vnToday}
+          lang={lang}
+          t={t}
+          emptyText={t('dt_empty_contests')}
+        />
       )}
 
       {/* Submissions Tab */}

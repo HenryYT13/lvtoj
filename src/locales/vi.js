@@ -1051,6 +1051,24 @@ const vi = {
   bk_stage_confirm_label: 'Nhập chính xác mã sao lưu để xác nhận:',
   bk_stage_apply_btn: '⚠️ Phê duyệt & Khôi phục lên Sản xuất',
   bk_restore_success: '✅ Đã khôi phục thành công từ {{uid}} (bản an toàn trước khôi phục: {{pre}}).',
+
+  // LVT Team Date-based Practice Organization (DLDT-ddmmyy)
+  dt_today_badge: 'Hôm nay',
+  dt_upcoming_badge: 'Sắp tới',
+  dt_today_section_title: 'Luyện tập hôm nay',
+  dt_today_open_action: 'Mở bài luyện →',
+  dt_no_today_info: 'Hôm nay ({{date}}) chưa có đề luyện mới. Bạn vẫn có thể xem và ôn tập các đề luyện trước đó bên dưới.',
+  dt_filter_this_month: 'Tháng hiện tại',
+  dt_filter_all_previous: 'Xem tất cả đề',
+  dt_filter_year: 'Năm',
+  dt_filter_month: 'Tháng',
+  dt_filter_all_months: 'Tất cả các tháng',
+  dt_group_count: '{{count}} đề',
+  dt_other_section_title: 'Đề luyện khác (chưa gắn mã ngày DLDT)',
+  dt_empty_month_msg: 'Chưa có đề luyện nào trong {{month}}.',
+  dt_view_all_btn: 'Xem tất cả đề luyện trước đó',
+  dt_vn_timezone_note: 'Giờ Việt Nam (GMT+7)',
+  dt_team_lock_badge: '🔒 ĐT LVT',
 };
 
 export default vi;

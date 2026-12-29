@@ -16,6 +16,15 @@ import {
   safeUrlTransform,
   validateStatementWithKatex,
 } from '../src/utils/statementRendererConfig.js';
+import {
+  classifyPracticeDate,
+  formatMonthHeading,
+  formatPracticeFullDate,
+  getVietnamDateParts,
+  msUntilNextVietnamMidnight,
+  organizeTeamPracticeItems,
+  parseDldtCode,
+} from '../src/utils/dldtDate.js';
 
 // 1. Locale parity & completeness (static UI translations without AI calls)
 const viKeys = Object.keys(vi).sort();
@@ -140,5 +149,85 @@ assert.ok(!admin.includes(".replace(/\\\\r\\\\n/g, '\\n').replace(/\\\\n/g, '\\n
 
 const integrityDash = fs.readFileSync(new URL('../src/components/AdminTestIntegrity.jsx', import.meta.url), 'utf8');
 assert.ok(integrityDash.includes('AdminStatementIntegrity'), 'Integrity dashboard must integrate AdminStatementIntegrity');
+
+// 6. Date-based Team Practice Organization (DLDT-ddmmyy) tests
+assert.equal(parseDldtCode('DLDT-111226')?.dmy, '11/12/2026');
+assert.equal(parseDldtCode('DLDT-281226')?.dmy, '28/12/2026');
+assert.equal(parseDldtCode('DLDT-291226')?.dmy, '29/12/2026');
+assert.equal(parseDldtCode('DLDT-010127')?.dmy, '01/01/2027');
+assert.equal(parseDldtCode('DLDT-281226-KiThiSo4')?.dmy, '28/12/2026');
+assert.equal(parseDldtCode('DLDT-281226-1')?.dmy, '28/12/2026');
+assert.equal(parseDldtCode('dldt-010100')?.year, 2000);
+assert.equal(parseDldtCode('DLDT-311299')?.year, 2099);
+
+// Leap years & invalid calendar dates
+assert.equal(parseDldtCode('DLDT-290224')?.isoDate, '2024-02-29', '2024 is a leap year');
+assert.equal(parseDldtCode('DLDT-290228')?.isoDate, '2028-02-29', '2028 is a leap year');
+assert.equal(parseDldtCode('DLDT-290200')?.isoDate, '2000-02-29', '2000 is a leap year');
+assert.equal(parseDldtCode('DLDT-290226'), null, '2026 is NOT a leap year');
+assert.equal(parseDldtCode('DLDT-310426'), null, 'April has 30 days');
+assert.equal(parseDldtCode('DLDT-001226'), null, 'Day 00 invalid');
+assert.equal(parseDldtCode('DLDT-151326'), null, 'Month 13 invalid');
+assert.equal(parseDldtCode('DLDT-2812269'), null, '7 digits invalid');
+assert.equal(parseDldtCode('HSGT-QuangNinh-2526'), null, 'Non-DLDT code must return null');
+assert.equal(parseDldtCode(''), null);
+assert.equal(parseDldtCode(null), null);
+
+// Vietnam midnight rollover & year transition (UTC+7 vs UTC boundary)
+const beforeVnMidnight = new Date('2026-12-28T16:59:58.000Z'); // 28/12/2026 23:59:58 VN
+const atVnMidnight = new Date('2026-12-28T17:00:00.000Z');     // 29/12/2026 00:00:00 VN (still Dec 28 UTC!)
+assert.equal(getVietnamDateParts(beforeVnMidnight).isoDate, '2026-12-28');
+assert.equal(getVietnamDateParts(atVnMidnight).isoDate, '2026-12-29');
+const msLeft = msUntilNextVietnamMidnight(beforeVnMidnight);
+assert.ok(msLeft >= 1000 && msLeft <= 5000, `Expected ~2s to VN midnight, got ${msLeft}ms`);
+
+const beforeNewYear = new Date('2026-12-31T16:59:59.000Z'); // 31/12/2026 23:59:59 VN
+const atNewYear = new Date('2026-12-31T17:00:00.000Z');     // 01/01/2027 00:00:00 VN
+assert.equal(getVietnamDateParts(beforeNewYear).isoDate, '2026-12-31');
+assert.equal(getVietnamDateParts(atNewYear).isoDate, '2027-01-01');
+
+// Localized date & month formatting
+const dec29 = parseDldtCode('DLDT-291226');
+assert.equal(formatPracticeFullDate(dec29, 'vi'), 'Thứ Ba, 29/12/2026');
+assert.equal(formatPracticeFullDate(dec29, 'en'), 'Tuesday, December 29, 2026');
+assert.equal(formatMonthHeading(2026, 12, 'vi'), 'Tháng 12 / 2026');
+assert.equal(formatMonthHeading(2026, 12, 'en'), 'December 2026');
+
+// Grouping, sorting, multiple contests on same date, no-contest-today, upcoming & non-DLDT fallback
+const sampleTeamItems = [
+  { id: 1, code: 'DLDT-111226', title: 'Dec 11' },
+  { id: 2, code: 'DLDT-281226-KiThiSo4', title: 'Dec 28 A' },
+  { id: 3, code: 'DLDT-281226-1', title: 'Dec 28 B' },
+  { id: 4, code: 'DLDT-010127', title: 'Jan 1 2027' },
+  { id: 5, code: 'DLDT-211126', title: 'Nov 21' },
+  { id: 6, code: 'TEAM-SPECIAL', title: 'Non-DLDT Practice' },
+];
+const vnDec28 = getVietnamDateParts(beforeVnMidnight);
+const orgDec28 = organizeTeamPracticeItems(sampleTeamItems, vnDec28, { viewAll: true });
+assert.equal(orgDec28.todayItems.length, 2, 'Both DLDT-281226 contests must be highlighted on Dec 28');
+assert.equal(orgDec28.otherItems.length, 1, 'Non-DLDT contest preserved in otherItems');
+assert.deepEqual(
+  orgDec28.groups.map((g) => g.key),
+  ['2027-01', '2026-12', '2026-11'],
+  'Groups must be sorted newest year/month first'
+);
+assert.equal(classifyPracticeDate(parseDldtCode('DLDT-010127'), vnDec28), 'upcoming');
+assert.equal(classifyPracticeDate(parseDldtCode('DLDT-211126'), vnDec28), 'past');
+
+// Rollover to Dec 29 (no contest on Dec 29 -> todayItems empty, previous contests remain intact)
+const vnDec29 = getVietnamDateParts(atVnMidnight);
+const orgDec29 = organizeTeamPracticeItems(sampleTeamItems, vnDec29, { viewAll: false, year: 2026, month: 12 });
+assert.equal(orgDec29.todayItems.length, 0, 'No contest scheduled for Dec 29');
+assert.equal(orgDec29.groups.length, 1);
+assert.equal(orgDec29.groups[0].items.length, 3, 'Dec 2026 still shows all 3 Dec practice contests');
+
+// Static UI & theme checks on DtLvtPage.jsx and index.css
+const dtPage = fs.readFileSync(new URL('../src/pages/DtLvtPage.jsx', import.meta.url), 'utf8');
+assert.ok(dtPage.includes("user.role === 'admin' || user.team_role === 'H/S đội tuyển LVT'"), 'Must preserve team access control');
+assert.ok(dtPage.includes('useVietnamToday'), 'Must use Vietnam midnight rollover hook');
+assert.ok(dtPage.includes('dt_today_badge') && dtPage.includes('dt_upcoming_badge'), 'Must localize today/upcoming badges');
+assert.ok(dtPage.includes('dldt-today-card'), 'Must apply highlight card class');
+const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+assert.ok(cssSrc.includes('html[data-theme="white"] .dldt-today-card'), 'Must support light mode styling for today highlight');
 
 console.log(`ALL FRONTEND REGRESSION CHECKS PASSED (${viKeys.length} locale keys)`);
