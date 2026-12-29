@@ -2,9 +2,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
 import rehypeKatex from 'rehype-katex';
-import { useState } from 'react';
+import { Component, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n';
 import { normalizeMathMarkdown } from '../utils/mathNormalizer';
+import { KATEX_OPTIONS, rehypeIsolateKatexErrors, safeUrlTransform } from '../utils/statementRendererConfig';
 
 const VERDICT_STYLE = {
   AC: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40',
@@ -62,9 +63,60 @@ export const Tags = ({ tags }) => (
   </div>
 );
 
-export function Markdown({ children }) {
+class MarkdownErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err) {
+    this.props.onRenderError?.({ expression: '', message: String(err?.message || 'Markdown render error') });
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <pre className="whitespace-pre-wrap rounded-lg border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-slate-200 font-sans leading-relaxed">
+          {this.props.fallbackText}
+        </pre>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export function Markdown({ children, langOverride = null, raw = false, onRenderError = null }) {
   const { lang } = useLang();
-  const normalized = normalizeMathMarkdown(typeof children === 'string' ? children : '', lang);
+  const effectiveLang = langOverride || lang;
+  const text = typeof children === 'string' ? children : '';
+  const content = raw ? text : normalizeMathMarkdown(text, effectiveLang);
+  const reportedRef = useRef(new Set());
+
+  const rehypePlugins = useMemo(() => {
+    const handleErr = onRenderError
+      ? (info) => {
+          const key = `${info.expression}|${info.message}`;
+          if (reportedRef.current.has(key)) return;
+          reportedRef.current.add(key);
+          onRenderError(info);
+        }
+      : null;
+    return [
+      [rehypeKatex, KATEX_OPTIONS],
+      [rehypeIsolateKatexErrors, { onRenderError: handleErr }],
+    ];
+  }, [onRenderError]);
+
   const renderWithBr = (node) => {
     if (typeof node === 'string') {
       if (!/<br\s*\/?>/i.test(node)) return node;
@@ -84,20 +136,23 @@ export function Markdown({ children }) {
 
   return (
     <div className="statement">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
-        components={{
-          td({ children, ...props }) {
-            return <td {...props}>{renderWithBr(children)}</td>;
-          },
-          th({ children, ...props }) {
-            return <th {...props}>{renderWithBr(children)}</th>;
-          },
-        }}
-      >
-        {normalized}
-      </ReactMarkdown>
+      <MarkdownErrorBoundary resetKey={content} fallbackText={content} onRenderError={onRenderError}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={rehypePlugins}
+          urlTransform={safeUrlTransform}
+          components={{
+            td({ children, ...props }) {
+              return <td {...props}>{renderWithBr(children)}</td>;
+            },
+            th({ children, ...props }) {
+              return <th {...props}>{renderWithBr(children)}</th>;
+            },
+          }}
+        >
+          {content}
+        </ReactMarkdown>
+      </MarkdownErrorBoundary>
     </div>
   );
 }

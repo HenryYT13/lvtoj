@@ -357,6 +357,20 @@ export default function ProblemDetailPage() {
   const runJudgeRef = useRef(null);
   runJudgeRef.current = runJudge;
 
+  const reportedRenderErrorsRef = useRef(new Set());
+  const reportRenderError = useCallback((field, info) => {
+    if (!problem?.id || !info) return;
+    const expr = String(info.expression || '').slice(0, 300);
+    const errMsg = String(info.error || 'render_error').slice(0, 300);
+    const dedupKey = `${problem.id}:${field}:${expr}`;
+    if (reportedRenderErrorsRef.current.has(dedupKey)) return;
+    reportedRenderErrorsRef.current.add(dedupKey);
+    api(`/problems/${problem.id}/render-error`, {
+      method: 'POST',
+      body: { field, expression: expr, error: errMsg },
+    }).catch(() => {});
+  }, [problem?.id]);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
@@ -582,7 +596,16 @@ export default function ProblemDetailPage() {
           </div>
         </div>
         <div style={{ fontSize: `${stmtFontSize}px` }}>
-          <Markdown>{uiLang === 'en' && problem.statement_md_en ? problem.statement_md_en : problem.statement_md}</Markdown>
+          <Markdown
+            onRenderError={(info) =>
+              reportRenderError(
+                uiLang === 'en' && problem.statement_md_en ? 'statement_md_en' : 'statement_md',
+                info
+              )
+            }
+          >
+            {uiLang === 'en' && problem.statement_md_en ? problem.statement_md_en : problem.statement_md}
+          </Markdown>
         </div>
 
         {samples.length > 0 && <h2 className="mt-6 mb-2 text-lg font-semibold text-slate-100">{t('pdet_samples')}</h2>}
@@ -668,7 +691,9 @@ export default function ProblemDetailPage() {
               </summary>
               <div className="mt-3 pt-3 border-t border-slate-800 text-sm">
                 {problem.editorial_md ? (
-                  <Markdown>{problem.editorial_md}</Markdown>
+                  <Markdown onRenderError={(info) => reportRenderError('editorial_md', info)}>
+                    {problem.editorial_md}
+                  </Markdown>
                 ) : (
                   <p className="text-xs text-slate-400">
                     {t('pdet_editorial_locked_desc')}

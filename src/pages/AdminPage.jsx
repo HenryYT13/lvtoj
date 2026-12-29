@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { api, getApiBase } from '../api';
@@ -8,6 +8,8 @@ import { DifficultyLabel, ErrorBox, LANG_LABEL, Markdown, Spinner, VerdictBadge,
 import { appAlert, appConfirm, appPrompt } from '../components/AppDialog';
 import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
+import { validateStatementWithKatex } from '../utils/statementRendererConfig';
+import { normalizeMathMarkdown } from '../utils/mathNormalizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 import { notifyJudgeStatusChanged } from '../judgeStatus';
 import AdminTestIntegrity from '../components/AdminTestIntegrity';
@@ -854,13 +856,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
         let completedTestsCount = 0;
         const testPromises = res.problems.map(async (p, pIdx) => {
-          let rawMd = p.markdown || '';
-          let iter_u = 0;
-          while (rawMd.includes('\\n') && iter_u < 5) {
-            rawMd = rawMd.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
-            iter_u++;
-          }
-          const cleanMd = sanitizeStatement(rawMd, p.io_filename || p.code);
+          const rawMd = p.markdown || '';
+          const cleanMd = sanitizeStatement(normalizeMathMarkdown(rawMd, 'vi'), p.io_filename || p.code, 'vi');
           p.markdown = cleanMd;
 
           // Strip score from title if present
@@ -1111,8 +1108,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               code: cleanCode,
               title: prob.title,
               title_en: prob.title_en || undefined,
-              statement_md: sanitizeStatement(prob.markdown, cleanIo),
-              statement_md_en: prob.markdown_en ? sanitizeStatement(prob.markdown_en, cleanIo) : undefined,
+              statement_md: sanitizeStatement(prob.markdown, cleanIo, 'vi'),
+              statement_md_en: prob.markdown_en ? sanitizeStatement(prob.markdown_en, cleanIo, 'en') : undefined,
               category: exCategory,
               year: exYear,
               tags: `${exYear}, ${exOrg}, ${exCategory}`,
@@ -1165,8 +1162,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           code: cleanCode,
           title: p.title,
           title_en: p.title_en || undefined,
-          statement_md: sanitizeStatement(p.markdown, cleanIo),
-          statement_md_en: p.markdown_en ? sanitizeStatement(p.markdown_en, cleanIo) : undefined,
+          statement_md: sanitizeStatement(p.markdown, cleanIo, 'vi'),
+          statement_md_en: p.markdown_en ? sanitizeStatement(p.markdown_en, cleanIo, 'en') : undefined,
           category: exCategory,
           year: exYear,
           tags: `${exYear}, ${exOrg}, ${exCategory}`,
@@ -1758,7 +1755,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   className="flex-1 min-h-[160px] overflow-y-auto rounded border border-slate-800 bg-slate-950 p-4 text-xs [&>*:first-child]:mt-0"
                 >
                   {preview ? (
-                    <Markdown>{(activeProb.markdown || '').replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n')}</Markdown>
+                    <Markdown>{activeProb.markdown || ''}</Markdown>
                   ) : (
                     <textarea
                       className="w-full h-full min-h-[160px] bg-transparent font-mono text-xs text-slate-200 resize-none focus:outline-none leading-relaxed"
@@ -2049,6 +2046,7 @@ function Field({ label, hint, children }) {
 function ProblemEditor() {
   const { id } = useParams();
   const nav = useNavigate();
+  const { t } = useLang();
   const isNew = !id;
 
   const [form, setForm] = useState(EMPTY_PROBLEM);
@@ -2063,6 +2061,12 @@ function ProblemEditor() {
   const [revisions, setRevisions] = useState([]);
   const [draggingTestIdx, setDraggingTestIdx] = useState(null);
   const [aiPartitioning, setAiPartitioning] = useState(false);
+
+  const activeStmtText = stmtLang === 'en' ? form.statement_md_en : form.statement_md;
+  const liveStmtCheck = useMemo(
+    () => validateStatementWithKatex(activeStmtText || '', stmtLang),
+    [activeStmtText, stmtLang]
+  );
 
   const loadRevisions = () => {
     if (isNew) return;
@@ -2421,7 +2425,7 @@ function ProblemEditor() {
               className="btn-secondary text-xs border-sky-500/40 text-sky-300 hover:bg-sky-950/40 font-semibold flex items-center gap-1"
               onClick={() => {
                 const fieldKey = stmtLang === 'en' ? 'statement_md_en' : 'statement_md';
-                const cleaned = sanitizeStatement(form[fieldKey], form.io_filename || form.code);
+                const cleaned = sanitizeStatement(form[fieldKey], form.io_filename || form.code, stmtLang);
                 setForm((f) => ({ ...f, [fieldKey]: cleaned }));
               }}
               title="Tự động chuẩn hóa công thức toán LaTeX, tiêu đề và thay thế placeholder tên file I/O"
@@ -2442,9 +2446,43 @@ function ProblemEditor() {
             </button>
           </div>
         </div>
+        {/* Live Markdown & KaTeX Validation Feedback */}
+        {activeStmtText?.trim() ? (
+          liveStmtCheck.valid ? (
+            <div className="mb-2 flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-950/25 px-3 py-1.5 text-[11px] text-emerald-300">
+              <span>{t('si_editor_valid_ok')}</span>
+            </div>
+          ) : (
+            <div className="mb-2 rounded-md border border-amber-500/40 bg-amber-950/25 px-3 py-2 text-[11px] text-amber-200 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {t('si_editor_issues_found', { count: liveStmtCheck.issues.length })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fieldKey = stmtLang === 'en' ? 'statement_md_en' : 'statement_md';
+                    const normalized = normalizeMathMarkdown(form[fieldKey] || '', stmtLang);
+                    setForm((f) => ({ ...f, [fieldKey]: normalized }));
+                  }}
+                  className="rounded border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                >
+                  ✨ {t('si_editor_apply_safe')}
+                </button>
+              </div>
+              <ul className="space-y-0.5 font-mono text-[11px] text-amber-300/90 max-h-28 overflow-y-auto">
+                {liveStmtCheck.issues.slice(0, 6).map((iss, idx) => (
+                  <li key={idx}>
+                    {t('si_editor_line', { line: iss.line })} [{iss.category}]: {iss.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        ) : null}
         {preview ? (
           <div className="min-h-[300px] rounded border border-slate-800 bg-slate-950 p-4">
-            <Markdown>{stmtLang === 'en' ? form.statement_md_en : form.statement_md}</Markdown>
+            <Markdown langOverride={stmtLang}>{stmtLang === 'en' ? form.statement_md_en : form.statement_md}</Markdown>
           </div>
         ) : (
           <textarea
@@ -5015,10 +5053,12 @@ function AdminSettings() {
   const [data, setData] = useState(null);
   const [aiData, setAiData] = useState(null);
   const [autoValData, setAutoValData] = useState(null);
+  const [autoStmtData, setAutoStmtData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingAi, setSavingAi] = useState(false);
   const [savingAutoVal, setSavingAutoVal] = useState(false);
+  const [savingAutoStmt, setSavingAutoStmt] = useState(false);
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState('');
 
@@ -5026,14 +5066,16 @@ function AdminSettings() {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const [judgeRes, aiRes, autoValRes] = await Promise.all([
+      const [judgeRes, aiRes, autoValRes, autoStmtRes] = await Promise.all([
         api('/admin/judge-settings'),
         api('/admin/ai-settings').catch(() => null),
         api('/admin/test-integrity/settings').catch(() => null),
+        api('/admin/test-integrity/statements/settings').catch(() => null),
       ]);
       setData(judgeRes);
       if (aiRes) setAiData(aiRes);
       if (autoValRes) setAutoValData(autoValRes);
+      if (autoStmtRes) setAutoStmtData(autoStmtRes);
     } catch (e) {
       setError(e);
     } finally {
@@ -5117,6 +5159,30 @@ function AdminSettings() {
       setError(e);
     } finally {
       setSavingAutoVal(false);
+    }
+  };
+
+  const handleToggleAutoStatementValidation = async () => {
+    if (!autoStmtData || savingAutoStmt) return;
+    const nextEnabled = !autoStmtData.auto_statement_validation;
+    setSavingAutoStmt(true);
+    setError(null);
+    setMsg('');
+    try {
+      const updated = await api('/admin/test-integrity/statements/settings', {
+        method: 'PUT',
+        body: { auto_statement_validation: nextEnabled },
+      });
+      setAutoStmtData(updated);
+      setMsg(
+        nextEnabled
+          ? t('admin_auto_stmt_enabled_msg', { queued: updated.queued_problems ?? 0 })
+          : t('admin_auto_stmt_disabled_msg')
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSavingAutoStmt(false);
     }
   };
 
@@ -5283,6 +5349,57 @@ function AdminSettings() {
                 </span>
                 <Link to="/admin/integrity" className="text-emerald-400 hover:underline font-semibold">
                   {t('admin_tab_integrity')} →
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Global Toggle Card: Automatic Problem Statement Validation */}
+          {autoStmtData && (
+            <div className="card p-5 border border-slate-800 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <label htmlFor="auto-statement-validation-toggle" className="text-sm font-bold text-slate-100 block">
+                    {t('admin_auto_stmt_label')}
+                  </label>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    {t('admin_auto_stmt_desc')}
+                  </p>
+                  {autoStmtData.updated_at && (
+                    <div className="text-[11px] text-slate-500">
+                      {t('admin_vps_last_updated', { time: fmtTime(autoStmtData.updated_at) })}
+                      {autoStmtData.updated_by ? ` ${t('admin_vps_updated_by', { user: autoStmtData.updated_by })}` : ''}
+                    </div>
+                  )}
+                </div>
+                <button
+                  id="auto-statement-validation-toggle"
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(autoStmtData.auto_statement_validation)}
+                  aria-label={t('admin_auto_stmt_label')}
+                  disabled={savingAutoStmt}
+                  onClick={handleToggleAutoStatementValidation}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                    autoStmtData.auto_statement_validation ? 'bg-sky-500' : 'bg-slate-700'
+                  } ${savingAutoStmt ? 'opacity-60 cursor-wait' : ''}`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+                      autoStmtData.auto_statement_validation ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
+                <span>
+                  {t('ti_kpi_last_audit')}:{' '}
+                  <strong className="font-mono text-slate-200">
+                    {autoStmtData.last_audit_at ? fmtTime(autoStmtData.last_audit_at) : t('ti_never')}
+                  </strong>
+                </span>
+                <Link to="/admin/integrity?section=statements" className="text-sky-400 hover:underline font-semibold">
+                  {t('ti_section_statements')} →
                 </Link>
               </div>
             </div>

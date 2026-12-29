@@ -120,6 +120,17 @@ a, button, select {
 .statement table { @apply my-3 border-collapse; } .statement td, .statement th { @apply border border-slate-700 px-2 py-1; }
 .statement a { @apply text-emerald-400 underline; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.math-fallback {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: inherit;
+  word-break: break-word;
+}
 
 /* ==========================================
    THEMES: AMOLED Dark & White Theme

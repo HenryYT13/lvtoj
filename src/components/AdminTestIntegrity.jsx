@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useLang } from '../i18n';
 import { appConfirm } from './AppDialog';
 import { ErrorBox, Spinner, fmtTime } from './ui';
+import AdminStatementIntegrity from './AdminStatementIntegrity';
 
 function StatusPill({ status }) {
   const s = String(status || 'UNVERIFIED').toUpperCase();
@@ -39,6 +41,8 @@ function RepairStatePill({ state, t }) {
 
 export default function AdminTestIntegrity() {
   const { t } = useLang();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection = searchParams.get('section') === 'statements' ? 'statements' : 'tests';
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -287,6 +291,36 @@ export default function AdminTestIntegrity() {
 
   return (
     <div className="space-y-5">
+      {/* Top-Level Integrity Section Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setSearchParams({})}
+          className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+            activeSection === 'tests'
+              ? 'bg-emerald-600 text-white shadow'
+              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+          }`}
+        >
+          {t('ti_section_tests')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchParams({ section: 'statements' })}
+          className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+            activeSection === 'statements'
+              ? 'bg-sky-600 text-white shadow'
+              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+          }`}
+        >
+          {t('ti_section_statements')}
+        </button>
+      </div>
+
+      {activeSection === 'statements' ? (
+        <AdminStatementIntegrity />
+      ) : (
+      <>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -884,6 +918,8 @@ export default function AdminTestIntegrity() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
