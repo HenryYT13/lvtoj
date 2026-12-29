@@ -8,16 +8,25 @@ import SubmissionModal from '../components/SubmissionModal';
 import { DifficultyLabel, ErrorBox, LANG_LABEL, Spinner, VerdictBadge, fmtTime } from '../components/ui';
 import { useVietnamToday } from '../hooks/useVietnamToday';
 import {
+  fetchAllPaginatedItems,
+  formatDayOption,
   formatMonthHeading,
   formatMonthOption,
   formatPracticeFullDate,
   organizeTeamPracticeItems,
 } from '../utils/dldtDate';
 
+function formatItemCount(count, kind, t) {
+  if (kind === 'contest') {
+    return count === 1 ? t('dt_contest_count_one') : t('dt_contest_count_many', { count });
+  }
+  return count === 1 ? t('dt_exam_count_one') : t('dt_exam_count_many', { count });
+}
+
 function PracticeTemporalBadge({ temporal, t }) {
   if (temporal === 'today') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 shadow-sm">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 shadow-sm">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
         {t('dt_today_badge')}
       </span>
@@ -33,7 +42,7 @@ function PracticeTemporalBadge({ temporal, t }) {
   return null;
 }
 
-function ExamPracticeCard({ entry, lang, t, highlightAction = false }) {
+function ExamPracticeCard({ entry, lang, t }) {
   const { item: ex, parsedDate, temporal } = entry;
   const isToday = temporal === 'today';
   return (
@@ -62,13 +71,13 @@ function ExamPracticeCard({ entry, lang, t, highlightAction = false }) {
           {t('dt_team_lock_badge')}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1 border-t border-slate-800/60">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1.5 border-t border-slate-800/60">
         <span>📁 {ex.category}</span>
         <span>📝 {t('dt_prob_unit', { count: ex.problem_count })}</span>
         <span className="ml-auto font-mono text-emerald-400 font-semibold">
           {ex.user_score}/{ex.total_points} {t('dt_pts_unit')}
         </span>
-        {highlightAction && (
+        {isToday && (
           <span className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
             {t('dt_today_open_action')}
           </span>
@@ -78,7 +87,7 @@ function ExamPracticeCard({ entry, lang, t, highlightAction = false }) {
   );
 }
 
-function ContestPracticeCard({ entry, lang, t, highlightAction = false }) {
+function ContestPracticeCard({ entry, lang, t }) {
   const { item: c, parsedDate, temporal } = entry;
   const isToday = temporal === 'today';
   return (
@@ -111,10 +120,10 @@ function ContestPracticeCard({ entry, lang, t, highlightAction = false }) {
               : t('dt_status_ended')}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1 border-t border-slate-800/60">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1.5 border-t border-slate-800/60">
         <span>📝 {t('dt_prob_unit', { count: c.problem_count })}</span>
         <span>👥 {t('dt_participants_unit', { count: c.participant_count })}</span>
-        {highlightAction && (
+        {isToday && (
           <span className="ml-auto rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
             {t('dt_today_open_action')}
           </span>
@@ -125,27 +134,34 @@ function ContestPracticeCard({ entry, lang, t, highlightAction = false }) {
 }
 
 function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText }) {
-  const [viewAll, setViewAll] = useState(false);
+  // Default: current month with all days visible, keeping today's group prominently at the top
+  const [mode, setMode] = useState('this_month'); // 'today' | 'this_month' | 'all' | 'custom'
   const [selectedYear, setSelectedYear] = useState(vnToday.year);
   const [selectedMonth, setSelectedMonth] = useState(vnToday.month);
-  const [userChangedFilter, setUserChangedFilter] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(0); // 0 = all days in selected month
 
-  // When Vietnam midnight rolls into a new month/year and the user has not manually pinned another month, follow automatically
+  // Automatically roll filter forward at Vietnam midnight when user is on 'this_month' or 'today'
   useEffect(() => {
-    if (!userChangedFilter && !viewAll) {
+    if (mode === 'this_month') {
       setSelectedYear(vnToday.year);
       setSelectedMonth(vnToday.month);
+      setSelectedDay(0);
+    } else if (mode === 'today') {
+      setSelectedYear(vnToday.year);
+      setSelectedMonth(vnToday.month);
+      setSelectedDay(vnToday.day);
     }
-  }, [vnToday.year, vnToday.month, userChangedFilter, viewAll]);
+  }, [vnToday.isoDate, vnToday.year, vnToday.month, vnToday.day, mode]);
 
   const organized = useMemo(
     () =>
       organizeTeamPracticeItems(items || [], vnToday, {
-        viewAll,
+        mode,
         year: selectedYear,
         month: selectedMonth,
+        day: selectedDay,
       }),
-    [items, vnToday, viewAll, selectedYear, selectedMonth]
+    [items, vnToday, mode, selectedYear, selectedMonth, selectedDay]
   );
 
   if (!items) {
@@ -165,26 +181,34 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
   }
 
   const CardComponent = kind === 'contest' ? ContestPracticeCard : ExamPracticeCard;
-  const isCurrentMonthSelected = !viewAll && selectedYear === vnToday.year && selectedMonth === vnToday.month;
   const monthsForYear = organized.availableMonthsByYear[selectedYear] || [];
+  const ymKey = selectedYear && selectedMonth ? `${selectedYear}-${String(selectedMonth).padStart(2, '0')}` : '';
+  const daysForYm = ymKey ? organized.availableDaysByYearMonth[ymKey] || [] : [];
 
-  const selectThisMonth = () => {
-    setViewAll(false);
+  const selectToday = () => {
+    setMode('today');
     setSelectedYear(vnToday.year);
     setSelectedMonth(vnToday.month);
-    setUserChangedFilter(false);
+    setSelectedDay(vnToday.day);
   };
 
-  const selectAllPrevious = () => {
-    setViewAll(true);
-    setUserChangedFilter(true);
+  const selectThisMonth = () => {
+    setMode('this_month');
+    setSelectedYear(vnToday.year);
+    setSelectedMonth(vnToday.month);
+    setSelectedDay(0);
+  };
+
+  const selectAll = () => {
+    setMode('all');
+    setSelectedDay(0);
   };
 
   const handleYearChange = (nextYear) => {
     const y = Number(nextYear);
-    setViewAll(false);
+    setMode('custom');
     setSelectedYear(y);
-    setUserChangedFilter(true);
+    setSelectedDay(0);
     const months = organized.availableMonthsByYear[y] || [];
     if (selectedMonth && !months.includes(selectedMonth)) {
       setSelectedMonth(months[0] || 0);
@@ -192,23 +216,60 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
   };
 
   const handleMonthChange = (nextMonth) => {
-    setViewAll(false);
-    setSelectedMonth(Number(nextMonth)); // 0 = all months in selected year
-    setUserChangedFilter(true);
+    const m = Number(nextMonth);
+    setMode(m === vnToday.month && selectedYear === vnToday.year ? 'this_month' : 'custom');
+    setSelectedMonth(m);
+    setSelectedDay(0);
   };
+
+  const handleDayChange = (nextDay) => {
+    const d = Number(nextDay);
+    if (d === vnToday.day && selectedMonth === vnToday.month && selectedYear === vnToday.year) {
+      setMode('today');
+    } else if (d === 0 && selectedMonth === vnToday.month && selectedYear === vnToday.year) {
+      setMode('this_month');
+    } else {
+      setMode('custom');
+    }
+    setSelectedDay(d);
+  };
+
+  const periodLabel = selectedDay
+    ? `${String(selectedDay).padStart(2, '0')}/${String(selectedMonth).padStart(2, '0')}/${selectedYear}`
+    : selectedMonth
+      ? formatMonthHeading(selectedYear, selectedMonth, lang)
+      : String(selectedYear);
 
   return (
     <div className="space-y-5 animate-fade-in-up">
-      {/* Year / Month Filter Toolbar (only shown when dated DLDT items exist) */}
+      {/* Quick Filters + Exact Day / Month / Year Selector Toolbar */}
       {organized.datedCount > 0 && (
-        <div className="card p-3 flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="card p-3 flex flex-col lg:flex-row lg:items-center gap-2.5 text-xs">
+          {/* Quick filter buttons */}
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={selectToday}
+              className={`rounded-md px-3 py-1.5 font-semibold transition flex items-center gap-1.5 ${
+                mode === 'today'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${mode === 'today' ? 'bg-white' : 'bg-emerald-400'}`} />
+              <span>{t('dt_filter_today')}</span>
+              {organized.todayItems.length > 0 && (
+                <span className="rounded-full bg-black/25 px-1.5 py-0.2 font-mono text-[10px]">
+                  {organized.todayItems.length}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={selectThisMonth}
               className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                isCurrentMonthSelected
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                mode === 'this_month'
+                  ? 'bg-indigo-600 text-white shadow-sm'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
             >
@@ -216,9 +277,9 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
             </button>
             <button
               type="button"
-              onClick={selectAllPrevious}
+              onClick={selectAll}
               className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                viewAll
+                mode === 'all'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
@@ -227,7 +288,41 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {/* Exact Day / Month / Year dropdown selectors */}
+          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+            <label className="flex items-center gap-1.5 text-slate-400">
+              <span>{t('dt_filter_day')}:</span>
+              <select
+                aria-label={t('dt_filter_day')}
+                className="input w-auto py-1 text-xs"
+                value={mode === 'all' || !selectedMonth ? 0 : selectedDay}
+                disabled={mode === 'all' || !selectedMonth}
+                onChange={(e) => handleDayChange(e.target.value)}
+              >
+                <option value={0}>{t('dt_filter_all_days')}</option>
+                {daysForYm.map((d) => (
+                  <option key={d} value={d}>
+                    {formatDayOption(d, lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-400">
+              <span>{t('dt_filter_month')}:</span>
+              <select
+                aria-label={t('dt_filter_month')}
+                className="input w-auto py-1 text-xs"
+                value={mode === 'all' ? 0 : selectedMonth}
+                onChange={(e) => handleMonthChange(e.target.value)}
+              >
+                <option value={0}>{t('dt_filter_all_months')}</option>
+                {monthsForYear.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthOption(m, lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="flex items-center gap-1.5 text-slate-400">
               <span>{t('dt_filter_year')}:</span>
               <select
@@ -243,61 +338,85 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-1.5 text-slate-400">
-              <span>{t('dt_filter_month')}:</span>
-              <select
-                aria-label={t('dt_filter_month')}
-                className="input w-auto py-1 text-xs"
-                value={viewAll ? 0 : selectedMonth}
-                onChange={(e) => handleMonthChange(e.target.value)}
-              >
-                <option value={0}>{t('dt_filter_all_months')}</option>
-                {monthsForYear.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthOption(m, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         </div>
       )}
 
-      {/* Grouped Practice Lists by Year & Month (Newest First) */}
+      {/* Exact-Date Grouped Practice Lists (Newest First, Today's Entire Group Highlighted at Top) */}
       {organized.datedCount > 0 && (
-        organized.groups.length > 0 ? (
-          <div className="space-y-5">
-            {organized.groups.map((grp) => (
-              <section key={grp.key} className="space-y-2.5">
-                <div className="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
-                  <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-                    <span>📆</span>
-                    <span>{formatMonthHeading(grp.year, grp.month, lang)}</span>
-                  </h2>
-                  <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-mono text-slate-400">
-                    {t('dt_group_count', { count: grp.items.length })}
-                  </span>
-                </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {grp.items.map((entry) => (
-                    <CardComponent key={`${kind}-${entry.item.id}`} entry={entry} lang={lang} t={t} />
-                  ))}
-                </div>
-              </section>
-            ))}
+        organized.dateGroups.length > 0 ? (
+          <div className="space-y-4">
+            {organized.dateGroups.map((grp) => {
+              const fullDateLabel = formatPracticeFullDate(grp.parsedDate, lang);
+              const countLabel = formatItemCount(grp.items.length, kind, t);
+              return (
+                <section
+                  key={grp.key}
+                  data-date-group={grp.key}
+                  data-is-today={grp.isToday ? 'true' : 'false'}
+                  className={
+                    grp.isToday
+                      ? 'dldt-today-group rounded-xl p-4 space-y-3'
+                      : 'space-y-2.5'
+                  }
+                >
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 pb-2 ${
+                      grp.isToday
+                        ? 'border-b border-emerald-500/30'
+                        : 'border-b border-slate-800/80'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2
+                        className={`text-sm font-bold flex items-center gap-2 ${
+                          grp.isToday ? 'text-emerald-200' : 'text-slate-200'
+                        }`}
+                      >
+                        <span>{grp.isToday ? '✨' : '📅'}</span>
+                        <span>{fullDateLabel}</span>
+                      </h2>
+                      <PracticeTemporalBadge temporal={grp.temporal} t={t} />
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-mono font-semibold ${
+                        grp.isToday
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : 'bg-slate-800/90 text-slate-400'
+                      }`}
+                    >
+                      {countLabel}
+                    </span>
+                  </div>
+
+                  {grp.items.length > 0 ? (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {grp.items.map((entry) => (
+                        <CardComponent key={`${kind}-${entry.item.id}`} entry={entry} lang={lang} t={t} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-emerald-500/20 bg-slate-950/30 px-3.5 py-2.5 text-xs text-slate-300 flex items-center gap-2">
+                      <span>ℹ️</span>
+                      <span>
+                        {kind === 'contest'
+                          ? t('dt_no_today_contest_info', { date: fullDateLabel })
+                          : t('dt_no_today_info', { date: fullDateLabel })}
+                      </span>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
         ) : (
           <div className="card p-6 text-center space-y-3">
             <p className="text-xs text-slate-400">
-              {t('dt_empty_month_msg', {
-                month: selectedMonth
-                  ? formatMonthHeading(selectedYear, selectedMonth, lang)
-                  : String(selectedYear),
-              })}
+              {t('dt_empty_month_msg', { period: periodLabel })}
             </p>
             <button
               type="button"
-              onClick={selectAllPrevious}
+              onClick={selectAll}
               className="btn-secondary text-xs border-indigo-500/40 text-indigo-300"
             >
               🗂️ {t('dt_view_all_btn')}
@@ -307,12 +426,12 @@ function DateOrganizedPracticeList({ items, kind, vnToday, lang, t, emptyText })
       )}
 
       {/* Non-DLDT / Undated Items Preserved Gracefully */}
-      {organized.otherItems.length > 0 && (
+      {organized.otherItems.length > 0 && mode !== 'today' && (
         <section className="space-y-2.5 pt-2">
           <div className="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
             <h2 className="text-sm font-bold text-slate-300">{t('dt_other_section_title')}</h2>
             <span className="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] font-mono text-slate-400">
-              {t('dt_group_count', { count: organized.otherItems.length })}
+              {formatItemCount(organized.otherItems.length, kind, t)}
             </span>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
@@ -346,13 +465,16 @@ export default function DtLvtPage() {
   const loadAll = async () => {
     setError(null);
     try {
-      const [exRes, probRes, conRes, subRes] = await Promise.all([
-        api('/exams?dt_lvt=1&page_size=100'),
+      const [allExams, probRes, conRes, subRes] = await Promise.all([
+        fetchAllPaginatedItems(
+          (page, pageSize) => api(`/exams?dt_lvt=1&page=${page}&page_size=${pageSize}`),
+          { pageSize: 100 }
+        ),
         api('/problems?dt_lvt=1'),
         api('/contests?dt_lvt=1'),
         api('/submissions?dt_lvt=1&limit=100'),
       ]);
-      setExams(exRes.items || []);
+      setExams(allExams || []);
       setProblems(probRes || []);
       setContests(conRes || []);
       setSubs(subRes || []);
@@ -396,18 +518,6 @@ export default function DtLvtPage() {
       setError(e);
     }
   };
-
-  // Identify ALL today's practice sets (both exams and contests) in Asia/Ho_Chi_Minh timezone
-  const todayExamEntries = useMemo(
-    () => organizeTeamPracticeItems(exams || [], vnToday, { viewAll: true }).todayItems,
-    [exams, vnToday]
-  );
-  const todayContestEntries = useMemo(
-    () => organizeTeamPracticeItems(contests || [], vnToday, { viewAll: true }).todayItems,
-    [contests, vnToday]
-  );
-  const totalTodayCount = todayExamEntries.length + todayContestEntries.length;
-  const loadedPractice = exams !== null && contests !== null;
 
   if (authLoading) return <div className="p-10 text-center"><Spinner /></div>;
 
@@ -472,41 +582,6 @@ export default function DtLvtPage() {
         </div>
       </div>
 
-      {/* Highlighted Today's Practice Section (top of page, Asia/Ho_Chi_Minh timezone) */}
-      {loadedPractice && (
-        totalTodayCount > 0 ? (
-          <section className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  {t('dt_today_badge')}
-                </span>
-                <h2 className="text-sm font-bold text-slate-100">
-                  {t('dt_today_section_title')} — {todayDisplayStr}
-                </h2>
-              </div>
-              <span className="text-[11px] text-slate-400 font-mono">
-                {t('dt_group_count', { count: totalTodayCount })}
-              </span>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {todayExamEntries.map((entry) => (
-                <ExamPracticeCard key={`today-ex-${entry.item.id}`} entry={entry} lang={lang} t={t} highlightAction />
-              ))}
-              {todayContestEntries.map((entry) => (
-                <ContestPracticeCard key={`today-ct-${entry.item.id}`} entry={entry} lang={lang} t={t} highlightAction />
-              ))}
-            </div>
-          </section>
-        ) : (
-          <div className="rounded-lg border border-slate-800 bg-slate-900/40 px-3.5 py-2.5 text-xs text-slate-400 flex flex-wrap items-center gap-2">
-            <span>ℹ️</span>
-            <span>{t('dt_no_today_info', { date: todayDisplayStr })}</span>
-          </div>
-        )
-      )}
-
       {/* Sub-tabs */}
       <div className="flex flex-wrap gap-2">
         {[
@@ -531,7 +606,7 @@ export default function DtLvtPage() {
 
       <ErrorBox error={error} />
 
-      {/* Exams Tab — Date-based organization by DLDT-ddmmyy */}
+      {/* Exams Tab — Exact-date organization by DLDT-ddmmyy */}
       {tab === 'exams' && (
         <DateOrganizedPracticeList
           items={exams}
@@ -584,7 +659,7 @@ export default function DtLvtPage() {
         </div>
       )}
 
-      {/* Contests Tab — Date-based organization by DLDT-ddmmyy */}
+      {/* Contests Tab — Exact-date organization by DLDT-ddmmyy */}
       {tab === 'contests' && (
         <DateOrganizedPracticeList
           items={contests}

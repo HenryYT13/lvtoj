@@ -18,6 +18,8 @@ import {
 } from '../src/utils/statementRendererConfig.js';
 import {
   classifyPracticeDate,
+  fetchAllPaginatedItems,
+  formatDayOption,
   formatMonthHeading,
   formatPracticeFullDate,
   getVietnamDateParts,
@@ -186,48 +188,105 @@ const atNewYear = new Date('2026-12-31T17:00:00.000Z');     // 01/01/2027 00:00:
 assert.equal(getVietnamDateParts(beforeNewYear).isoDate, '2026-12-31');
 assert.equal(getVietnamDateParts(atNewYear).isoDate, '2027-01-01');
 
-// Localized date & month formatting
+// Localized date, day & month formatting
 const dec29 = parseDldtCode('DLDT-291226');
 assert.equal(formatPracticeFullDate(dec29, 'vi'), 'Thứ Ba, 29/12/2026');
-assert.equal(formatPracticeFullDate(dec29, 'en'), 'Tuesday, December 29, 2026');
+assert.equal(formatPracticeFullDate(dec29, 'en'), 'Tuesday, 29/12/2026');
 assert.equal(formatMonthHeading(2026, 12, 'vi'), 'Tháng 12 / 2026');
 assert.equal(formatMonthHeading(2026, 12, 'en'), 'December 2026');
+assert.equal(formatDayOption(28, 'vi'), 'Ngày 28');
+assert.equal(formatDayOption(28, 'en'), 'Day 28');
 
-// Grouping, sorting, multiple contests on same date, no-contest-today, upcoming & non-DLDT fallback
+// Exact-date grouping, day filtering, multiple exams on same date, no-contest-today, upcoming & non-DLDT fallback
 const sampleTeamItems = [
   { id: 1, code: 'DLDT-111226', title: 'Dec 11' },
-  { id: 2, code: 'DLDT-281226-KiThiSo4', title: 'Dec 28 A' },
-  { id: 3, code: 'DLDT-281226-1', title: 'Dec 28 B' },
-  { id: 4, code: 'DLDT-010127', title: 'Jan 1 2027' },
-  { id: 5, code: 'DLDT-211126', title: 'Nov 21' },
-  { id: 6, code: 'TEAM-SPECIAL', title: 'Non-DLDT Practice' },
+  { id: 2, code: 'DLDT-121226', title: 'Dec 12' },
+  { id: 3, code: 'DLDT-281226-KiThiSo4', title: 'Dec 28 KiThiSo4' },
+  { id: 4, code: 'DLDT-281226-1', title: 'Dec 28 #1' },
+  { id: 5, code: 'DLDT-281226-2', title: 'Dec 28 #2' },
+  { id: 6, code: 'DLDT-281226-3', title: 'Dec 28 #3' },
+  { id: 7, code: 'DLDT-010127', title: 'Jan 1 2027' },
+  { id: 8, code: 'DLDT-211126', title: 'Nov 21' },
+  { id: 9, code: 'TEAM-SPECIAL', title: 'Non-DLDT Practice' },
 ];
+
+// On Dec 28: Today's group (2026-12-28) has all 4 suffixed exams and sits at top; no duplicates!
 const vnDec28 = getVietnamDateParts(beforeVnMidnight);
-const orgDec28 = organizeTeamPracticeItems(sampleTeamItems, vnDec28, { viewAll: true });
-assert.equal(orgDec28.todayItems.length, 2, 'Both DLDT-281226 contests must be highlighted on Dec 28');
-assert.equal(orgDec28.otherItems.length, 1, 'Non-DLDT contest preserved in otherItems');
+const orgDec28All = organizeTeamPracticeItems(sampleTeamItems, vnDec28, { mode: 'all' });
+assert.equal(orgDec28All.todayItems.length, 4, 'All 4 DLDT-281226 exams must match Dec 28');
+assert.equal(orgDec28All.dateGroups[0].key, '2026-12-28', 'Today exact-date group must be first');
+assert.equal(orgDec28All.dateGroups[0].isToday, true);
 assert.deepEqual(
-  orgDec28.groups.map((g) => g.key),
-  ['2027-01', '2026-12', '2026-11'],
-  'Groups must be sorted newest year/month first'
+  orgDec28All.dateGroups[0].items.map((e) => e.item.code),
+  ['DLDT-281226-1', 'DLDT-281226-2', 'DLDT-281226-3', 'DLDT-281226-KiThiSo4']
 );
+assert.deepEqual(
+  orgDec28All.dateGroups.map((g) => g.key),
+  ['2026-12-28', '2027-01-01', '2026-12-12', '2026-12-11', '2026-11-21'],
+  'Today group first, remaining exact dates newest first'
+);
+assert.equal(orgDec28All.otherItems.length, 1, 'Non-DLDT contest preserved in otherItems');
 assert.equal(classifyPracticeDate(parseDldtCode('DLDT-010127'), vnDec28), 'upcoming');
 assert.equal(classifyPracticeDate(parseDldtCode('DLDT-211126'), vnDec28), 'past');
 
-// Rollover to Dec 29 (no contest on Dec 29 -> todayItems empty, previous contests remain intact)
+// Rollover to Dec 29 (no exam on Dec 29 -> highlighted empty Today group at top + Dec 28/12/11 below!)
 const vnDec29 = getVietnamDateParts(atVnMidnight);
-const orgDec29 = organizeTeamPracticeItems(sampleTeamItems, vnDec29, { viewAll: false, year: 2026, month: 12 });
-assert.equal(orgDec29.todayItems.length, 0, 'No contest scheduled for Dec 29');
-assert.equal(orgDec29.groups.length, 1);
-assert.equal(orgDec29.groups[0].items.length, 3, 'Dec 2026 still shows all 3 Dec practice contests');
+const orgDec29Month = organizeTeamPracticeItems(sampleTeamItems, vnDec29, { mode: 'this_month', year: 2026, month: 12, day: 0 });
+assert.equal(orgDec29Month.todayItems.length, 0, 'No exam on Dec 29');
+assert.deepEqual(
+  orgDec29Month.dateGroups.map((g) => g.key),
+  ['2026-12-29', '2026-12-28', '2026-12-12', '2026-12-11'],
+  'Default This Month shows empty Today group at top followed by exact Dec dates'
+);
+assert.equal(orgDec29Month.dateGroups[0].isToday, true);
+assert.equal(orgDec29Month.dateGroups[0].items.length, 0);
+assert.equal(orgDec29Month.dateGroups[1].items.length, 4);
+
+// Exact Day filter (28/12/2026 only)
+const orgExactDay = organizeTeamPracticeItems(sampleTeamItems, vnDec29, { mode: 'custom', year: 2026, month: 12, day: 28 });
+assert.equal(orgExactDay.dateGroups.length, 1, 'Exact day filter must return only selected date');
+assert.equal(orgExactDay.dateGroups[0].key, '2026-12-28');
+assert.equal(orgExactDay.dateGroups[0].items.length, 4);
+
+// Quick filter: Today only
+const orgTodayOnly = organizeTeamPracticeItems(sampleTeamItems, vnDec29, { mode: 'today' });
+assert.equal(orgTodayOnly.dateGroups.length, 1);
+assert.equal(orgTodayOnly.dateGroups[0].key, '2026-12-29');
+assert.equal(orgTodayOnly.dateGroups[0].isToday, true);
+
+// Complete paginated retrieval beyond 100 exams (250 items across 3 pages)
+const mockExams250 = Array.from({ length: 250 }, (_, idx) => ({
+  id: idx + 1,
+  code: `DLDT-${String((idx % 28) + 1).padStart(2, '0')}1226-${idx + 1}`,
+}));
+const fetchedPages = [];
+const allLoaded = await fetchAllPaginatedItems(
+  async (page, pageSize) => {
+    fetchedPages.push(page);
+    const start = (page - 1) * pageSize;
+    return {
+      items: mockExams250.slice(start, start + pageSize),
+      total: mockExams250.length,
+      page,
+      page_size: pageSize,
+      total_pages: Math.ceil(mockExams250.length / pageSize),
+    };
+  },
+  { pageSize: 100 }
+);
+assert.equal(allLoaded.length, 250, 'Paginated fetcher must load all 250 exams across pages');
+assert.deepEqual(fetchedPages, [1, 2, 3], 'Must fetch pages 1, 2, and 3');
 
 // Static UI & theme checks on DtLvtPage.jsx and index.css
 const dtPage = fs.readFileSync(new URL('../src/pages/DtLvtPage.jsx', import.meta.url), 'utf8');
 assert.ok(dtPage.includes("user.role === 'admin' || user.team_role === 'H/S đội tuyển LVT'"), 'Must preserve team access control');
 assert.ok(dtPage.includes('useVietnamToday'), 'Must use Vietnam midnight rollover hook');
-assert.ok(dtPage.includes('dt_today_badge') && dtPage.includes('dt_upcoming_badge'), 'Must localize today/upcoming badges');
-assert.ok(dtPage.includes('dldt-today-card'), 'Must apply highlight card class');
+assert.ok(dtPage.includes('fetchAllPaginatedItems'), 'Must fetch all paginated team exams beyond 100');
+assert.ok(dtPage.includes('dt_filter_today') && dtPage.includes('dt_filter_day'), 'Must render Today quick filter and Day selector');
+assert.ok(dtPage.includes('dldt-today-group'), 'Must highlight the entire today date group');
+assert.ok(!dtPage.includes('today-ex-'), 'Must NOT duplicate today exams in a separate banner above date groups');
 const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-assert.ok(cssSrc.includes('html[data-theme="white"] .dldt-today-card'), 'Must support light mode styling for today highlight');
+assert.ok(cssSrc.includes('html[data-theme="white"] .dldt-today-group'), 'Must support light mode styling for today group');
+assert.ok(cssSrc.includes('html[data-theme="amoled"] .dldt-today-group'), 'Must support AMOLED mode styling for today group');
 
 console.log(`ALL FRONTEND REGRESSION CHECKS PASSED (${viKeys.length} locale keys)`);

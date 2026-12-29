@@ -132,15 +132,30 @@ a, button, select {
   word-break: break-word;
 }
 
-.dldt-today-card {
-  border-color: rgba(16, 185, 129, 0.65);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(99, 102, 241, 0.12));
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25), 0 10px 25px -12px rgba(16, 185, 129, 0.35);
+.dldt-today-group {
+  border: 1.5px solid rgba(16, 185, 129, 0.55);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.11), rgba(99, 102, 241, 0.09));
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.18), 0 12px 28px -14px rgba(16, 185, 129, 0.32);
 }
-html[data-theme="white"] .dldt-today-card {
+html[data-theme="amoled"] .dldt-today-group {
+  border-color: rgba(16, 185, 129, 0.6) !important;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(99, 102, 241, 0.08)) !important;
+}
+html[data-theme="white"] .dldt-today-group {
   border-color: #059669 !important;
   background: linear-gradient(135deg, #ecfdf5, #eef2ff) !important;
-  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.2), 0 8px 20px -12px rgba(5, 150, 105, 0.3) !important;
+  box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.15), 0 10px 24px -14px rgba(5, 150, 105, 0.25) !important;
+}
+
+.dldt-today-card {
+  border-color: rgba(16, 185, 129, 0.65);
+  background: rgba(15, 23, 42, 0.72);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.22);
+}
+html[data-theme="white"] .dldt-today-card {
+  border-color: #10b981 !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2), 0 6px 16px -10px rgba(5, 150, 105, 0.25) !important;
 }
 
 /* ==========================================
