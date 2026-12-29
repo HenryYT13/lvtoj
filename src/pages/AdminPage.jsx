@@ -10,6 +10,7 @@ import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 import { notifyJudgeStatusChanged } from '../judgeStatus';
+import AdminTestIntegrity from '../components/AdminTestIntegrity';
 
 const EXAM_ROUND_META = {
   'Tuyển sinh 10 Chuyên': { label: 'TS10', prefix: 'TS10' },
@@ -87,6 +88,9 @@ export default function AdminPage() {
         <NavLink to="/admin/backup" className={tabCls}>
           💾 {t('admin_tab_backup')}
         </NavLink>
+        <NavLink to="/admin/integrity" className={tabCls}>
+          🛡️ {t('admin_tab_integrity')}
+        </NavLink>
         <NavLink to="/admin/settings" className={tabCls}>
           ⚙️ {t('admin_tab_settings')}
         </NavLink>
@@ -110,6 +114,7 @@ export default function AdminPage() {
         <Route path="comments" element={<AdminComments />} />
         <Route path="notifications" element={<AdminNotifications />} />
         <Route path="backup" element={<AdminBackup />} />
+        <Route path="integrity" element={<AdminTestIntegrity />} />
         <Route path="settings" element={<AdminSettings />} />
       </Routes>
     </div>
@@ -5009,9 +5014,11 @@ function AdminSettings() {
   const { t } = useLang();
   const [data, setData] = useState(null);
   const [aiData, setAiData] = useState(null);
+  const [autoValData, setAutoValData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingAi, setSavingAi] = useState(false);
+  const [savingAutoVal, setSavingAutoVal] = useState(false);
   const [error, setError] = useState(null);
   const [msg, setMsg] = useState('');
 
@@ -5019,12 +5026,14 @@ function AdminSettings() {
     if (!silent) setLoading(true);
     setError(null);
     try {
-      const [judgeRes, aiRes] = await Promise.all([
+      const [judgeRes, aiRes, autoValRes] = await Promise.all([
         api('/admin/judge-settings'),
         api('/admin/ai-settings').catch(() => null),
+        api('/admin/test-integrity/settings').catch(() => null),
       ]);
       setData(judgeRes);
       if (aiRes) setAiData(aiRes);
+      if (autoValRes) setAutoValData(autoValRes);
     } catch (e) {
       setError(e);
     } finally {
@@ -5084,6 +5093,30 @@ function AdminSettings() {
       setError(e);
     } finally {
       setSavingAi(false);
+    }
+  };
+
+  const handleToggleAutoValidation = async () => {
+    if (!autoValData || savingAutoVal) return;
+    const nextEnabled = !autoValData.auto_test_validation;
+    setSavingAutoVal(true);
+    setError(null);
+    setMsg('');
+    try {
+      const updated = await api('/admin/test-integrity/settings', {
+        method: 'PUT',
+        body: { auto_test_validation: nextEnabled },
+      });
+      setAutoValData(updated);
+      setMsg(
+        nextEnabled
+          ? t('admin_auto_val_enabled_msg', { queued: updated.queued_unverified_problems ?? 0 })
+          : t('admin_auto_val_disabled_msg')
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSavingAutoVal(false);
     }
   };
 
@@ -5203,6 +5236,57 @@ function AdminSettings() {
               </button>
             </div>
           </div>
+
+          {/* Global Toggle Card: Automatic Test Validation */}
+          {autoValData && (
+            <div className="card p-5 border border-slate-800 space-y-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <label htmlFor="auto-test-validation-toggle" className="text-sm font-bold text-slate-100 block">
+                    {t('admin_auto_val_label')}
+                  </label>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    {t('admin_auto_val_desc')}
+                  </p>
+                  {autoValData.updated_at && (
+                    <div className="text-[11px] text-slate-500">
+                      {t('admin_vps_last_updated', { time: fmtTime(autoValData.updated_at) })}
+                      {autoValData.updated_by ? ` ${t('admin_vps_updated_by', { user: autoValData.updated_by })}` : ''}
+                    </div>
+                  )}
+                </div>
+                <button
+                  id="auto-test-validation-toggle"
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(autoValData.auto_test_validation)}
+                  aria-label={t('admin_auto_val_label')}
+                  disabled={savingAutoVal}
+                  onClick={handleToggleAutoValidation}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                    autoValData.auto_test_validation ? 'bg-emerald-500' : 'bg-slate-700'
+                  } ${savingAutoVal ? 'opacity-60 cursor-wait' : ''}`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition duration-200 ${
+                      autoValData.auto_test_validation ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
+                <span>
+                  {t('ti_kpi_last_audit')}:{' '}
+                  <strong className="font-mono text-slate-200">
+                    {autoValData.last_successful_audit ? fmtTime(autoValData.last_successful_audit) : t('ti_never')}
+                  </strong>
+                </span>
+                <Link to="/admin/integrity" className="text-emerald-400 hover:underline font-semibold">
+                  {t('admin_tab_integrity')} →
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* VPS Judge Availability & Resource Limits */}
           <div className="card p-5 border border-slate-800 space-y-3">
