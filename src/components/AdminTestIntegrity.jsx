@@ -44,6 +44,7 @@ export default function AdminTestIntegrity() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSection = searchParams.get('section') === 'statements' ? 'statements' : 'tests';
   const [overview, setOverview] = useState(null);
+  const [incompleteAudit, setIncompleteAudit] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [subTab, setSubTab] = useState('problems');
@@ -65,12 +66,31 @@ export default function AdminTestIntegrity() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api('/admin/test-integrity/overview');
+      const [data, inc] = await Promise.all([
+        api('/admin/test-integrity/overview'),
+        api('/admin/test-integrity/testgen/audit-incomplete').catch(() => null),
+      ]);
       setOverview(data);
+      setIncompleteAudit(inc);
     } catch (e) {
       setError(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleQueueIncomplete = async () => {
+    setBusyId('queue_incomplete');
+    setError(null);
+    setMsg('');
+    try {
+      const res = await api('/admin/test-integrity/testgen/queue-incomplete', { method: 'POST' });
+      setMsg(t('tg_audit_queued_msg', { count: res.queued_count ?? 0 }));
+      await loadOverview();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -379,6 +399,48 @@ export default function AdminTestIntegrity() {
               }`}
             />
           </button>
+        </div>
+      )}
+
+      {/* Incomplete Test Count Audit Strip (Default 40-Test Enforcement) */}
+      {incompleteAudit && (
+        <div
+          className={`card p-3.5 border flex flex-wrap items-center justify-between gap-3 ${
+            incompleteAudit.incomplete_count > 0
+              ? 'border-amber-500/40 bg-amber-950/15'
+              : 'border-emerald-500/30 bg-emerald-950/10'
+          }`}
+        >
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-slate-100">
+              {t('tg_audit_incomplete_title', { default: incompleteAudit.default_test_count ?? 40 })}
+            </div>
+            <p className="text-xs text-slate-300">
+              {incompleteAudit.incomplete_count > 0
+                ? t('tg_audit_incomplete_found', {
+                    count: incompleteAudit.incomplete_count,
+                    total: incompleteAudit.total_problems,
+                  })
+                : t('tg_audit_incomplete_ok', {
+                    total: incompleteAudit.total_problems,
+                    default: incompleteAudit.default_test_count ?? 40,
+                  })}
+            </p>
+          </div>
+          {incompleteAudit.incomplete_count > 0 && (
+            <button
+              type="button"
+              disabled={busyId === 'queue_incomplete'}
+              onClick={handleQueueIncomplete}
+              className="btn-primary text-xs px-3 py-1.5 bg-amber-600 hover:bg-amber-500 font-bold"
+            >
+              {busyId === 'queue_incomplete' ? (
+                <Spinner />
+              ) : (
+                t('tg_audit_queue_btn', { default: incompleteAudit.default_test_count ?? 40 })
+              )}
+            </button>
+          )}
         </div>
       )}
 

@@ -289,4 +289,35 @@ const cssSrc = fs.readFileSync(new URL('../src/index.css', import.meta.url), 'ut
 assert.ok(cssSrc.includes('html[data-theme="white"] .dldt-today-group'), 'Must support light mode styling for today group');
 assert.ok(cssSrc.includes('html[data-theme="amoled"] .dldt-today-group'), 'Must support AMOLED mode styling for today group');
 
+// Verified 40-Test Default & Live Progress UI Regression Checks
+const tgRequiredKeys = [
+  'tg_modal_title',
+  'tg_count_label',
+  'tg_live_header',
+  'tg_stat_requested',
+  'tg_stat_candidates',
+  'tg_stat_verified',
+  'tg_stat_rejected',
+  'tg_stat_duplicates',
+  'tg_stat_remaining',
+  'tg_progress_generating',
+  'tg_progress_exact_success',
+  'tg_progress_incomplete_warn',
+  'tg_resume_btn',
+  'tg_publish_atomic_btn',
+  'tg_audit_incomplete_title',
+];
+for (const k of tgRequiredKeys) {
+  assert.ok(k in vi && vi[k], `Missing VI testgen key: ${k}`);
+  assert.ok(k in en && en[k], `Missing EN testgen key: ${k}`);
+}
+const adminPageSrc = fs.readFileSync(new URL('../src/pages/AdminPage.jsx', import.meta.url), 'utf8');
+assert.ok(adminPageSrc.includes("/problems/testgen/config"), 'AiTestGenModal must fetch default count from backend config');
+assert.ok(adminPageSrc.includes('/admin/test-integrity/testgen/jobs'), 'AiTestGenModal must use persistent testgen job API');
+assert.ok(adminPageSrc.includes('/resume'), 'AiTestGenModal must support resuming incomplete generation jobs');
+assert.ok(adminPageSrc.includes('isExactSuccess'), 'AiTestGenModal must gate SUCCESS strictly on verified_count === requested_count');
+const tiPageSrc = fs.readFileSync(new URL('../src/components/AdminTestIntegrity.jsx', import.meta.url), 'utf8');
+assert.ok(tiPageSrc.includes('/admin/test-integrity/testgen/audit-incomplete'), 'AdminTestIntegrity must display incomplete test count audit');
+assert.ok(tiPageSrc.includes('/admin/test-integrity/testgen/queue-incomplete'), 'AdminTestIntegrity must allow queueing incomplete problems');
+
 console.log(`ALL FRONTEND REGRESSION CHECKS PASSED (${viKeys.length} locale keys)`);

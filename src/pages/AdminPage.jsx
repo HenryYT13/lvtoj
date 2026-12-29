@@ -491,62 +491,195 @@ function ThemisImportModal({ open, onClose, onSuccess }) {
   );
 }
 
-function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTests, initialTests }) {
+function AiTestGenModal({
+  isOpen,
+  onClose,
+  statementMd,
+  problemTitle,
+  problemId = null,
+  onApplyTests,
+  onPublished = null,
+  initialTests,
+}) {
+  const { t } = useLang();
+  const [defaultCount, setDefaultCount] = useState(40);
+  const [maxCount, setMaxCount] = useState(100);
   const [count, setCount] = useState(40);
   const [customPrompt, setCustomPrompt] = useState('');
+  const [preserveExisting, setPreserveExisting] = useState(Boolean(problemId));
   const [busy, setBusy] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState(null);
+  const [publishMsg, setPublishMsg] = useState('');
+  const [jobState, setJobState] = useState(null);
   const [generatedTests, setGeneratedTests] = useState(initialTests || null);
   const [selectedIndices, setSelectedIndices] = useState(new Set(initialTests ? initialTests.map((_, i) => i) : []));
+  const pollTimerRef = useRef(null);
+
+  const stopPolling = () => {
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
+    if (!isOpen) {
+      stopPolling();
+      return;
+    }
+    setPreserveExisting(Boolean(problemId));
+    setError(null);
+    setPublishMsg('');
+    api('/problems/testgen/config')
+      .then((cfg) => {
+        const def = Number(cfg?.default_test_count) || 40;
+        const max = Number(cfg?.max_test_count) || 100;
+        setDefaultCount(def);
+        setMaxCount(max);
+        setCount((prev) => (prev ? Math.min(prev, max) : def));
+      })
+      .catch(() => {});
+
     if (initialTests && initialTests.length > 0) {
       setGeneratedTests(initialTests);
       setSelectedIndices(new Set(initialTests.map((_, i) => i)));
     } else {
       setGeneratedTests(null);
       setSelectedIndices(new Set());
+      setJobState(null);
     }
-  }, [isOpen, initialTests]);
+    return () => stopPolling();
+  }, [isOpen, initialTests, problemId]);
 
   if (!isOpen) return null;
 
+  const isPollingStatus = (st) => st === 'pending' || st === 'running' || st === 'retry_wait';
+  const isExactSuccess = Boolean(
+    jobState &&
+      jobState.status === 'completed' &&
+      Number(jobState.verified_count) === Number(jobState.requested_count)
+  );
+  const canReplaceSafely = !jobState || isExactSuccess;
+
+  const schedulePoll = (jobId) => {
+    stopPolling();
+    pollTimerRef.current = setTimeout(async () => {
+      try {
+        const data = await api(`/admin/test-integrity/testgen/jobs/${jobId}?include_tests=true`);
+        setJobState(data);
+        const staged = data.tests || [];
+        if (staged.length > 0) {
+          setGeneratedTests(staged);
+          setSelectedIndices(new Set(staged.map((_, i) => i)));
+        }
+        if (isPollingStatus(data.status)) {
+          schedulePoll(jobId);
+        } else {
+          setBusy(false);
+        }
+      } catch (e) {
+        setError(e);
+        setBusy(false);
+      }
+    }, 1500);
+  };
+
   const handleGenerate = async () => {
     if (!statementMd || !statementMd.trim()) {
-      setError('Đề bài hiện tại đang trống! Vui lòng nhập nội dung đề bài trước.');
+      setError(t('tg_empty_statement_err'));
       return;
     }
     setBusy(true);
     setError(null);
-    let reqCount = Number(count) || 40;
+    setPublishMsg('');
+    let reqCount = Number(count) || defaultCount;
     if (customPrompt && customPrompt.trim()) {
       const match =
         customPrompt.match(/(?:gen|tạo|sinh|lấy|làm|cho|yêu cầu)\s*(\d+)\s*test/i) ||
         customPrompt.match(/(\d+)\s*(?:bộ\s*)?test(?:case)?/i);
       if (match && match[1]) {
         const parsed = parseInt(match[1], 10);
-        if (parsed >= 1 && parsed <= 50) {
+        if (parsed >= 1 && parsed <= maxCount) {
           reqCount = parsed;
           setCount(parsed);
         }
       }
     }
     try {
-      const data = await api('/problems/generate-tests', {
+      const data = await api('/admin/test-integrity/testgen/jobs', {
         method: 'POST',
         body: {
           statement_md: statementMd,
           count: reqCount,
           custom_prompt: customPrompt.trim() || null,
+          problem_id: problemId ? Number(problemId) : null,
+          preserve_existing_tests: Boolean(problemId && preserveExisting),
+          synchronous: false,
         },
       });
-      const validTests = (data.tests || []).slice(0, data.count || reqCount);
-      setGeneratedTests(validTests);
-      setSelectedIndices(new Set(validTests.map((_, i) => i)));
+      setJobState(data);
+      const staged = data.tests || [];
+      setGeneratedTests(staged.length > 0 ? staged : null);
+      setSelectedIndices(new Set(staged.map((_, i) => i)));
+      if (isPollingStatus(data.status)) {
+        schedulePoll(data.job_id);
+      } else {
+        setBusy(false);
+      }
     } catch (e) {
       setError(e);
-    } finally {
       setBusy(false);
+    }
+  };
+
+  const handleResume = async () => {
+    if (!jobState?.job_id) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api(`/admin/test-integrity/testgen/jobs/${jobState.job_id}/resume`, {
+        method: 'POST',
+      });
+      setJobState(data);
+      if (isPollingStatus(data.status)) {
+        schedulePoll(data.job_id);
+      } else {
+        setBusy(false);
+      }
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+
+  const handlePublishAtomic = async (approveContest = false) => {
+    if (!jobState?.job_id || !problemId || !isExactSuccess) return;
+    setPublishing(true);
+    setError(null);
+    try {
+      const res = await api(`/admin/test-integrity/testgen/jobs/${jobState.job_id}/publish`, {
+        method: 'POST',
+        body: {
+          problem_id: Number(problemId),
+          approve_contest_changes: approveContest,
+          rejudge_affected: true,
+        },
+      });
+      setPublishMsg(t('tg_publish_success', { count: res.published_count }));
+      if (onPublished) onPublished(res);
+    } catch (e) {
+      if (!approveContest && (e?.status === 409 || String(e?.message || '').toLowerCase().includes('contest'))) {
+        const confirmed = await appConfirm(t('tg_publish_contest_confirm'));
+        if (confirmed) {
+          setPublishing(false);
+          return handlePublishAtomic(true);
+        }
+      } else {
+        setError(e);
+      }
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -569,14 +702,47 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
 
   const handleApply = (mode) => {
     if (!generatedTests?.length) return;
+    if (mode === 'replace' && !canReplaceSafely) {
+      appAlert(
+        t('tg_incomplete_replace_blocked', { requested: jobState?.requested_count || count }),
+        t('tg_status_incomplete')
+      );
+      return;
+    }
     const selected = generatedTests.filter((_, i) => selectedIndices.has(i));
     if (!selected.length) {
-      appAlert('Vui lòng chọn ít nhất 1 test case để nạp.', 'Chưa chọn test');
+      appAlert(t('tg_no_test_selected_err'), t('tg_no_test_selected_title'));
       return;
     }
     onApplyTests(selected, mode);
     onClose();
   };
+
+  const resetToConfig = () => {
+    stopPolling();
+    setBusy(false);
+    setJobState(null);
+    setGeneratedTests(null);
+    setSelectedIndices(new Set());
+    setPublishMsg('');
+    setError(null);
+  };
+
+  const statusBadgeClass = (st) => {
+    if (st === 'completed' && isExactSuccess) return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+    if (st === 'failed') return 'bg-rose-500/20 text-rose-300 border-rose-500/50';
+    if (st === 'incomplete' || st === 'retry_wait') return 'bg-amber-500/20 text-amber-300 border-amber-500/50';
+    return 'bg-sky-500/20 text-sky-300 border-sky-500/50';
+  };
+
+  const statusLabel = (st) => {
+    if (st === 'completed' && !isExactSuccess) return t('tg_status_incomplete');
+    return t(`tg_status_${st || 'pending'}`);
+  };
+
+  const progressPct = jobState
+    ? Math.min(100, Math.round(((jobState.verified_count || 0) / Math.max(1, jobState.requested_count || 1)) * 100))
+    : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-modal-backdrop">
@@ -585,10 +751,11 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <span className="text-emerald-400">⚡</span> Tạo bộ Test case tự động bằng AI (Groq / GPT)
+              <span className="text-emerald-400">⚡</span> {t('tg_modal_title')}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Tự động phân tích thuật toán, ràng buộc và sinh input/output chính xác cho bài: <strong className="text-slate-200">{problemTitle || 'Bài tập'}</strong>
+              {t('tg_modal_subtitle')}{' '}
+              <strong className="text-slate-200">{problemTitle || t('tg_default_problem')}</strong>
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white text-lg font-bold">
@@ -597,17 +764,129 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
         </div>
 
         <ErrorBox error={error} />
+        {publishMsg && (
+          <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-300 font-medium">
+            ✅ {publishMsg}
+          </div>
+        )}
+
+        {/* Live Progress Tracker */}
+        {jobState && (
+          <div className="rounded-xl border border-slate-700/80 bg-slate-950/90 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
+                {isPollingStatus(jobState.status) && <Spinner />}
+                <span>{t('tg_live_header', { id: jobState.job_id })}</span>
+              </div>
+              <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold font-mono ${statusBadgeClass(jobState.status)}`}>
+                {statusLabel(jobState.status)}
+              </span>
+            </div>
+
+            {/* Progress bar */}
+            <div className="space-y-1">
+              <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    isExactSuccess
+                      ? 'bg-emerald-500'
+                      : jobState.status === 'failed'
+                        ? 'bg-rose-500'
+                        : jobState.status === 'incomplete'
+                          ? 'bg-amber-500'
+                          : 'bg-sky-500'
+                  }`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <div className="text-xs font-medium text-slate-200">
+                {isExactSuccess
+                  ? t('tg_progress_exact_success', {
+                      verified: jobState.verified_count,
+                      requested: jobState.requested_count,
+                    })
+                  : isPollingStatus(jobState.status)
+                    ? t('tg_progress_generating', {
+                        verified: jobState.verified_count,
+                        requested: jobState.requested_count,
+                        remaining: jobState.remaining_count,
+                      })
+                    : jobState.status === 'failed'
+                      ? t('tg_progress_failed_warn', {
+                          verified: jobState.verified_count,
+                          requested: jobState.requested_count,
+                        })
+                      : t('tg_progress_incomplete_warn', {
+                          verified: jobState.verified_count,
+                          requested: jobState.requested_count,
+                        })}
+              </div>
+              {jobState.status_message && (
+                <div className="text-[11px] font-mono text-slate-400">{jobState.status_message}</div>
+              )}
+            </div>
+
+            {/* 6 Live Counters */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center font-mono">
+              <div className="rounded bg-slate-900 border border-slate-800 p-1.5">
+                <div className="text-[10px] font-sans text-slate-400">{t('tg_stat_requested')}</div>
+                <div className="text-sm font-bold text-slate-100">{jobState.requested_count}</div>
+              </div>
+              <div className="rounded bg-slate-900 border border-slate-800 p-1.5">
+                <div className="text-[10px] font-sans text-slate-400">{t('tg_stat_candidates')}</div>
+                <div className="text-sm font-bold text-sky-300">{jobState.generated_candidates_count}</div>
+              </div>
+              <div className="rounded bg-emerald-950/30 border border-emerald-500/30 p-1.5">
+                <div className="text-[10px] font-sans text-emerald-300">{t('tg_stat_verified')}</div>
+                <div className="text-sm font-bold text-emerald-400">
+                  {jobState.verified_count}/{jobState.requested_count}
+                </div>
+              </div>
+              <div className="rounded bg-rose-950/20 border border-rose-500/30 p-1.5">
+                <div className="text-[10px] font-sans text-rose-300">{t('tg_stat_rejected')}</div>
+                <div className="text-sm font-bold text-rose-400">{jobState.rejected_count}</div>
+              </div>
+              <div className="rounded bg-amber-950/20 border border-amber-500/30 p-1.5">
+                <div className="text-[10px] font-sans text-amber-300">{t('tg_stat_duplicates')}</div>
+                <div className="text-sm font-bold text-amber-300">{jobState.duplicate_count}</div>
+              </div>
+              <div className="rounded bg-slate-900 border border-slate-800 p-1.5">
+                <div className="text-[10px] font-sans text-slate-400">{t('tg_stat_remaining')}</div>
+                <div className="text-sm font-bold text-slate-200">{jobState.remaining_count}</div>
+              </div>
+            </div>
+
+            {/* Resume button when incomplete/failed/retry_wait */}
+            {jobState.can_resume && !isPollingStatus(jobState.status) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {jobState.error_message && (
+                  <span className="text-[11px] text-rose-300 font-mono truncate max-w-md">{jobState.error_message}</span>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleResume}
+                  className="btn-primary text-xs px-3 py-1.5 bg-amber-600 hover:bg-amber-500 font-bold"
+                >
+                  {busy
+                    ? t('tg_resuming_btn')
+                    : t('tg_resume_btn', { remaining: jobState.remaining_count })}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Configuration Toolbar */}
-        {!generatedTests ? (
+        {!generatedTests && !jobState ? (
           <div className="space-y-4 py-2 flex-1 overflow-y-auto">
             <div className="bg-slate-950/60 p-4 rounded-lg border border-slate-800 space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Số lượng test case muốn sinh:
+                  {t('tg_count_label', { default: defaultCount })}
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  {[3, 5, 10, 20, 30, 40, 50].map((num) => (
+                  {[10, 20, 30, 40, 50].map((num) => (
                     <button
                       key={num}
                       type="button"
@@ -622,41 +901,55 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                     </button>
                   ))}
                   <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                    <span>Tùy chỉnh:</span>
+                    <span>{t('tg_custom_label')}</span>
                     <input
                       type="number"
                       min={1}
-                      max={50}
+                      max={maxCount}
                       value={count}
-                      onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      onChange={(e) => setCount(Math.max(1, Math.min(maxCount, Number(e.target.value) || 1)))}
                       className="input w-16 text-xs font-mono py-1 text-center"
-                      title="Tối đa 50 test"
                     />
-                    <span className="text-[11px] text-slate-500">(Tối đa 50)</span>
+                    <span className="text-[11px] text-slate-500">{t('tg_max_hint', { max: maxCount })}</span>
                   </div>
                 </div>
+                {count !== defaultCount && (
+                  <p className="text-[11px] text-amber-300 mt-1.5">
+                    {t('tg_custom_override_note', { count, default: defaultCount })}
+                  </p>
+                )}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Yêu cầu / lưu ý thêm cho AI (Tùy chọn):
+              {problemId && (
+                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={preserveExisting}
+                    onChange={(e) => setPreserveExisting(e.target.checked)}
+                    className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
+                  />
+                  <span>{t('tg_preserve_existing_label')}</span>
                 </label>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t('tg_prompt_label')}</label>
                 <textarea
                   className="input text-xs w-full min-h-[70px] resize-none"
-                  placeholder="Ví dụ: Tập trung sinh các trường hợp biên n nhỏ nhất/lớn nhất, các số bằng nhau, test chia hết cho 3..."
+                  placeholder={t('tg_prompt_placeholder')}
                   value={customPrompt}
                   onChange={(e) => setCustomPrompt(e.target.value)}
                 />
               </div>
 
               <div className="text-[11px] text-slate-400 bg-sky-950/30 border border-sky-800/40 p-2.5 rounded">
-                💡 <strong>Mẹo:</strong> AI sẽ tự động đọc phần <code>Yêu cầu</code>, <code>Dữ liệu vào/ra</code>, <code>Ví dụ</code> và <code>Giới hạn</code> của đề bài để tạo test chuẩn định dạng và tự tính kết quả đúng tuyệt đối.
+                💡 {t('tg_tip_text')}
               </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className="btn-secondary text-xs" onClick={onClose} disabled={busy}>
-                Hủy
+                {t('tg_cancel_btn')}
               </button>
               <button
                 type="button"
@@ -667,10 +960,10 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                 {busy ? (
                   <>
                     <Spinner />
-                    <span>Đang phân tích đề & sinh test...</span>
+                    <span>{t('tg_starting_btn')}</span>
                   </>
                 ) : (
-                  <span>⚡ Bắt đầu sinh {count} test case</span>
+                  <span>{t('tg_start_btn', { count })}</span>
                 )}
               </button>
             </div>
@@ -683,25 +976,27 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                 <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-200">
                   <input
                     type="checkbox"
-                    checked={selectedIndices.size === generatedTests.length && generatedTests.length > 0}
+                    checked={selectedIndices.size === (generatedTests?.length || 0) && (generatedTests?.length || 0) > 0}
                     onChange={toggleSelectAll}
                     className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0"
                   />
-                  <span>Chọn tất cả ({selectedIndices.size}/{generatedTests.length} test)</span>
+                  <span>
+                    {t('tg_select_all', { selected: selectedIndices.size, total: generatedTests?.length || 0 })}
+                  </span>
                 </label>
               </div>
 
               <button
                 type="button"
                 className="btn-secondary text-xs px-2.5 py-1"
-                onClick={() => setGeneratedTests(null)}
+                onClick={resetToConfig}
               >
-                ⚙️ Cấu hình lại & Sinh lại
+                {t('tg_reconfigure_btn')}
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[300px] max-h-[500px]">
-              {generatedTests.map((t, idx) => {
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px] max-h-[420px]">
+              {(generatedTests || []).map((tItem, idx) => {
                 const isSelected = selectedIndices.has(idx);
                 return (
                   <div
@@ -713,7 +1008,7 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -721,13 +1016,23 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                           className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0 cursor-pointer"
                         />
                         <span className="font-mono font-bold text-emerald-400">Test #{idx + 1}</span>
-                        {t.is_sample && (
+                        {tItem.is_sample && (
                           <span className="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-1.5 py-0.2 rounded text-[10px]">
-                            Ví dụ mẫu
+                            {t('tg_sample_badge')}
                           </span>
                         )}
-                        {t.note && (
-                          <span className="text-slate-400 text-[11px] italic">({t.note})</span>
+                        {tItem.category && (
+                          <span className="bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.2 rounded text-[10px] font-mono">
+                            {tItem.category}
+                          </span>
+                        )}
+                        {tItem.integrity_status === 'VERIFIED' && (
+                          <span className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.2 rounded text-[10px]">
+                            ✓ {t('tg_verified_badge')}
+                          </span>
+                        )}
+                        {tItem.note && (
+                          <span className="text-slate-400 text-[11px] italic">({tItem.note})</span>
                         )}
                       </div>
                     </div>
@@ -736,13 +1041,13 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
                       <div>
                         <span className="text-[10px] text-slate-500 uppercase font-sans font-semibold block mb-0.5">Input</span>
                         <pre className="bg-slate-900 p-2 rounded border border-slate-800 text-slate-200 max-h-32 overflow-auto whitespace-pre">
-                          {t.input_data}
+                          {tItem.input_data}
                         </pre>
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-500 uppercase font-sans font-semibold block mb-0.5">Expected Output</span>
                         <pre className="bg-slate-900 p-2 rounded border border-slate-800 text-emerald-300 max-h-32 overflow-auto whitespace-pre">
-                          {t.expected_output}
+                          {tItem.expected_output}
                         </pre>
                       </div>
                     </div>
@@ -753,23 +1058,36 @@ function AiTestGenModal({ isOpen, onClose, statementMd, problemTitle, onApplyTes
 
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
               <button type="button" className="btn-secondary text-xs" onClick={onClose}>
-                Đóng
+                {t('tg_close_btn')}
               </button>
+              {problemId && isExactSuccess && (
+                <button
+                  type="button"
+                  className="btn-primary text-xs bg-sky-600 hover:bg-sky-500 font-bold"
+                  onClick={() => handlePublishAtomic(false)}
+                  disabled={publishing}
+                >
+                  {publishing
+                    ? t('tg_publishing_btn')
+                    : t('tg_publish_atomic_btn', { count: jobState.verified_count })}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-secondary text-xs border-emerald-500/50 text-emerald-300 hover:bg-emerald-950/50"
                 onClick={() => handleApply('append')}
-                disabled={selectedIndices.size === 0}
+                disabled={selectedIndices.size === 0 || isPollingStatus(jobState?.status)}
               >
-                ➕ Thêm {selectedIndices.size} test vào danh sách hiện có
+                {t('tg_append_btn', { count: selectedIndices.size })}
               </button>
               <button
                 type="button"
-                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-500 font-bold"
+                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-500 font-bold disabled:opacity-40"
                 onClick={() => handleApply('replace')}
-                disabled={selectedIndices.size === 0}
+                disabled={selectedIndices.size === 0 || !canReplaceSafely || isPollingStatus(jobState?.status)}
+                title={!canReplaceSafely ? t('tg_incomplete_replace_blocked', { requested: jobState?.requested_count || count }) : ''}
               >
-                🔄 Thay thế toàn bộ ({selectedIndices.size} test)
+                {t('tg_replace_btn', { count: selectedIndices.size })}
               </button>
             </div>
           </div>
@@ -874,10 +1192,12 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
           const probCode = (p.code || `Bài ${pIdx + 1}`).toUpperCase();
           let tests = [];
+          let testgenStatus = 'incomplete';
+          let verifiedCount = 0;
+          let requestedCount = 40;
           try {
             const testPayload = {
               statement_md: cleanMd,
-              count: 40,
             };
             if (customApiKey.trim()) {
               testPayload.api_key = customApiKey.trim();
@@ -886,14 +1206,23 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
               method: 'POST',
               body: testPayload,
             });
-            tests = (testData.tests || []).slice(0, 40);
+            requestedCount = Number(testData.requested_count) || 40;
+            verifiedCount = Number(testData.verified_count ?? (testData.tests || []).length);
+            testgenStatus =
+              testData.status === 'completed' && verifiedCount === requestedCount ? 'completed' : 'incomplete';
+            tests = (testData.tests || []).slice(0, requestedCount);
           } catch (testErr) {
+            testgenStatus = 'failed';
             console.warn(`Lỗi khi sinh test cho bài ${probCode}:`, testErr);
           }
 
           completedTestsCount++;
+          const statusTag =
+            testgenStatus === 'completed'
+              ? `${verifiedCount}/${requestedCount} ✓`
+              : `${verifiedCount}/${requestedCount} (INCOMPLETE)`;
           setPipelineStep(
-            `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đã sinh xong test cho ${completedTestsCount}/${totalProbs} bài (${probCode}: ${tests.length} tests)...`
+            `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đã xử lý ${completedTestsCount}/${totalProbs} bài (${probCode}: ${statusTag})...`
           );
           setPipelineProgress(
             Math.round(fileProgressBase + fileProgressSpan * (0.25 + 0.7 * (completedTestsCount / totalProbs)))
@@ -902,6 +1231,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           return {
             ...p,
             tests: tests,
+            testgen_status: testgenStatus,
           };
         });
 
@@ -2834,6 +3164,13 @@ function ProblemEditor() {
         onClose={() => setShowTestGenModal(false)}
         statementMd={form.statement_md}
         problemTitle={form.title || form.code}
+        problemId={!isNew ? Number(id) : null}
+        onPublished={() => {
+          if (!isNew) {
+            api(`/problems/${id}/tests`).then(setTests).catch(setError);
+            loadRevisions();
+          }
+        }}
         onApplyTests={(newTests, mode) => {
           if (mode === 'replace') {
             setTests(newTests);
