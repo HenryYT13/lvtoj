@@ -13,6 +13,7 @@ import { normalizeMathMarkdown } from '../utils/mathNormalizer';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 import { notifyJudgeStatusChanged } from '../judgeStatus';
 import AdminTestIntegrity from '../components/AdminTestIntegrity';
+import AdminBackupRecovery from '../components/AdminBackupRecovery';
 
 const EXAM_ROUND_META = {
   'Tuyển sinh 10 Chuyên': { label: 'TS10', prefix: 'TS10' },
@@ -4999,9 +5000,12 @@ function AdminBackup() {
   };
 
   return (
-    <div className="space-y-4 max-w-2xl">
-      <div>
-        <h2 className="text-base font-bold text-slate-100">💾 Sao lưu &amp; Khôi phục toàn bộ dữ liệu</h2>
+    <div className="space-y-6">
+      <AdminBackupRecovery />
+
+      <div className="space-y-4 max-w-2xl border-t border-slate-800 pt-5">
+        <div>
+          <h2 className="text-base font-bold text-slate-100">💾 Sao lưu &amp; Khôi phục thủ công (.zip)</h2>
         <p className="text-xs text-slate-400 mt-0.5">
           Tạo bản snapshot đồng bộ của cả SQLite (<code>oj.db</code>) và PocketBase (<code>data.db</code>) trong 1 file <code>.zip</code>.
         </p>
@@ -5040,6 +5044,7 @@ function AdminBackup() {
             📤 Chọn file .zip để Khôi phục
           </button>
         </div>
+      </div>
       </div>
     </div>
   );
@@ -5609,6 +5614,11 @@ function AdminSettings() {
               </div>
             </div>
           )}
+
+          {/* Automated Database Backup & Recovery Section */}
+          <div className="card p-5 border border-slate-800">
+            <AdminBackupRecovery />
+          </div>
         </>
       ) : null}
     </div>

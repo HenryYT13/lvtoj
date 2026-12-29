@@ -30,6 +30,8 @@ assert.equal(vi.admin_auto_val_label, 'Tự động kiểm định bộ test');
 assert.equal(en.admin_auto_val_label, 'Automatic Test Validation');
 assert.equal(vi.admin_auto_stmt_label, 'Tự động kiểm định định dạng đề bài');
 assert.equal(en.admin_auto_stmt_label, 'Automatic Problem Statement Validation');
+assert.equal(vi.bk_toggle_auto, 'Tự động sao lưu cơ sở dữ liệu');
+assert.equal(en.bk_toggle_auto, 'Automatic Database Backup');
 
 // 2. Math & LaTeX normalization regression tests + strict idempotency
 const cases = [
@@ -130,6 +132,7 @@ const admin = fs.readFileSync(new URL('../src/pages/AdminPage.jsx', import.meta.
 assert.ok(admin.includes('notifyJudgeStatusChanged'), 'AdminSettings must broadcast judge mode changes');
 assert.ok(admin.includes('/admin/ai-settings'), 'AdminSettings must wire /admin/ai-settings');
 assert.ok(admin.includes('AdminTestIntegrity'), 'AdminPage must mount AdminTestIntegrity');
+assert.ok(admin.includes('AdminBackupRecovery'), 'AdminPage must mount AdminBackupRecovery');
 assert.ok(admin.includes('auto-test-validation-toggle'), 'AdminSettings must render Automatic Test Validation toggle');
 assert.ok(admin.includes('auto-statement-validation-toggle'), 'AdminSettings must render Automatic Problem Statement Validation toggle');
 assert.ok(admin.includes('validateStatementWithKatex'), 'ProblemEditor must run live KaTeX validation feedback');
