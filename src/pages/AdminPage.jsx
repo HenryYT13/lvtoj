@@ -10,6 +10,7 @@ import SubmissionModal from '../components/SubmissionModal';
 import { sanitizeStatement } from '../utils/statementSanitizer';
 import { validateStatementWithKatex } from '../utils/statementRendererConfig';
 import { normalizeMathMarkdown } from '../utils/mathNormalizer';
+import { generateDraftTests, hasCompleteVerifiedTests, canPublishDraft } from '../utils/testgenQueue.js';
 import { EXAM_CATEGORIES, EXAM_YEARS, VIETNAM_PROVINCES_63 } from '../constants/provinces';
 import { notifyJudgeStatusChanged } from '../judgeStatus';
 import AdminTestIntegrity from '../components/AdminTestIntegrity';
@@ -500,6 +501,7 @@ function AiTestGenModal({
   onApplyTests,
   onPublished = null,
   initialTests,
+  initialJobId = null,
 }) {
   const { t } = useLang();
   const [defaultCount, setDefaultCount] = useState(40);
@@ -515,8 +517,10 @@ function AiTestGenModal({
   const [generatedTests, setGeneratedTests] = useState(initialTests || null);
   const [selectedIndices, setSelectedIndices] = useState(new Set(initialTests ? initialTests.map((_, i) => i) : []));
   const pollTimerRef = useRef(null);
+  const pollVersionRef = useRef(0);
 
   const stopPolling = () => {
+    pollVersionRef.current += 1;
     if (pollTimerRef.current) {
       clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -541,6 +545,8 @@ function AiTestGenModal({
       })
       .catch(() => {});
 
+    setBusy(false);
+    setJobState(null);
     if (initialTests && initialTests.length > 0) {
       setGeneratedTests(initialTests);
       setSelectedIndices(new Set(initialTests.map((_, i) => i)));
@@ -549,8 +555,12 @@ function AiTestGenModal({
       setSelectedIndices(new Set());
       setJobState(null);
     }
+    if (initialJobId) {
+      setBusy(true);
+      schedulePoll(initialJobId);
+    }
     return () => stopPolling();
-  }, [isOpen, initialTests, problemId]);
+  }, [isOpen, initialTests, problemId, initialJobId]);
 
   if (!isOpen) return null;
 
@@ -564,9 +574,11 @@ function AiTestGenModal({
 
   const schedulePoll = (jobId) => {
     stopPolling();
+    const version = pollVersionRef.current;
     pollTimerRef.current = setTimeout(async () => {
       try {
         const data = await api(`/admin/test-integrity/testgen/jobs/${jobId}?include_tests=true`);
+        if (version !== pollVersionRef.current) return;
         setJobState(data);
         const staged = data.tests || [];
         if (staged.length > 0) {
@@ -579,10 +591,11 @@ function AiTestGenModal({
           setBusy(false);
         }
       } catch (e) {
+        if (version !== pollVersionRef.current) return;
         setError(e);
         setBusy(false);
       }
-    }, 1500);
+    }, 2500);
   };
 
   const handleGenerate = async () => {
@@ -714,7 +727,7 @@ function AiTestGenModal({
       appAlert(t('tg_no_test_selected_err'), t('tg_no_test_selected_title'));
       return;
     }
-    onApplyTests(selected, mode);
+    onApplyTests(selected, mode, jobState);
     onClose();
   };
 
@@ -1169,12 +1182,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
         const totalProbs = res.problems.length;
         setPipelineStep(
-          `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang tự động sinh 40 test case song song cho ${totalProbs} bài...`
+          `⚡ [Tệp ${fIdx + 1}/${totalFiles}: ${curFile.name}] Đang xếp hàng sinh 40 test case cho từng bài (${totalProbs} bài)...`
         );
         setPipelineProgress(Math.round(fileProgressBase + fileProgressSpan * 0.25));
 
         let completedTestsCount = 0;
-        const testPromises = res.problems.map(async (p, pIdx) => {
+        const problemsWithTests = [];
+        // One generation job at a time: concurrent synchronous requests starve SQLite/API workers.
+        for (const [pIdx, p] of res.problems.entries()) {
           const rawMd = p.markdown || '';
           const cleanMd = sanitizeStatement(normalizeMathMarkdown(rawMd, 'vi'), p.io_filename || p.code, 'vi');
           p.markdown = cleanMd;
@@ -1195,6 +1210,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
           let testgenStatus = 'incomplete';
           let verifiedCount = 0;
           let requestedCount = 40;
+          let testgenJobId = null;
           try {
             const testPayload = {
               statement_md: cleanMd,
@@ -1202,14 +1218,18 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             if (customApiKey.trim()) {
               testPayload.api_key = customApiKey.trim();
             }
-            const testData = await api('/problems/generate-tests', {
-              method: 'POST',
-              body: testPayload,
+            const testData = await generateDraftTests(api, testPayload, {
+              onProgress: (job) => {
+                testgenJobId = job.job_id || testgenJobId;
+                setPipelineStep(`⚡ [Tệp ${fIdx + 1}/${totalFiles}] ${probCode}: ${job.verified_count || 0}/${job.requested_count || 40} — ${job.status_message || job.status}`);
+              },
             });
+            testgenJobId = testData.job_id || testgenJobId;
             requestedCount = Number(testData.requested_count) || 40;
             verifiedCount = Number(testData.verified_count ?? (testData.tests || []).length);
             testgenStatus =
-              testData.status === 'completed' && verifiedCount === requestedCount ? 'completed' : 'incomplete';
+              testData.status === 'completed' && verifiedCount === requestedCount &&
+              hasCompleteVerifiedTests(testData.tests, requestedCount) ? 'completed' : 'incomplete';
             tests = (testData.tests || []).slice(0, requestedCount);
           } catch (testErr) {
             testgenStatus = 'failed';
@@ -1228,14 +1248,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
             Math.round(fileProgressBase + fileProgressSpan * (0.25 + 0.7 * (completedTestsCount / totalProbs)))
           );
 
-          return {
+          problemsWithTests.push({
             ...p,
-            tests: tests,
+            tests,
             testgen_status: testgenStatus,
-          };
-        });
-
-        const problemsWithTests = await Promise.all(testPromises);
+            testgen_requested_count: requestedCount,
+            testgen_job_id: testgenJobId,
+          });
+        }
 
         const examObj = {
           id: `exam-${Date.now()}-${fIdx}-${Math.random().toString(36).substr(2, 5)}`,
@@ -1259,7 +1279,8 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     }
 
     setPipelineProgress(100);
-    setPipelineStep(`✓ Hoàn thành! Đã tách xong ${newExams.length} đề thi và tự động sinh 40 test cho từng bài.`);
+    const incomplete = newExams.flatMap(ex => ex.problems).filter(p => p.testgen_status !== 'completed').length;
+    setPipelineStep(incomplete ? `Đã tách ${newExams.length} đề thi; ${incomplete} bài còn thiếu test. Kiểm tra và tiếp tục sinh trước khi nạp.` : `✓ Hoàn thành! Đã tách ${newExams.length} đề thi và sinh đủ test.`);
     await new Promise((r) => setTimeout(r, 600));
 
     if (newExams.length > 0) {
@@ -1324,7 +1345,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       if (!copy[activeExamIdx]) return prev;
       const probs = [...copy[activeExamIdx].problems];
       if (!probs[activeProbIdx]) return prev;
-      probs[activeProbIdx] = { ...probs[activeProbIdx], markdown: val };
+      const current = probs[activeProbIdx];
+      probs[activeProbIdx] = current.markdown === val ? current : {
+        ...current, markdown: val, testgen_status: 'stale', testgen_job_id: null,
+      };
       copy[activeExamIdx] = { ...copy[activeExamIdx], problems: probs };
       return copy;
     });
@@ -1390,7 +1414,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleApplyPdfAiTests = (newTests, mode) => {
+  const handleApplyPdfAiTests = (newTests, mode, job) => {
     setExams((prev) => {
       const copy = [...prev];
       if (!copy[activeExamIdx]) return prev;
@@ -1399,7 +1423,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
       const cur = probs[activeProbIdx];
       const existing = cur.tests || [];
       const updated = mode === 'replace' ? newTests : [...existing, ...newTests];
-      probs[activeProbIdx] = { ...cur, tests: updated };
+      const requested = cur.testgen_requested_count || 40;
+      const verified = hasCompleteVerifiedTests(updated, requested) &&
+        ((mode === 'replace' && job?.status === 'completed' && Number(job.requested_count) === requested) ||
+          (cur.testgen_status === 'completed' && !job && mode === 'replace'));
+      probs[activeProbIdx] = { ...cur, tests: updated,
+        testgen_status: verified ? 'completed' : 'incomplete',
+        testgen_job_id: null,
+      };
       copy[activeExamIdx] = { ...copy[activeExamIdx], problems: probs };
       return copy;
     });
@@ -1411,6 +1442,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
   const saveToProblem = async (prob) => {
     if (!prob || !activeExam) return;
+    if (!canPublishDraft(prob)) {
+      setError(new Error(`Bài ${prob.code} chưa đủ test hợp lệ đã kiểm định. Hãy sinh đủ trước khi nạp.`));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -1472,7 +1507,12 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
   const saveExamToLibrary = async (examToSave, targetIdx) => {
     const idx = targetIdx !== undefined ? targetIdx : activeExamIdx;
     const ex = examToSave || exams[idx];
-    if (!ex?.problems?.length) return;
+    if (!ex?.problems?.length) return false;
+    const incomplete = ex.problems.filter(p => !canPublishDraft(p));
+    if (incomplete.length) {
+      setError(new Error(`Chưa thể nạp đề: ${incomplete.map(p => `${p.code} (${p.tests?.length || 0}/${p.testgen_requested_count || 40})`).join(', ')} chưa đủ test hợp lệ đã kiểm định.`));
+      return false;
+    }
 
     setBusy(true);
     setError(null);
@@ -1546,7 +1586,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         });
         setSavedMsg(`🎉 Đã nạp thành công ${createdProbs.length} bài và lưu Đề thi "${exTitle}" vào Thư viện đề thi!`);
       } catch (examErr) {
-        setSavedMsg(`Đã nạp ${createdProbs.length} bài thành công vào LVTOJ (Đề thi: ${examErr.message || 'Đã cập nhật'})`);
+        setSavedMsg(`Đã nạp ${createdProbs.length} bài vào LVTOJ, nhưng chưa lưu được đề thi.`);
+        setError(examErr);
+        return false;
       }
 
       setExams((prev) => {
@@ -1559,8 +1601,10 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
 
       setTimeout(() => setSavedMsg(''), 5000);
       onSuccess?.();
+      return true;
     } catch (e) {
       setError(e);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1576,7 +1620,7 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         const ex = exams[i];
         if (ex.isSaved) continue;
         setPipelineStep(`📚 Đang nạp đề ${i + 1}/${exams.length}: "${ex.exam_info?.title}" vào LVTOJ...`);
-        await saveExamToLibrary(ex, i);
+        if (!await saveExamToLibrary(ex, i)) return;
         count++;
       }
       setSavedMsg(`🎉 Đã nạp thành công toàn bộ ${count || exams.length} đề thi vào Thư viện đề thi!`);
@@ -1904,15 +1948,16 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                   >
                     <span>{p.filename || `${p.code}.md`}</span>
                     <span className="text-[10px] opacity-75 font-normal">({p.code})</span>
-                    {p.tests?.length > 0 && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                          activeProbIdx === idx ? 'bg-slate-900 text-emerald-300' : 'bg-emerald-500/20 text-emerald-300'
-                        }`}
-                      >
-                        ✓ {p.tests.length}T
-                      </span>
-                    )}
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                        canPublishDraft(p)
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                      }`}
+                    >
+                      {canPublishDraft(p) ? '✓ ' : ''}
+                      {p.tests?.length || 0}/{p.testgen_requested_count || 40}T
+                    </span>
                   </button>
                 ))}
               </div>
@@ -2066,14 +2111,14 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
                     <button
                       type="button"
                       className={`btn-secondary text-xs px-2.5 py-1 flex items-center gap-1 font-semibold ${
-                        activeProb.tests?.length
+                        canPublishDraft(activeProb)
                           ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/40'
                           : 'border-amber-500/50 text-amber-300 hover:bg-amber-950/40'
                       }`}
                       onClick={() => setShowAiGenModal(true)}
                       title="Xem danh sách test hoặc sinh lại test"
                     >
-                      <span>⚡ {activeProb.tests?.length ? `Đã có ${activeProb.tests.length} tests` : 'Tạo test (0)'}</span>
+                      <span>⚡ {canPublishDraft(activeProb) ? 'Đã đủ test' : 'Tiếp tục sinh test'} ({activeProb.tests?.length || 0}/{activeProb.testgen_requested_count || 40})</span>
                     </button>
                     <button className="btn-primary text-xs px-2.5 py-1" onClick={() => saveToProblem(activeProb)} disabled={busy}>
                       🚀 Nạp vào LVTOJ
@@ -2101,7 +2146,9 @@ function Pdf2MarkdownModal({ open, onClose, onSuccess }) {
         )}
 
         <AiTestGenModal
+          key={`${activeExam?.id || 'draft'}:${activeProbIdx}`}
           isOpen={showAiGenModal}
+          initialJobId={activeProb?.testgen_job_id || null}
           onClose={() => setShowAiGenModal(false)}
           statementMd={activeProb?.markdown || ''}
           problemTitle={activeProb?.title || activeProb?.code || ''}
